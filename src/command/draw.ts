@@ -1,6 +1,7 @@
 import { renderHtml } from '../html.ts';
 import { checkLines, fixSource, selectFrontEnd, sequenceCheckLines, spansToAnsi, spansToSvg } from '../index.ts';
 import { checkDetails, styleDetails } from '../layered/details.ts';
+import { themeColours } from '../style/theme-variables.ts';
 import { crossings } from '../layout/check.ts';
 import type { SequenceLayout } from '../sequence/model.ts';
 import type { PngFonts, ResvgModule } from '../render/png.ts';
@@ -83,7 +84,9 @@ export function checkReport(src: string, req: DrawRequest, terminal = false): st
   // The styles the source wrote and the drawing leaves out, whatever kind of diagram it is.
   // A front end that gives its graph beside the layout (`{ graph, layout }`) carries them on the layout.
   const carrier: object = 'layout' in laid && typeof laid.layout === 'object' && laid.layout !== null ? laid.layout : laid;
-  const styles = 'styles' in carrier && carrier.styles !== undefined ? styleDetails((carrier.styles as { notes?: StyleNote[] }).notes) : [];
+  const own = 'styles' in carrier && carrier.styles !== undefined ? ((carrier.styles as { notes?: StyleNote[] }).notes ?? []) : [];
+  // The theme variables stand above the diagram, so their notes come first.
+  const styles = styleDetails([...themeColours(src, selectFrontEnd(src).name).notes, ...own]);
   return `${[...lines, ...styles, ...notes].join('\n')}\n`;
 }
 

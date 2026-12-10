@@ -1,6 +1,7 @@
 // A PNG of a drawing. The engine has no rasterizer of its own: the optional package @resvg/resvg-js draws the SVG, and
 // whoever asks for a PNG hands its module in. A PNG cannot follow CSS variables or the viewer's colour scheme, so
 // every colour is fixed to one scheme before it is drawn.
+import { rootColours } from '../style/theme-variables.ts';
 import { colorsOf } from './colors.ts';
 import type { PresetName } from './colors.ts';
 import { paperOf } from './html.ts';
@@ -88,9 +89,11 @@ function turnStartMarkers(svg: string): string {
 export function bakeSvg(svg: string, theme: PngTheme, preset?: PresetName): string {
   const mode = theme === 'dark' ? 1 : 0;
   const colors = colorsOf(preset);
+  // A colour the diagram set for itself holds in both schemes and wins over the preset.
+  const own = rootColours(svg);
   return turnStartMarkers(svg)
     .replace(DARK_RULES, '')
-    .replace(VARIABLE, (whole, name: string, fallback: string | undefined) => colors[name]?.[mode] ?? fallback?.trim() ?? whole)
+    .replace(VARIABLE, (whole, name: string, fallback: string | undefined) => own[name] ?? colors[name]?.[mode] ?? fallback?.trim() ?? whole)
     .replace(FONT_FAMILY, (_, list: string) => `font-family:${list.replace(/'/g, '')}`);
 
 }
@@ -110,7 +113,8 @@ export function svgToPng(svg: string, resvg: ResvgModule, opts: PngOptions & { f
   if (!validScale(scale)) throw new RangeError(`scale must be above 0 and at most ${MAX_SCALE}; got ${scale}`);
   const drawn = new resvg.Resvg(bakeSvg(svg, theme, opts.preset), {
     fitTo: { mode: 'zoom', value: scale },
-    background: paperOf(opts.preset)[theme === 'dark' ? 1 : 0],
+    // A ground the diagram set for itself is the page of the picture too.
+    background: rootColours(svg)['bg'] ?? paperOf(opts.preset)[theme === 'dark' ? 1 : 0],
     font: fontOptions(opts.fonts ?? { system: true, ...(opts.fontDirs === undefined ? {} : { dirs: opts.fontDirs }) }),
   });
   return drawn.render().asPng();

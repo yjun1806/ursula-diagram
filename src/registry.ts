@@ -6,6 +6,7 @@ import { spansToAscii, toAscii } from './render/ascii.ts';
 import { explain } from './errors/explain.ts';
 import { UrsulaError } from './types.ts';
 import { presetNamed, withPreset } from './render/colors.ts';
+import { themeColours, withThemeColours } from './style/theme-variables.ts';
 
 export interface RenderOptions extends SvgOptions {
   /** Title from a leading front-matter block (`title: ...`); a front-end draws it when the diagram text gives none. */
@@ -134,7 +135,9 @@ export function selectFrontEnd(src: string): FrontEnd {
     svg: (s: string, o: RenderOptions) => {
       // A preset that does not exist is a wrong option, not an error of the text: it is not explained against the source.
       if (o.preset !== undefined) presetNamed(o.preset);
-      return withPreset(guard((t: string, p: RenderOptions) => found.svg(blankFrontMatter(t), head(t, p)))(s, o), o.preset);
+      const svg = withPreset(guard((t: string, p: RenderOptions) => found.svg(blankFrontMatter(t), head(t, p)))(s, o), o.preset);
+      // The colours the diagram names for itself win over the preset.
+      return withThemeColours(svg, themeColours(s, found.name).colours);
     },
     textLines: guard((s: string, w: number | undefined, o: TextOptions) => {
       const lines = found.textLines(blankFrontMatter(s), w, head(s, o));
