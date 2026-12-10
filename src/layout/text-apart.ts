@@ -90,24 +90,48 @@ function moved(e: LayoutEdge, k: number, by: number, across: Axis, nodes: Map<st
 /**
  * The drawings in which one stretch of a line that stands at `spot` has moved a cell away from what it stands beside:
  * the stretch in the upper or left cell of the two moves up or left, the one in the other cell down or right, and so
- * does an end of a line that turns at once. A line that shares its port or its trunk with another stays.
+ * does an end of a line that turns at once. A line that shares its port or its trunk with another stays, and nothing
+ * moves onto a cell another line turns or ends in, or runs the same way in.
  */
 export function movedAside(l: Layout, spot: Beside): Layout[] {
   const nodes = new Map(l.nodes.map((n) => [n.id, n] as const));
   const across: Axis = spot.level ? 'y' : 'x';
   const out: Layout[] = [];
-  // By line, the cells of its stretches that run the way the stretch at the spot does, their ends included.
-  const taken = l.edges.map((e) => {
-    const cells = new Set<string>();
-    if (e.invisible === true || e.points.length < 2) return cells;
+  // By line: every cell it is drawn in (`all`), and the cells a stretch that runs the way the stretch at the spot does may
+  // not come to lie on (`along`): those of its stretches that run that way, their corners included, and its two ends,
+  // whichever way it runs on from them. A line that turns right at its box has its end on a stretch across.
+  const lines = l.edges.map((e) => {
+    const [all, along] = [new Set<string>(), new Set<string>()];
+    if (e.invisible === true || e.points.length < 2) return { all, along };
     const corners = e.points.map((_, i) => cellOf(e, nodes, i));
     for (let k = 0; k + 1 < corners.length; k++) {
       const [a, b] = [corners[k] as [number, number], corners[k + 1] as [number, number]];
-      if (spot.level ? a[1] !== b[1] : a[0] !== b[0]) continue;
-      for (let x = Math.min(a[0], b[0]); x <= Math.max(a[0], b[0]); x++) for (let y = Math.min(a[1], b[1]); y <= Math.max(a[1], b[1]); y++) cells.add(`${x},${y}`);
+      if (a[0] !== b[0] && a[1] !== b[1]) continue;
+      const same = spot.level ? a[1] === b[1] : a[0] === b[0];
+      for (let x = Math.min(a[0], b[0]); x <= Math.max(a[0], b[0]); x++) {
+        for (let y = Math.min(a[1], b[1]); y <= Math.max(a[1], b[1]); y++) {
+          all.add(`${x},${y}`);
+          if (same) along.add(`${x},${y}`);
+        }
+      }
     }
-    return cells;
+    for (const c of [corners[0], corners[corners.length - 1]]) {
+      all.add(`${c?.[0]},${c?.[1]}`);
+      along.add(`${c?.[0]},${c?.[1]}`);
+    }
+    return { all, along };
   });
+  // Whether the stretch of line `index` may lie in the cells `lo` to `hi` of the row or column `to`: on no cell another
+  // line runs the same way in, turns in or ends in, and with neither of its own ends on a cell of another line at all.
+  const free = (index: number, to: number, lo: number, hi: number): boolean =>
+    lines.every((other, i) => {
+      if (i === index) return true;
+      for (let n = lo; n <= hi; n++) {
+        const c = spot.level ? `${n},${to}` : `${to},${n}`;
+        if (other.along.has(c) || ((n === lo || n === hi) && other.all.has(c))) return false;
+      }
+      return true;
+    });
   for (const [cell, by] of [[[spot.x, spot.y], -1], [spot.level ? [spot.x, spot.y + 1] : [spot.x + 1, spot.y], 1]] as const) {
     l.edges.forEach((e, index) => {
       if (e.invisible === true || e.points.length < 2 || e.sharedPort !== undefined || e.trunk !== undefined) return;
@@ -117,9 +141,8 @@ export function movedAside(l: Layout, spot: Beside): Layout[] {
         const [fixed, lo, hi, here, on] = spot.level ? [a[1] === b[1], Math.min(a[0], b[0]), Math.max(a[0], b[0]), cell[0], a[1] === cell[1]] : [a[0] === b[0], Math.min(a[1], b[1]), Math.max(a[1], b[1]), cell[1], a[0] === cell[0]];
         // A stretch of no length moves only where the line ends in it and turns at once.
         if (!fixed || !on || here < lo || here > hi || (lo === hi && k !== 0 && k + 1 !== cells.length - 1)) continue;
-        // Not onto a cell another line runs the same way in or turns in: the two would read as one.
-        const to = (spot.level ? a[1] : a[0]) + by;
-        if (taken.some((other, i) => i !== index && Array.from({ length: hi - lo + 1 }, (_, n) => (spot.level ? `${lo + n},${to}` : `${to},${lo + n}`)).some((c) => other.has(c)))) continue;
+        // Not onto a cell of another line: the two would read as one.
+        if (!free(index, (spot.level ? a[1] : a[0]) + by, lo, hi)) continue;
         const edge = moved(e, k, by, across, nodes);
         if (edge !== undefined) out.push({ ...l, edges: l.edges.map((other, i) => (i === index ? edge : other)) });
       }
@@ -128,7 +151,7 @@ export function movedAside(l: Layout, spot: Beside): Layout[] {
         const c = cells[i] as [number, number];
         if (c[0] !== cell[0] || c[1] !== cell[1]) continue;
         const to = `${c[0] + (spot.level ? 0 : by)},${c[1] + (spot.level ? by : 0)}`;
-        if (taken.some((other, j) => j !== index && other.has(to))) continue;
+        if (lines.some((other, j) => j !== index && other.all.has(to))) continue;
         const edge = slid(e, i, by, across, nodes);
         if (edge !== undefined) out.push({ ...l, edges: l.edges.map((other, j) => (j === index ? edge : other)) });
       }

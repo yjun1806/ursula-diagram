@@ -1,0 +1,36 @@
+flowchart RL
+  N0(["load ⚠️ warn"])
+  N1[("🇰🇷 kr auth token")]
+  N2[("pay")]
+  N3("주문 확인")
+  N4[["pay long label with several words here"]]
+  N5[["queue"]]
+  N6[("fail 결제")]
+  N7[("send mail")]
+  N8[["ship"]]
+  N9{"queue"}
+  N10["send mail"]
+  N11(["check auth token"])
+  N12[["DB"]]
+  N13(["✅ done"])
+  N0 -->|x| N1
+  N0 -->|배송| N2
+  N3 ==> N0
+  N1 -.->|x| N3
+  N3 ==> N4
+  N1 --> N4
+  N4 ==>|user| N5
+  N4 ==> N5
+  N2 ==> N6
+  N6 --> N7
+  N6 -.-> N8
+  N5 -.->|long label with several words here| N9
+  N4 -.->|⚠️ warn| N9
+  N1 -.-> N10
+  N7 --> N10
+  N9 -->|long label with several words here| N11
+  N9 ---|cart| N11
+  N8 --> N12
+  N9 ==>|x| N12
+  N1 --- N13
+  N6 --> N13

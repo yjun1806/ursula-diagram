@@ -65,12 +65,15 @@ export interface Breaks {
  * for two cells or more (what `hugging` and `adjacentLines` count); two arrow`heads`; or a line that stands `upright`
  * in the cell right beside the side of such a box or beside another upright line (`╯│`, `│└`, `┆▼`), a single cell
  * being enough, once for every pair, whether or not another kind names the two as well.
+ * `of` names the two, however the drawing around them is moved: lines by their place among the lines drawn, a box by
+ * its id, arrowheads by their cell.
  */
 export interface Beside {
   x: number;
   y: number;
   level: boolean;
   kind: 'box' | 'line' | 'heads' | 'upright';
+  of?: string;
 }
 
 /** The breaks every other drawing of a graph is held to: it may not have more of any of them than the drawing it replaces. */
@@ -101,9 +104,11 @@ function runsOf(edge: LayoutEdge, nodes: Map<string, LayoutNode>): { cells: Arra
   return { cells, bits };
 }
 
+/** Two lines that share a port or a trunk: they are drawn as one line there on purpose. */
+const asOne = (a: LayoutEdge, b: LayoutEdge): boolean => (a.sharedPort !== undefined && a.sharedPort.id === b.sharedPort?.id) || (a.trunk !== undefined && a.trunk.id === b.trunk?.id);
+
 /** Two lines that leave a box together, reach one together or share a port: where they run as one, a reader still reads them right. */
-const together = (a: LayoutEdge, b: LayoutEdge): boolean =>
-  a.from === b.from || a.to === b.to || (a.sharedPort !== undefined && a.sharedPort.id === b.sharedPort?.id) || (a.trunk !== undefined && a.trunk.id === b.trunk?.id);
+const together = (a: LayoutEdge, b: LayoutEdge): boolean => a.from === b.from || a.to === b.to || asOne(a, b);
 
 interface Spot {
   x0: number;
@@ -130,16 +135,19 @@ function written(grid: readonly string[][], x: number, y: number, text: string):
 /**
  * Counts what breaks in `lines`, the rows a terminal drawing of `layout` is written in. `labels` are the label texts
  * the drawing is asked to show in full (the labels of the layout when absent). `notes`, when given, is told where each break is,
- * and `beside` where lines, sides of boxes and arrowheads stand side by side (see `Beside`).
+ * and `beside` where lines, sides of boxes and arrowheads stand side by side (see `Beside`). `sharing` is told the two lines,
+ * by their place among the lines drawn, once for every cell they share other than where one crosses the other straight,
+ * unless they share a port or a trunk: there they are drawn as one on purpose. No break counts such a cell of two lines
+ * that leave or reach one box, which a reader still follows; a drawing that moves its lines is asked not to add one.
  */
-export function breaksOf(layout: Layout, lines: readonly string[], labels?: readonly string[], notes?: string[], beside?: Beside[]): Breaks {
+export function breaksOf(layout: Layout, lines: readonly string[], labels?: readonly string[], notes?: string[], beside?: Beside[], sharing?: string[]): Breaks {
   const note = (what: string): void => {
     notes?.push(what);
   };
   const grid = cellsOf(lines);
   const at = (x: number, y: number): string => grid[y]?.[x] ?? ' ';
-  const sideBySide = (kind: Beside['kind'], x: number, y: number, x2: number, y2: number, level: boolean): void => {
-    beside?.push({ x: Math.min(x, x2), y: Math.min(y, y2), level, kind });
+  const sideBySide = (kind: Beside['kind'], x: number, y: number, x2: number, y2: number, level: boolean, of: string): void => {
+    beside?.push({ x: Math.min(x, x2), y: Math.min(y, y2), level, kind, of });
   };
   const nodes = new Map(layout.nodes.map((n) => [n.id, n] as const));
   const drawn = layout.edges.filter((e) => e.invisible !== true && e.points.length >= 2);
@@ -205,6 +213,7 @@ export function breaksOf(layout: Layout, lines: readonly string[], labels?: read
         const [a, b] = [runs[i]?.bits.get(key) ?? 0, runs[j]?.bits.get(key) ?? 0];
         if ((a === LEVEL && b === UPRIGHT) || (a === UPRIGHT && b === LEVEL)) return;
         root[find(i)] = find(j);
+        if (sharing !== undefined && !asOne(drawn[i] as LayoutEdge, drawn[j] as LayoutEdge)) sharing.push(i < j ? `${i}|${j}` : `${j}|${i}`);
       }),
     );
   }
@@ -404,7 +413,7 @@ export function breaksOf(layout: Layout, lines: readonly string[], labels?: read
           hugged.add(`${i}|${box.id}`);
           hugging++;
           note(`line ${e.from}->${e.to} along box ${box.id}`);
-          sideBySide('box', x, y, nx, ny, b === LEVEL);
+          sideBySide('box', x, y, nx, ny, b === LEVEL, `${i}|box ${box.id}`);
         }
         for (const j of byCell.get(`${nx},${ny}`) ?? []) {
           const pair = i < j ? `${i}|${j}` : `${j}|${i}`;
@@ -414,7 +423,7 @@ export function breaksOf(layout: Layout, lines: readonly string[], labels?: read
           hugged.add(pair);
           hugging++;
           note(`lines ${e.from}->${e.to} and ${drawn[j]?.from}->${drawn[j]?.to} run side by side`);
-          sideBySide('line', x, y, nx, ny, b === LEVEL);
+          sideBySide('line', x, y, nx, ny, b === LEVEL, pair);
         }
       }
     }
@@ -440,7 +449,7 @@ export function breaksOf(layout: Layout, lines: readonly string[], labels?: read
         paired.add(pair);
         adjacentLines++;
         note(`lines ${drawn[i]?.from}->${drawn[i]?.to} and ${drawn[j]?.from}->${drawn[j]?.to} run in neighbouring cells`);
-        sideBySide('line', x, y, x + dx, y + dy, b === LEVEL);
+        sideBySide('line', x, y, x + dx, y + dy, b === LEVEL, pair);
       }
     }
   });
@@ -452,7 +461,7 @@ export function breaksOf(layout: Layout, lines: readonly string[], labels?: read
       if ((UPRIGHT_HEADS.has(ch) && at(x + 1, y) === ch) || (LEVEL_HEADS.has(ch) && at(x, y + 1) === ch)) {
         adjacentHeads++;
         note(`arrowheads ${ch} side by side at ${x},${y}`);
-        sideBySide('heads', x, y, x, y, LEVEL_HEADS.has(ch));
+        sideBySide('heads', x, y, x, y, LEVEL_HEADS.has(ch), `${x},${y}`);
       }
     }),
   );
@@ -474,7 +483,7 @@ export function breaksOf(layout: Layout, lines: readonly string[], labels?: read
         if (box !== undefined && !close.has(`${i}|${box}`)) {
           close.add(`${i}|${box}`);
           note(`line ${e.from}->${e.to} right beside box ${box} at ${x},${y}`);
-          sideBySide('upright', x, y, nx, y, false);
+          sideBySide('upright', x, y, nx, y, false, `${i}|box ${box}`);
         }
       }
       for (const j of byCell.get(`${x + 1},${y}`) ?? []) {
@@ -484,7 +493,7 @@ export function breaksOf(layout: Layout, lines: readonly string[], labels?: read
         if (((other?.bits.get(`${x + 1},${y}`) ?? 0) & UPRIGHT) === 0 || other?.bits.has(`${x},${y}`) === true || run?.bits.has(`${x + 1},${y}`) === true) continue;
         close.add(pair);
         note(`lines ${e.from}->${e.to} and ${drawn[j]?.from}->${drawn[j]?.to} upright in neighbouring cells at ${x},${y}`);
-        sideBySide('upright', x, y, x + 1, y, false);
+        sideBySide('upright', x, y, x + 1, y, false, pair);
       }
     }
   });

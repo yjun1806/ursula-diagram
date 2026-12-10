@@ -87,6 +87,8 @@ export interface LayoutOptions {
 export interface EngineOptions extends LayoutOptions {
   /** Add questions about the structure to the diagnostics (default true). */
   questions?: boolean;
+  /** Terminal drawings: `false` leaves what stands side by side as it is (see `layoutApart`); such a drawing is for comparing with the one taken apart. */
+  apart?: boolean;
 }
 
 export type { LegendOption } from './legend.ts';
@@ -126,12 +128,12 @@ export function layoutWith(graph: Graph, given: Ruler, opts: EngineOptions = {})
   // and breaks nothing more than the one with boxes of one width (see `breaksOf`), lines and arrowheads side by side
   // among them, and crosses no more lines. A note beside a box and the box it stands by keep their width. A quick
   // drawing and the others a caller chooses a setting on keep boxes of one width: the arrangement is made with them.
-  if (opts.ownWidths === false) return layoutApart(spaced.layout, labels, limit);
+  if (opts.ownWidths === false) return layoutApart(spaced.layout, labels, limit, opts.apart !== false);
   const beside = new Set(graph.nodes.flatMap((n) => (n.attach === undefined ? [] : [n.id, n.attach.to])));
   const own = ownWidths(spaced.layout, layeredRuler(given), spaced.wide ? given.nodePadX + 1 : given.nodePadX, beside);
-  if (own === spaced.layout || own.width > spaced.layout.width || textCost(own).crossings > textCost(spaced.layout).crossings) return layoutApart(spaced.layout, labels, limit);
+  if (own === spaced.layout || own.width > spaced.layout.width || textCost(own).crossings > textCost(spaced.layout).crossings) return layoutApart(spaced.layout, labels, limit, opts.apart !== false);
   const [mine, theirs] = [breaksIn(own, labels, limit), breaksIn(spaced.layout, labels, limit)];
-  return layoutApart((Object.keys(mine) as Array<keyof Breaks>).every((k) => mine[k] <= theirs[k]) ? own : spaced.layout, labels, limit);
+  return layoutApart((Object.keys(mine) as Array<keyof Breaks>).every((k) => mine[k] <= theirs[k]) ? own : spaced.layout, labels, limit, opts.apart !== false);
 }
 
 /**
@@ -141,40 +143,91 @@ export function layoutWith(graph: Graph, given: Ruler, opts: EngineOptions = {})
  * Where a box stands in the way of that, the stretch of the line, or its end on the side of a box, moves a cell aside
  * instead, every end staying on its side clear of the corners; and where a level line can do neither, the row goes in
  * through a box, which grows a row taller. A step is kept when fewer things stand side by side after it (see `Beside`),
- * and the drawing still fits the width, crosses no more lines and breaks nothing more (see `breaksOf`).
+ * and the drawing still fits the width, crosses no more lines, breaks nothing more (see `breaksOf`) and has no two
+ * lines in one cell that were not in one before.
  * Level lines in neighbouring rows stay: rows stand further apart than columns, and such lines read as two.
+ *
+ * Every step tried is a whole drawing written out and read, so the work is counted and held to `APART_CELLS`: a pair
+ * that no step took apart is not tried again until every other pair has had its turn and the drawing has changed, the
+ * steps end when a round over all the pairs keeps none, and a drawing too large for its pairs to be tried within the
+ * count keeps those that are left side by side. `on` false leaves the drawing as it is.
  */
-function layoutApart(given: Layout, labels: readonly string[], limit: number | undefined): Layout {
-  if (given.clusters !== undefined || besideIn(given, labels, limit).length === 0) return given;
-  const fits = (l: Layout): boolean => limit === undefined || !Number.isFinite(limit) || (l.width <= limit && textCost(l).width <= limit);
-  const adjacent = (l: Layout): number => adjacentOf(breaksIn(l, labels, limit));
+function layoutApart(given: Layout, labels: readonly string[], limit: number | undefined, on = true): Layout {
+  if (!on || given.clusters !== undefined || besideIn(given, labels, limit).length === 0) return given;
+  const within = (width: number): boolean => limit === undefined || !Number.isFinite(limit) || width <= limit;
   let now = given;
-  // Every step takes one pair apart at the least, so the turns end.
-  for (let turn = 0, most = 2 * besideIn(given, labels, limit).length; turn < most; turn++) {
-    const spots = besideIn(now, labels, limit);
-    const better = (l: Layout): boolean => l !== now && fits(l) && besideIn(l, labels, limit).length < spots.length && adjacent(l) <= adjacent(now) && keeps(l, now, labels, limit);
-    const opened = new Set<string>();
+  let left = APART_CELLS;
+  // The pairs no step took apart, and the rows and columns that did not open, since they were last all tried: none is
+  // tried again before every other pair has had its turn, and then only when the drawing has changed since.
+  const stuck = new Set<string>();
+  const shut = new Set<string>();
+  let changed = false;
+  for (;;) {
+    const here = countedIn(now, labels, limit);
+    const joined = new Set(here.joins);
+    let spent = false;
+    const better = (l: Layout): boolean => {
+      if (l === now || !within(l.width)) return false;
+      if (left <= 0) {
+        spent = true;
+        return false;
+      }
+      left -= cellsIn(l);
+      takingApart.evaluations++;
+      const there = countedIn(l, labels, limit);
+      if (there.beside.length >= here.beside.length || adjacentOf(there.breaks) > adjacentOf(here.breaks) || breaksMore(there.breaks, here.breaks)) return false;
+      // No two lines come to share a cell: lines of one box that run into one another break nothing, and read as one line that forks.
+      if (there.joins.length > here.joins.length || there.joins.some((pair) => !joined.has(pair))) return false;
+      return within(costIn(l).width) && costIn(l).crossings <= costIn(now).crossings;
+    };
     let next: Layout | undefined;
-    for (const spot of spots) {
+    let shifted = false;
+    for (const spot of here.beside) {
       if (spot.level && spot.kind !== 'box') continue;
+      const pair = `${spot.kind}|${spot.level}|${spot.of ?? `${spot.x},${spot.y}`}`;
+      if (stuck.has(pair)) continue;
+      // Finding the ways to take a pair apart is paid for as well, a sixteenth of a drawing for each pair.
+      if (left <= 0) return now;
+      left -= cellsIn(now) >> 4;
       const line = `${spot.level ? spot.y : spot.x}|${spot.level}`;
-      if (!opened.has(line)) {
-        opened.add(line);
+      if (!shut.has(line)) {
         const open = spot.level ? openRowBefore(now, spot.y + 1, spot.x, spot.x) : openColumnBefore(now, spot.x + 1, spot.y, spot.y, limit);
-        if (better(open)) next = open;
+        if (better(open)) [next, shifted] = [open, true];
+        else if (!spent) shut.add(line);
       }
       next ??= movedAside(now, spot).find(better);
       if (next === undefined && spot.level) {
         const taller = openRowBefore(now, spot.y + 1, spot.x, spot.x, true);
-        if (better(taller)) next = taller;
+        if (better(taller)) [next, shifted] = [taller, true];
       }
-      if (next !== undefined) break;
+      if (next !== undefined || spent) break;
+      stuck.add(pair);
     }
-    if (next === undefined) break;
+    if (next === undefined) {
+      if (spent || !changed) return now;
+      stuck.clear();
+      shut.clear();
+      changed = false;
+      continue;
+    }
+    // A row or a column that opens moves what stands past it: the rows and columns that did not open are other ones now.
+    if (shifted) shut.clear();
     now = next;
+    changed = true;
   }
-  return now;
 }
+
+/**
+ * The cells of candidate drawings `layoutApart` may write out and read for one drawing. Every candidate is written out
+ * whole, so a drawing of 80 by 100 cells may try fifty of them and one of 200 by 400 cells five; past that the drawing
+ * as it stands is kept. Measured on flowcharts of forty and fifty boxes, 200 columns wide, the count adds less than a
+ * quarter to the time of the drawing. No clock is read: the same text gives the same drawing wherever it is drawn.
+ */
+const APART_CELLS = 400_000;
+const cellsIn = (l: Layout): number => Math.ceil(l.width) * Math.ceil(l.height);
+
+/** How many candidate drawings `layoutApart` has written out and read since the program started: what it costs is counted in them. */
+export const takingApart = { evaluations: 0 };
 
 /** The drawing with a blank cell between ports and tracks where that takes lines and arrowheads apart, and whether its boxes were made wider for it. */
 function layoutSpaced(graph: Graph, given: Ruler, opts: EngineOptions, picked: Layout, labels: readonly string[], limit: number | undefined): { layout: Layout; wide: boolean } {
@@ -259,17 +312,34 @@ function worthIt(other: Layout, usual: Layout, labels: readonly string[], limit:
 }
 
 /** The breaks of a terminal drawing as it is written out, and what stands side by side in it, counted once for every drawing. */
-const counted = new WeakMap<Layout, { breaks: Breaks; beside: Beside[] }>();
-function countedIn(l: Layout, labels: readonly string[], limit: number | undefined): { breaks: Breaks; beside: Beside[] } {
+interface Counted {
+  breaks: Breaks;
+  beside: Beside[];
+  /** The pairs of lines that share a cell, once for every such cell (see `breaksOf`). */
+  joins: string[];
+}
+const counted = new WeakMap<Layout, Counted>();
+function countedIn(l: Layout, labels: readonly string[], limit: number | undefined): Counted {
   const known = counted.get(l);
   if (known !== undefined) return known;
   const beside: Beside[] = [];
-  const found = { breaks: breaksOf(l, writtenOut(l, limit), labels, undefined, beside), beside };
+  const joins: string[] = [];
+  const found = { breaks: breaksOf(l, writtenOut(l, limit), labels, undefined, beside, joins), beside, joins };
   counted.set(l, found);
   return found;
 }
 const breaksIn = (l: Layout, labels: readonly string[], limit: number | undefined): Breaks => countedIn(l, labels, limit).breaks;
 const besideIn = (l: Layout, labels: readonly string[], limit: number | undefined): Beside[] => countedIn(l, labels, limit).beside;
+
+/** The cost of a terminal drawing, counted once for every drawing. */
+const costs = new WeakMap<Layout, TextCost>();
+function costIn(l: Layout): TextCost {
+  const known = costs.get(l);
+  if (known !== undefined) return known;
+  const cost = textCost(l);
+  costs.set(l, cost);
+  return cost;
+}
 
 /** The rows a terminal drawing is written in, as it is given out. */
 const written = new WeakMap<Layout, string[]>();
@@ -499,6 +569,6 @@ function arrange(graph: Graph, ruler: Ruler, opts: EngineOptions): Layout {
     return { ...kept, diagnostics: [...kept.diagnostics, flattenedNote()] };
   }
   if (graph.mirror !== undefined) return layoutMirrored(graph, graph.mirror, ruler, opts);
-  const { legend, composition, refine, questions, fold, quick, quality, nested, nestedSpread, spreadProbe, squeeze: _squeeze, clip: _clip, ranked: _ranked, bare: _bare, ownWidths: _ownWidths, ...rest } = opts;
+  const { legend, composition, refine, questions, fold, quick, quality, nested, nestedSpread, spreadProbe, squeeze: _squeeze, clip: _clip, ranked: _ranked, bare: _bare, ownWidths: _ownWidths, apart: _apart, ...rest } = opts;
   return layoutLayered(graph, ruler, { ...rest, ...(legend === undefined ? {} : { legend }), ...(composition === undefined ? {} : { composition }), ...(refine === undefined ? {} : { refine }), ...(questions === undefined ? {} : { questions }), ...(fold === undefined ? {} : { fold }), ...(quick === undefined ? {} : { quick }), ...(quality === undefined ? {} : { quality }), ...(nested === undefined ? {} : { nested }), ...(nestedSpread === undefined ? {} : { nestedSpread }), ...(spreadProbe === undefined ? {} : { spreadProbe }) });
 }

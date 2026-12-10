@@ -1,0 +1,16 @@
+flowchart LR
+  N0[("fail ✅ done")]
+  N2["long label with several words here queue"]
+  N0 -.-> N1
+  N2 ==>|ship| N1
+  N0 --> N3
+  N3 -->|주문 확인| N4
+  N0 --> N5
+  N2 -->|🇰🇷 kr| N5
+  N0 -->|✅ done| N7
+  N2 -.-> N9
+  subgraph G1 [group one]
+    N0
+    N1
+    N2
+  end
