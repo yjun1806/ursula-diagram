@@ -65,6 +65,7 @@ function sidebar(prefix, t) {
         { text: t.docsPlugins, link: `${prefix}/guide/docs-plugins` },
         { text: t.colours, link: `${prefix}/guide/colours` },
         { text: t.skill, link: `${prefix}/guide/agent-skill` },
+        { text: t.action, link: `${prefix}/guide/github-action` },
         { text: t.development, link: `${prefix}/guide/development` },
       ],
     },
@@ -78,14 +79,14 @@ const en = {
   code: 'en',
   intro: 'Introduction', why: 'Why ursula', compared: 'Compared with other tools', quickStart: 'Quick start',
   drawings: 'Drawings', examples: 'Examples', useCases: 'Ways to use', larger: 'A larger drawing', terminal: 'In a terminal',
-  reference: 'Reference', formats: 'Output formats', library: 'Library', docsPlugins: 'Docs build plugins', colours: 'Colours', skill: 'Agent skill', development: 'Development',
+  reference: 'Reference', formats: 'Output formats', library: 'Library', docsPlugins: 'Docs build plugins', colours: 'Colours', skill: 'Agent skill', action: 'GitHub Action', development: 'Development',
   playground: 'Playground', roadmap: 'Roadmap', changelog: 'Changelog', guide: 'Guide', releases: 'Release notes',
 };
 const ko = {
   code: 'ko',
   intro: '소개', why: '왜 ursula인가', compared: '다른 도구와 비교', quickStart: '빠른 시작',
   drawings: '그림', examples: '예제', useCases: '쓰는 방법', larger: '큰 그림', terminal: '터미널에서',
-  reference: '참고', formats: '출력 형식', library: '라이브러리', docsPlugins: '문서 빌드 플러그인', colours: '색 바꾸기', skill: '에이전트 스킬', development: '개발',
+  reference: '참고', formats: '출력 형식', library: '라이브러리', docsPlugins: '문서 빌드 플러그인', colours: '색 바꾸기', skill: '에이전트 스킬', action: 'GitHub Action', development: '개발',
   playground: '플레이그라운드', roadmap: '로드맵', changelog: '변경 내역', guide: '안내', releases: '릴리스 노트',
 };
 

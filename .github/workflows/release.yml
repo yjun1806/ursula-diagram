@@ -2,7 +2,8 @@ name: Release
 
 # Runs on every push to main. When the version in package.json is not on npm yet (a release pull request was merged),
 # it tests and builds, publishes to npm through trusted publishing (no token, with provenance), tags the commit
-# v<version> and creates the GitHub release. Otherwise it stops after the version check. See RELEASING.md.
+# v<version>, creates the GitHub release and moves the major tag (v0) to it. Otherwise it stops after the version
+# check. See RELEASING.md.
 on:
   push:
     branches: [main]
@@ -74,3 +75,14 @@ jobs:
           else
             gh release create "$tag" --target "$GITHUB_SHA" --title "$tag" --generate-notes
           fi
+      - name: Move the major tag to this release
+        # `uses: yjun1806/ursula-diagram@v0` runs the action (action.yml) of the newest release of that major version.
+        # The release is complete before this step, so a failure here is reported and leaves the job green.
+        if: steps.version.outputs.new == 'true'
+        continue-on-error: true
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          major="v${VERSION%%.*}"
+          git tag --force "$major" "$GITHUB_SHA"
+          git push --force origin "refs/tags/$major"

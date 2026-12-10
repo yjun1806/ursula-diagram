@@ -1,0 +1,50 @@
+name: ursula-diagram
+description: Draws the Mermaid blocks of Markdown files; reports text errors on the file and line, comments on the pull request, commits SVG files.
+author: yjun1806
+branding:
+  icon: git-pull-request
+  color: gray-dark
+
+inputs:
+  files:
+    description: >-
+      The Markdown files to read, one path or glob per line (`**` crosses folders, `!` excludes). Empty reads the
+      Markdown files the pull request or the push changed.
+    default: ''
+  comment:
+    description: >-
+      `true` creates or updates one pull request comment with the terminal drawing of every block. Needs
+      `pull-requests: write`; skipped with a notice when the token may not write.
+    default: 'false'
+  width:
+    description: The columns of the terminal drawings in the comment.
+    default: '100'
+  commit:
+    description: >-
+      `true` writes one SVG per block, `<name>.<n>.svg` beside the Markdown file, and commits the files that
+      changed to the branch. Needs `contents: write` and a checkout of the branch.
+    default: 'false'
+  svg-dir:
+    description: A folder for the SVG files, relative to the folder of each Markdown file. Empty is that folder itself.
+    default: ''
+  commit-message:
+    description: The message of the commit that `commit` makes.
+    default: 'docs: draw Mermaid diagrams as SVG'
+  fail-on-error:
+    description: '`true` fails the job when a block has a text error, after every error is reported.'
+    default: 'false'
+  token:
+    description: The token for the GitHub API.
+    default: ${{ github.token }}
+
+outputs:
+  blocks:
+    description: The number of Mermaid blocks read.
+  errors:
+    description: The number of blocks with a text error.
+  committed:
+    description: '`true` when a commit was pushed.'
+
+runs:
+  using: node24
+  main: action/main.mjs

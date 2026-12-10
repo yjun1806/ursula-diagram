@@ -61,6 +61,7 @@ interface Item {
 }
 
 function parseItem(text: string, line: number): Item {
+  if (text.startsWith('@{')) throw new UrsulaError('Metadata "@{ … }" stands on a line of its own; write it at the end of the line of its card or column.', 'kanban-metadata-alone', line);
   if (text.includes('@{') && !text.endsWith('}')) throw new UrsulaError('Metadata opened with "@{" is not closed with "}".', 'kanban-metadata', line);
   const withBrackets = ITEM.exec(text);
   const [id, title, meta] = withBrackets

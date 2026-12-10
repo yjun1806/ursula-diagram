@@ -1,6 +1,7 @@
 import { renderHtml } from '../html.ts';
 import { checkLines, fixSource, selectFrontEnd, sequenceCheckLines, spansToAnsi, spansToSvg } from '../index.ts';
 import { checkDetails } from '../layered/details.ts';
+import { crossings } from '../layout/check.ts';
 import type { SequenceLayout } from '../sequence/model.ts';
 import type { PngFonts, ResvgModule } from '../render/png.ts';
 import { PNG_HINT, svgToPng } from '../render/png.ts';
@@ -43,21 +44,31 @@ function layoutOptions(req: DrawRequest) {
   };
 }
 
-/** The last line of `--check` beside a terminal drawing of a graph: the check reads the svg layout, not the drawing. */
-export const TERMINAL_NOTE = 'note: this check reads the svg layout; the terminal drawing routes its lines on a grid of its own, so its crossings and bends can differ';
-
-/** The report on a graph; `terminal` adds TERMINAL_NOTE when the report names lines that cross or bend. */
-function graphReport(laid: Layout, src: string, terminal: boolean): string[] {
-  const details = checkDetails(laid, src);
-  return [...checkLines(laid), ...details, ...(terminal && details.length > 0 ? [TERMINAL_NOTE] : [])];
+/** The report on a graph: the counts, then the lines that cross and the lines that bend most. */
+function graphReport(laid: Layout, src: string): string[] {
+  return [...checkLines(laid), ...checkDetails(laid, src)];
 }
 
-/** The lines of `--format check`; see `graphReport` for `terminal`. */
+/**
+ * The layout a terminal drawing of `src` is drawn from, with the crossings of its own lines counted on its grid of
+ * cells. Undefined when the diagram is drawn in a terminal without a layout of nodes and lines.
+ */
+function terminalLayout(src: string, req: DrawRequest): Layout | undefined {
+  const laid = selectFrontEnd(src).textLayout?.(src, req.width, layoutOptions(req));
+  if (laid === undefined) return undefined;
+  const shown = laid.edges.filter((e) => e.invisible !== true);
+  return { ...laid, diagnostics: [...laid.diagnostics.filter((d) => d.kind !== 'crossing'), ...crossings(shown)] };
+}
+
+/**
+ * The lines of `--format check`: the counts of the SVG layout. With `terminal`, the report beside a terminal drawing:
+ * the counts of that drawing, held to the same width.
+ */
 export function checkReport(src: string, req: DrawRequest, terminal = false): string {
-  const laid = selectFrontEnd(src).json(src, 'svg', layoutOptions(req)) as Layout | SequenceLayout;
+  const laid = (terminal ? terminalLayout(src, req) : undefined) ?? (selectFrontEnd(src).json(src, 'svg', layoutOptions(req)) as Layout | SequenceLayout);
   const lines =
     'edges' in laid && 'diagnostics' in laid
-      ? graphReport(laid, src, terminal)
+      ? graphReport(laid, src)
       : 'messages' in laid
         ? sequenceCheckLines(laid)
         : ['no checks for this kind of diagram'];
@@ -99,12 +110,13 @@ function fitted(src: string, req: DrawRequest, limit: number): Outcome {
 }
 
 /**
- * The report of `--check`: the same as `--format check` of the same text, whatever width the drawing was held to.
- * Beside a terminal drawing it ends with a note that it counts the svg layout.
+ * The report of `--check`. Beside a terminal drawing it counts that drawing, at the width it was held to; beside any
+ * other format it is the same as `--format check` of the same text, whatever width was given.
  */
 function sideReport(src: string, req: DrawRequest): string {
+  if (req.format === 'text' || req.format === 'text-svg') return checkReport(src, req, true);
   const { width: _width, ...rest } = req;
-  return checkReport(src, rest, req.format === 'text' || req.format === 'text-svg');
+  return checkReport(src, rest);
 }
 
 function drawing(src: string, req: DrawRequest): string {

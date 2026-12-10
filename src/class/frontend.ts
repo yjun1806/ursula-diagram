@@ -57,6 +57,9 @@ registerFrontEnd({
   textSpans(src, maxWidth, opts) {
     return titledSpans(renderTextLayoutSpans(terminal(src, maxWidth, opts.config).layout), opts.heading, maxWidth);
   },
+  textLayout(src, maxWidth, opts) {
+    return terminal(src, maxWidth, opts.config).layout;
+  },
   json(src, mode, opts) {
     return layout(read(src, opts.config), mode === 'text' ? cellRuler() : pixelRuler(), { ...layoutOptionsOf(opts), legend: false });
   },

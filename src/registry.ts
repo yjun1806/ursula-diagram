@@ -1,5 +1,5 @@
 import type { SvgOptions } from './render/svg.ts';
-import type { TextSpan } from './types.ts';
+import type { Layout, TextSpan } from './types.ts';
 import { frontMatterRows, readFrontMatter } from './front-matter.ts';
 import type { FrontValue } from './front-matter.ts';
 import { spansToAscii, toAscii } from './render/ascii.ts';
@@ -49,6 +49,11 @@ export interface FrontEnd {
   textLines(src: string, maxWidth: number | undefined, opts: TextOptions): string[];
   /** The same rows as `textLines`, as spans that carry a tone; absent when the front-end draws no tones. */
   textSpans?(src: string, maxWidth: number | undefined, opts: TextOptions): TextSpan[][];
+  /**
+   * The layout the rows of `textLines` are drawn from, in cells: what `--check` counts beside a terminal drawing.
+   * Absent when the front-end draws its terminal rows without a layout of nodes and lines.
+   */
+  textLayout?(src: string, maxWidth: number | undefined, opts: TextOptions): Layout;
   /** The placed drawing data of this front-end. */
   json(src: string, mode: 'svg' | 'text', opts: RenderOptions): unknown;
 }
@@ -108,6 +113,7 @@ export function selectFrontEnd(src: string): FrontEnd {
     }
   };
   const spans = found.textSpans;
+  const layoutOf = found.textLayout?.bind(found);
   // Rounded corners are the corners of boxes, except where a drawing bends its own lines with them.
   const ascii = { countBars: found.name === 'er', roundAsPlus: !ROUND_BENDS.has(found.name) };
   const head = <T extends { heading?: string; config?: Record<string, FrontValue>; frontMatter?: Record<string, FrontValue> }>(s: string, o: T): T => {
@@ -130,6 +136,7 @@ export function selectFrontEnd(src: string): FrontEnd {
       return o.charset === 'ascii' ? toAscii(lines, ascii) : lines;
     }),
     json: guard((s: string, m: 'svg' | 'text', o: RenderOptions) => found.json(blankFrontMatter(s), m, head(s, o))),
+    ...(layoutOf ? { textLayout: guard((s: string, w: number | undefined, o: TextOptions) => layoutOf(blankFrontMatter(s), w, head(s, o))) } : {}),
     ...(spans
       ? {
           textSpans: guard((s: string, w: number | undefined, o: TextOptions) => {
