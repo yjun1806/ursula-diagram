@@ -38,6 +38,14 @@
       "types": "./dist/png.d.ts",
       "default": "./dist/png.js"
     },
+    "./markdown-it": {
+      "types": "./dist/markdown-it.d.ts",
+      "default": "./dist/markdown-it.js"
+    },
+    "./remark": {
+      "types": "./dist/remark.d.ts",
+      "default": "./dist/remark.js"
+    },
     "./global": "./dist/ursula.global.js"
   },
   "bin": {
@@ -74,9 +82,15 @@
     "docs:sync": "node scripts/docs-sync.mjs"
   },
   "devDependencies": {
+    "@mdx-js/mdx": "^3.1.1",
     "@resvg/resvg-js": "^2.6.2",
     "@types/node": "^26.6.6",
+    "markdown-it": "^15.0.3",
+    "rehype-stringify": "^10.0.1",
+    "remark-parse": "^11.0.0",
+    "remark-rehype": "^11.1.2",
     "typescript": "^7.0.2",
+    "unified": "^11.0.5",
     "vitest": "^5.1.0"
   }
 }

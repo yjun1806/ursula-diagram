@@ -74,7 +74,8 @@ export function agentMarkdown(body, { url, where }) {
       const drawn = drawFence(info, text, where);
       // A code-group tab title, ```bash [every project], becomes a line above the block.
       const title = /\[([^\]]+)\]\s*$/.exec(info)?.[1];
-      const lang = drawn ? drawn.lang || 'text' : info.replace(/\[[^\]]*\]\s*$/, '').replace(/\{[^}]*\}/g, '').trim();
+      // A `drawing` fence is Mermaid text the page shows as a picture (config.mjs); an agent reads the text.
+      const lang = drawn ? drawn.lang || 'text' : kind === 'drawing' ? 'mermaid' : info.replace(/\[[^\]]*\]\s*$/, '').replace(/\{[^}]*\}/g, '').trim();
       const code = (drawn ? `${drawn.text}\n` : text).replace(/\n+$/, '');
       if (title) out.push(`${indent}${title}:`, '');
       out.push(...[`${marker}${lang}`, ...code.split('\n'), marker].map((l) => (l === '' ? '' : indent + l)));

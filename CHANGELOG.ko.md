@@ -9,6 +9,7 @@
 ### Added
 
 - GitHub Action(`uses: yjun1806/ursula-diagram@v0`)이 풀 리퀘스트가 바꾼 Markdown 파일의 Mermaid 블록을 그립니다. 글 오류를 파일과 줄에 표시하고, 풀 리퀘스트 댓글 하나에 터미널 그림을 싣고, 블록마다 SVG 파일 하나를 커밋할 수 있습니다. [#90](https://github.com/yjun1806/ursula-diagram/pull/90)
+- 문서 빌드 플러그인이 패키지에 들어갑니다. `ursula-diagram/markdown-it`(VitePress)과 `ursula-diagram/remark`(Docusaurus, Astro, Next.js MDX)가 사이트의 `mermaid` 코드 블록을 빌드할 때 인라인 SVG로 그립니다. 그리지 못한 블록은 파일, 줄, 오류를 담은 경고를 출력하고 코드 블록으로 남으며, `onError: 'throw'`를 주면 빌드를 멈춥니다. 옵션은 `lang`, `className`, `onError`, `maxWidth`, `legend`입니다. [#92](https://github.com/yjun1806/ursula-diagram/pull/92)
 
 ### Changed
 

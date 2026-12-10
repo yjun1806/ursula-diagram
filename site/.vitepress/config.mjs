@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitepress';
+// The package's own markdown-it plugin, from this checkout's build (scripts/prepare.mjs asks for the build first).
+import markdownItUrsula from '../../dist/markdown-it.js';
 import { TYPES } from './examples/types.mjs';
 import { glanceFences } from './examples/glance.mjs';
 import { mermaidFences } from './mermaid-fence.mjs';
@@ -60,6 +62,7 @@ function sidebar(prefix, t) {
       items: [
         { text: t.formats, link: `${prefix}/guide/output-formats` },
         { text: t.library, link: `${prefix}/guide/library` },
+        { text: t.docsPlugins, link: `${prefix}/guide/docs-plugins` },
         { text: t.colours, link: `${prefix}/guide/colours` },
         { text: t.skill, link: `${prefix}/guide/agent-skill` },
         { text: t.action, link: `${prefix}/guide/github-action` },
@@ -76,14 +79,14 @@ const en = {
   code: 'en',
   intro: 'Introduction', why: 'Why ursula', compared: 'Compared with other tools', quickStart: 'Quick start',
   drawings: 'Drawings', examples: 'Examples', useCases: 'Ways to use', larger: 'A larger drawing', terminal: 'In a terminal',
-  reference: 'Reference', formats: 'Output formats', library: 'Library', colours: 'Colours', skill: 'Agent skill', action: 'GitHub Action', development: 'Development',
+  reference: 'Reference', formats: 'Output formats', library: 'Library', docsPlugins: 'Docs build plugins', colours: 'Colours', skill: 'Agent skill', action: 'GitHub Action', development: 'Development',
   playground: 'Playground', roadmap: 'Roadmap', changelog: 'Changelog', guide: 'Guide', releases: 'Release notes',
 };
 const ko = {
   code: 'ko',
   intro: '소개', why: '왜 ursula인가', compared: '다른 도구와 비교', quickStart: '빠른 시작',
   drawings: '그림', examples: '예제', useCases: '쓰는 방법', larger: '큰 그림', terminal: '터미널에서',
-  reference: '참고', formats: '출력 형식', library: '라이브러리', colours: '색 바꾸기', skill: '에이전트 스킬', action: 'GitHub Action', development: '개발',
+  reference: '참고', formats: '출력 형식', library: '라이브러리', docsPlugins: '문서 빌드 플러그인', colours: '색 바꾸기', skill: '에이전트 스킬', action: 'GitHub Action', development: '개발',
   playground: '플레이그라운드', roadmap: '로드맵', changelog: '변경 내역', guide: '안내', releases: '릴리스 노트',
 };
 
@@ -112,7 +115,16 @@ export default defineConfig({
   base,
   cleanUrls: true,
   lastUpdated: false,
-  markdown: { config: (md) => md.use(mermaidFences).use(ursulaOutputs).use(glanceFences, { base }) },
+  // A `mermaid` fence on this site shows Mermaid text, since the pages are about writing it. The fence a page wants
+  // drawn is a `drawing` fence: the plugin draws it into the frame whose colours follow the site's light or dark switch.
+  markdown: {
+    config: (md) =>
+      md
+        .use(mermaidFences)
+        .use(ursulaOutputs)
+        .use(glanceFences, { base })
+        .use(markdownItUrsula, { lang: 'drawing', className: 'ursula-diagram ursula-frame', onError: 'throw' }),
+  },
   head: [
     ['link', { rel: 'icon', type: 'image/png', sizes: '32x32', href: `${base}icon-32.png` }],
     ['link', { rel: 'icon', type: 'image/png', sizes: '16x16', href: `${base}icon-16.png` }],

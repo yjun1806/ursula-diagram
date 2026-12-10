@@ -83,6 +83,7 @@ claude mcp add ursula -- npx -y ursula-diagram mcp
 - [In a terminal](https://yjun1806.github.io/ursula-diagram/guide/terminal): text drawings, errors, exit codes, ASCII output
 - [Output formats](https://yjun1806.github.io/ursula-diagram/guide/output-formats): `svg`, `text`, `text-svg`, `html`, `png`, `json`, `check`, `fixed`, and every option
 - [Library](https://yjun1806.github.io/ursula-diagram/guide/library): `render`, `renderText` and the rest of the API
+- [Docs build plugins](https://yjun1806.github.io/ursula-diagram/guide/docs-plugins): draw the Mermaid blocks of a VitePress, Docusaurus, Astro or Next.js site at build time
 - [Agent skill and MCP](https://yjun1806.github.io/ursula-diagram/guide/agent-skill): installing the skill, the MCP server and its configuration
 - [GitHub Action](https://yjun1806.github.io/ursula-diagram/guide/github-action): check the Mermaid of a pull request, comment the drawings, commit SVG files for a README
 - [Colours](https://yjun1806.github.io/ursula-diagram/guide/colours): the CSS variables of a drawing

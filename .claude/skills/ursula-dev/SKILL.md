@@ -25,6 +25,7 @@ Read this before changing anything in this repository. To draw a diagram, use th
 | `src/syntax/` | The catalog behind `ursula syntax <type>`: one entry per type. |
 | `src/command/`, `src/cli.ts` | The command: options, help, exit codes, `--check` report. |
 | `src/mcp/` | The MCP server and its tools. |
+| `src/markdown-it.ts`, `src/remark.ts`, `src/plugins/` | The docs build plugins (`ursula-diagram/markdown-it`, `ursula-diagram/remark`): what they share, and the reader that turns the engine's SVG into an element tree. |
 | `skills/ursula/` | The product skill. `scripts/ursula.mjs` is built from `src/`; never edit it by hand. |
 | `site/` | VitePress docs and playground, English and Korean. `site/examples/official/<type>/*.mmd` are the official examples. |
 | `scripts/docs/` | What the docs show: running the built command, the texts and pictures they draw, the README outputs, the commands they name. `scripts/docs-sync.mjs` is `npm run docs:sync`. |
@@ -92,6 +93,7 @@ cd site && npm ci && npm run build && npm run check
 Docs never paste what the command prints; they show what it prints now:
 
 - On a site page, a fence ```` ```ursula-output <options> ```` becomes what `ursula-diagram <options>` prints at build time, for the fence's body as input or the text named by `input=` (`home`, `gallery:<id>`, `gallery-ko:<id>`, `file:<path>`; see `scripts/docs/sources.mjs`). Give `exit=N` when the output is an error. A fence ```` ```ursula-input <name> ```` shows that text. The plugin is `site/.vitepress/ursula-output.mjs`.
+- A fence ```` ```drawing ```` holds Mermaid text and becomes its inline SVG: the site uses the package's own markdown-it plugin with `lang: 'drawing'` (`site/.vitepress/config.mjs`), since a `mermaid` fence on the site shows the text. The build fails when it cannot be drawn.
 - The home page's drawings and card outputs come from `site/scripts/render-home.mjs`; each card in `home/agents.js` names its commands and, for an error, its `exit`.
 - In a README, a line `<!-- ursula-output <options> -->` above a fence marks it as the output for the Mermaid fence above it. `npm run docs:sync` rewrites it.
 - Every command a page, a README or a skill names is run by `npm test` (`test/docs.test.ts`) and by the site check against the built command, and must end with 0, or with N given by an `<!-- exit N -->` line above its fence. A command that installs, needs the network or works on the checkout itself is listed in `ALLOWED` of `scripts/docs/commands.mjs` with the reason; a command that neither runs ursula nor is listed fails.
@@ -109,7 +111,7 @@ npx -y bun@1 scripts/build.ts
 
 ## Public surface
 
-Treat these as the public interface and update the site pages (en and ko) and tests with them: command options and `--help`, exit codes (1 text error, 2 wrong options, 3 too narrow, 4 engine failure), MCP tools and their arguments, library exports and types in `src/index.ts`, and the `syntax` catalog.
+Treat these as the public interface and update the site pages (en and ko) and tests with them: command options and `--help`, exit codes (1 text error, 2 wrong options, 3 too narrow, 4 engine failure), MCP tools and their arguments, library exports and types in `src/index.ts`, the options of the docs build plugins (`src/plugins/draw.ts`), and the `syntax` catalog.
 
 ## Pull requests
 

@@ -10,6 +10,7 @@ planned next is on the [roadmap](https://yjun1806.github.io/ursula-diagram/roadm
 ### Added
 
 - A GitHub Action (`uses: yjun1806/ursula-diagram@v0`) draws the Mermaid blocks of the Markdown files a pull request changed: it reports a text error on the file and line, can show the terminal drawings in one pull request comment, and can commit one SVG per block. [#90](https://github.com/yjun1806/ursula-diagram/pull/90)
+- Docs build plugins inside the package: `ursula-diagram/markdown-it` (VitePress) and `ursula-diagram/remark` (Docusaurus, Astro, Next.js MDX) draw every `mermaid` code block of a site as an inline SVG at build time. A block that cannot be drawn prints a warning with the file, the line and the error and stays a code block; `onError: 'throw'` stops the build. Options: `lang`, `className`, `onError`, `maxWidth`, `legend`. [#92](https://github.com/yjun1806/ursula-diagram/pull/92)
 
 ### Changed
 

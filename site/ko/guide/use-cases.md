@@ -164,28 +164,20 @@ for (const file of readdirSync('diagrams').filter((f) => f.endsWith('.mmd'))) {
 }
 ```
 
-VitePress처럼 markdown-it으로 만드는 사이트는 fence 규칙을 바꿔 ```` ```mermaid ```` 블록을 빌드할 때 그릴 수
-있습니다. 그러면 페이지에는 SVG가 들어가고 스크립트는 하나도 불러오지 않습니다.
+문서 사이트는 패키지에 든 플러그인으로 ```` ```mermaid ```` 블록을 빌드할 때 그릴 수 있습니다. markdown-it용과
+remark용이 있습니다. 그러면 페이지에는 SVG가 들어가고 스크립트는 하나도 불러오지 않습니다. VitePress에서는 이렇게 씁니다.
 
-```js [mermaid-fence.mjs]
-import { render } from 'ursula-diagram';
+```js [.vitepress/config.mjs]
+import { defineConfig } from 'vitepress';
+import markdownItUrsula from 'ursula-diagram/markdown-it';
 
-export function ursulaMermaid(md) {
-  const fence = md.renderer.rules.fence;
-  md.renderer.rules.fence = (tokens, idx, options, env, self) => {
-    const token = tokens[idx];
-    if (token.info.trim() !== 'mermaid') return fence(tokens, idx, options, env, self);
-    try {
-      return `<div class="diagram">${render(token.content)}</div>`;
-    } catch (error) {
-      return `<pre>${md.utils.escapeHtml(error.message)}</pre>`;
-    }
-  };
-}
+export default defineConfig({
+  markdown: { config: (md) => md.use(markdownItUrsula) },
+});
 ```
 
-VitePress에서는 `.vitepress/config.mjs`에 `markdown: { config: (md) => md.use(ursulaMermaid) }`로 넘깁니다.
-markdown-it과 remark용 플러그인은 [#26](https://github.com/yjun1806/ursula-diagram/issues/26)에서 계획하고 있습니다.
+Docusaurus, Astro, Next.js MDX에서 쓰는 법과 옵션, 어두운 화면의 색은 [문서 빌드 플러그인](/ko/guide/docs-plugins)에
+있습니다.
 함수와 옵션 전체는 [라이브러리](/ko/guide/library)에 있습니다.
 
 ## 웹 앱에서
