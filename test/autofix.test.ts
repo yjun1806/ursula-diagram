@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { runCommand } from '../src/command/run.ts';
 import { callTool } from '../src/mcp/tools.ts';
-import { fixSource, render, UrsulaError } from '../src/index.ts';
+import { fixSource, render, selectFrontEnd, UrsulaError } from '../src/index.ts';
 import { CASES, withLine } from './error-cases.ts';
 
 /** The text of a tool result's content, or undefined for an image. */
@@ -128,6 +128,26 @@ describe('fixSource repeats and stops', () => {
     expect(out.fixes).toHaveLength(5);
     expect(out.source.split('\n').filter((l) => l.includes(' --> '))).toHaveLength(5);
     expect(draws(out.source)).toBe(false);
+  });
+
+  it('moves kanban metadata from a line of its own to the card above it, on every such line in one round', () => {
+    const cards = Array.from({ length: 7 }, (_, i) => `    t${i}[Task ${i}]\n      @{ assigned: "A${i}", priority: "High" }`).join('\n');
+    const src = `kanban\n  todo[To do]\n${cards}`;
+    expect(draws(src)).toBe(false);
+    const out = fixSource(src);
+    expect(out.fixes).toHaveLength(7);
+    expect(out.fixes[0]).toEqual({ line: 3, column: 5, from: 't0[Task 0]', to: 't0[Task 0]@{ assigned: "A0", priority: "High" }', reason: 'the metadata on line 4 stood on a line of its own; it belongs to the line above it', emptied: 4 });
+    expect(draws(out.source)).toBe(true);
+    const rows = out.source.split('\n');
+    expect(rows.length).toBe(src.split('\n').length);
+    expect(rows[3]).toBe('');
+    expect(selectFrontEnd(out.source).textLines(out.source, 200, {}).join('\n')).toContain('[A6] [High]');
+  });
+
+  it('leaves kanban metadata alone when the line above is not a card or column without metadata', () => {
+    for (const src of ['kanban\n  @{ assigned: "x" }\n  todo[To do]', 'kanban\n  todo[To do]\n    t1[A]@{ priority: "Low" }\n      @{ assigned: "x" }']) {
+      expect(fixSource(src)).toEqual({ source: src, fixes: [] });
+    }
   });
 
   it('gives the same answer every time', () => {

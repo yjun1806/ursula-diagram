@@ -60,5 +60,13 @@ npm run compare
 [`.claude/skills/ursula-dev/`](https://github.com/yjun1806/ursula-diagram/tree/main/.claude/skills/ursula-dev)의 기여자
 스킬은 사람이나 에이전트에게 소스 구조, 시험, 풀 리퀘스트 절차를 안내합니다.
 
+Mermaid Docs 워크플로가 주 1회, Mermaid `develop` 브랜치의 문법 문서에 있는 예시를 모두 `main`에서 빌드한 명령으로
+그립니다. 그려지지 않는 예시가 있으면 문서 파일, 그림 유형, 오류를 적은 이슈 하나(`mermaid-docs` 라벨)를 열고, 그
+이슈가 열려 있는 동안에는 본문을 새 목록으로 바꿉니다. 모두 그려지면 아무것도 하지 않으며 이슈를 닫지도 않습니다.
+이슈는 틈을 고친 풀 리퀘스트가 닫습니다. Mermaid가 일부러 틀리게 쓴 예시와 ursula가 아직 읽지 않는 문법은
+`scripts/mermaid-docs-skip.json`에 이유와 함께 적습니다. 목록에 있는 예시가 그려지기 시작하면 점검이 바로 알리므로,
+엔진이 자라는 만큼 목록이 줄어듭니다. Actions 탭에서 워크플로를 직접 실행할 수 있고, "Dry run"을 켜면 이슈를 바꾸지 않고
+이슈 본문만 로그에 출력합니다.
+
 빌드한 파일은 Node 22 이상에서 돕니다. 저장소를 받은 폴더에서는 Node 24 이상이 소스를 바로 실행합니다:
 `node src/cli.ts order.mmd --format text`.

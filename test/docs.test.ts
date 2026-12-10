@@ -22,6 +22,8 @@ import { homeOutputs } from '../site/scripts/render-home.mjs';
 import { SOURCE } from '../site/.vitepress/theme/home/sample.js';
 import * as library from '../src/index.ts';
 import * as html from '../src/html.ts';
+import * as markdownIt from '../src/markdown-it.ts';
+import * as remark from '../src/remark.ts';
 
 const read = (path: string): string => readFileSync(join(ROOT, path), 'utf8');
 const SYNC = 'run `npx -y bun@1 scripts/build.ts` and `npm run docs:sync`';
@@ -118,16 +120,35 @@ describe('the reference pages', () => {
     const exports: Record<string, Set<string>> = {
       'ursula-diagram': new Set(Object.keys(library)),
       'ursula-diagram/html': new Set(Object.keys(html)),
+      'ursula-diagram/markdown-it': new Set(Object.keys(markdownIt)),
+      'ursula-diagram/remark': new Set(Object.keys(remark)),
     };
+    const entrances = Object.keys(exports).map((e) => e.replace('ursula-diagram', '')).join('|');
     let imports = 0;
+    let defaults = 0;
     for (const doc of documents() as string[]) {
-      for (const m of read(doc).matchAll(/import \{([^}]+)\} from '(ursula-diagram(?:\/html)?)'/g)) {
+      for (const m of read(doc).matchAll(new RegExp(`import \\{([^}]+)\\} from '(ursula-diagram(?:${entrances}))'`, 'g'))) {
         for (const name of (m[1] ?? '').split(',').map((n) => n.trim()).filter(Boolean)) {
           imports++;
           expect(exports[m[2] ?? '']?.has(name), `${doc} imports ${name} from ${m[2]}, which does not export it`).toBe(true);
         }
       }
+      // A default import (the docs build plugins), and a plugin named by its entrance as a string (Next.js).
+      for (const m of read(doc).matchAll(/import \w+ from '(ursula-diagram[\w/-]*)'|remarkPlugins: \[+'(ursula-diagram[\w/-]*)'/g)) {
+        const entrance = m[1] ?? m[2] ?? '';
+        defaults++;
+        expect(exports[entrance]?.has('default'), `${doc} takes the default export of ${entrance}, which has none`).toBe(true);
+      }
     }
     expect(imports).toBeGreaterThan(5);
+    expect(defaults).toBeGreaterThan(5);
+
+    // Every entrance the docs import is in the package's exports map and is built by scripts/build.ts.
+    const pkg = JSON.parse(read('package.json')) as { exports: Record<string, { types: string; default: string } | string> };
+    const build = read('scripts/build.ts');
+    for (const name of ['markdown-it', 'remark']) {
+      expect(pkg.exports[`./${name}`]).toEqual({ types: `./dist/${name}.d.ts`, default: `./dist/${name}.js` });
+      expect(build).toContain(`src/${name}.ts`);
+    }
   });
 });

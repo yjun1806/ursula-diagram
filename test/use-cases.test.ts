@@ -1,7 +1,7 @@
-// The snippets of the Ways to use pages work as written: the Node build script draws its files, the markdown-it fence
-// rule draws a Mermaid fence and leaves other fences alone, the Claude Code mod example draws a reply's Mermaid block
-// and keeps it when the command is missing, and the HTML page loads a file the published package carries. The
-// shell commands of the pages are run by test/docs.test.ts like those of every other page.
+// The snippets of the Ways to use pages work as written: the Node build script draws its files, the Claude Code mod
+// example draws a reply's Mermaid block and keeps it when the command is missing, and the HTML page loads a file the
+// published package carries. The shell commands of the pages are run by test/docs.test.ts like those of every other
+// page, and the docs build plugin the pages name is tested in test/docs-plugins.test.ts.
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -34,7 +34,7 @@ async function load<T>(name: string, code: string): Promise<T> {
   return (await import(pathToFileURL(path).href)) as T;
 }
 
-const TITLES = ['hooks/register.ts', 'index.html', 'build.mjs', 'mermaid-fence.mjs', 'Diagram.jsx'];
+const TITLES = ['hooks/register.ts', 'index.html', 'build.mjs', '.vitepress/config.mjs', 'Diagram.jsx'];
 
 describe('the Ways to use pages', () => {
   it('the English and Korean pages hold the same code', () => {
@@ -56,18 +56,6 @@ describe('the Ways to use pages', () => {
     expect(readdirSync(join(dir, 'out')).sort()).toEqual(['flow.svg', 'flow.txt']);
     expect(readFileSync(join(dir, 'out', 'flow.svg'), 'utf8')).toMatch(/^<svg/);
     expect(readFileSync(join(dir, 'out', 'flow.txt'), 'utf8')).toContain('A');
-  });
-
-  it('the markdown-it fence rule draws Mermaid fences and passes the rest on', async () => {
-    const { ursulaMermaid } = await load<{ ursulaMermaid: (md: unknown) => void }>('mermaid-fence.mjs', snippet(PAGES[0]!, 'mermaid-fence.mjs'));
-    type Rule = (tokens: Array<{ info: string; content: string }>, idx: number, options: unknown, env: unknown, self: unknown) => string;
-    const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    const md = { renderer: { rules: { fence: (() => 'the default fence') as Rule } }, utils: { escapeHtml } };
-    ursulaMermaid(md);
-    const fence = (info: string, content: string) => md.renderer.rules.fence([{ info, content }], 0, {}, {}, null);
-    expect(fence('mermaid', 'flowchart LR\n  A --> B\n')).toMatch(/^<div class="diagram"><svg/);
-    expect(fence('js', 'const a = 1;')).toBe('the default fence');
-    expect(fence('mermaid', 'flowchrt LR\n  A --> B\n')).toMatch(/^<pre>.*line 1/s);
   });
 
   it('the Claude Code mod example draws a Mermaid block, keeps each drawing, and keeps the block without the command', async () => {

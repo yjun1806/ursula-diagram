@@ -8,14 +8,18 @@
 
 ### Added
 
+- GitHub Action(`uses: yjun1806/ursula-diagram@v0`)이 풀 리퀘스트가 바꾼 Markdown 파일의 Mermaid 블록을 그립니다. 글 오류를 파일과 줄에 표시하고, 풀 리퀘스트 댓글 하나에 터미널 그림을 싣고, 블록마다 SVG 파일 하나를 커밋할 수 있습니다. [#90](https://github.com/yjun1806/ursula-diagram/pull/90)
+- 문서 빌드 플러그인이 패키지에 들어갑니다. `ursula-diagram/markdown-it`(VitePress)과 `ursula-diagram/remark`(Docusaurus, Astro, Next.js MDX)가 사이트의 `mermaid` 코드 블록을 빌드할 때 인라인 SVG로 그립니다. 그리지 못한 블록은 파일, 줄, 오류를 담은 경고를 출력하고 코드 블록으로 남으며, `onError: 'throw'`를 주면 빌드를 멈춥니다. 옵션은 `lang`, `className`, `onError`, `maxWidth`, `legend`입니다. [#92](https://github.com/yjun1806/ursula-diagram/pull/92)
 - 색 프리셋 `monochrome`(회색만)과 `blueprint`(파란 바탕에 밝은 선)를 더합니다. 둘 다 밝은 값과 어두운 값을 갖습니다. 명령은 `--preset <이름>`, 라이브러리는 `render`, `renderHtml`, `renderPng`, `renderTextSvg`의 `preset`, MCP `render` 도구는 `preset`으로 고릅니다. 프리셋은 색만 바꾸고 `svg`, `text-svg`, `html`, `png`에 적용되며 터미널 글자 그림은 그대로입니다. 라이브러리는 표를 `PRESETS`로 내보내고, `presetCss(name)`이 프리셋 하나를 복사해 고칠 CSS 글로 씁니다. [#93](https://github.com/yjun1806/ursula-diagram/pull/93)
 
 ### Changed
 
 - `--format text`나 `text-svg`에 `--check`를 더하면 그 폭으로 그린 터미널 그림 자체의 교차와 꺾임을 셉니다. SVG 배치를 읽었다는 덧말은 없어졌습니다. `--format check`와 다른 형식에 더한 `--check`는 지금처럼 SVG 배치를 셉니다. MCP `render` 도구의 `check`도 같습니다. [#94](https://github.com/yjun1806/ursula-diagram/pull/94)
+- `--fix`가 제 줄에 따로 적은 kanban 메타데이터(`@{ … }`)를 윗줄의 카드나 열 끝으로 옮깁니다. 그런 줄이 여럿이면 한 번에 모두 고치고, 이 실수의 오류 문구도 무엇이 틀렸는지 알려 줍니다. [#95](https://github.com/yjun1806/ursula-diagram/pull/95)
 
 ### Fixed
 
+- class 그림이 `class Registry~K, V~`처럼 타입 목록에 빈칸이 있는 제네릭 class를 읽습니다. [#95](https://github.com/yjun1806/ursula-diagram/pull/95)
 - 터미널 그림이 이모지를 두 칸으로 셉니다. 라벨에 이모지가 든 상자의 오른쪽 테두리가 어긋나지 않습니다. ⚠, ❤처럼 기본이 글자 모양인 이모지는 한 칸으로 세고 뒤에 U+FE0F가 붙으면 두 칸으로 셉니다. 국기, 키캡, 여러 글자를 이어 만든 이모지는 두 칸이며 중간에서 자르지 않습니다. [#89](https://github.com/yjun1806/ursula-diagram/pull/89)
 
 ## 0.2.4 (2026-11-27)

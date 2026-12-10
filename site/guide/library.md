@@ -53,6 +53,11 @@ const png = await renderPng(src, { onWarning: (message) => console.warn(message)
 
 `fontDirs` names more folders of fonts besides those of the system.
 
+## Docs build plugins
+
+`ursula-diagram/markdown-it` and `ursula-diagram/remark` draw the ```` ```mermaid ```` blocks of a docs site while it
+builds: [Docs build plugins](/guide/docs-plugins).
+
 ## Options
 
 `renderText`, `renderTextSpans` and `renderTextSvg` take the options of the command as a third argument: `charset`

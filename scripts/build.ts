@@ -16,8 +16,8 @@ async function build(options: Parameters<typeof Bun.build>[0]): Promise<void> {
 
 // The optional PNG renderer is never bundled: it is a native package that whoever wants PNG installs.
 const external = ['@resvg/resvg-js'];
-// ES modules: the entrance and the HTML entrance share their code.
-await build({ entrypoints: [`${root}src/index.ts`, `${root}src/html.ts`], outdir: out, format: 'esm', target: 'browser', splitting: true, naming: { entry: '[name].js', chunk: 'chunk-[hash].js' } });
+// ES modules: the entrance, the HTML entrance and the docs build plugins (markdown-it, remark) share their code.
+await build({ entrypoints: [`${root}src/index.ts`, `${root}src/html.ts`, `${root}src/markdown-it.ts`, `${root}src/remark.ts`], outdir: out, format: 'esm', target: 'browser', splitting: true, naming: { entry: '[name].js', chunk: 'chunk-[hash].js' } });
 // The PNG entrance runs in Node only. It imports the entrance above at run time instead of carrying the engine again.
 const engineOutside: import('bun').BunPlugin = {
   name: 'engine-outside',

@@ -20,6 +20,8 @@ import { isMermaid } from '../../site/.vitepress/mermaid-fence.mjs';
 /** The commands that are not run, and why. */
 export const ALLOWED = [
   { pattern: /^(npm install|pnpm add|bun add) -g ursula-diagram$/, why: 'installs the published package from the npm registry' },
+  { pattern: /^npm install ursula-diagram$/, why: 'installs the published package from the npm registry into a project' },
+  { pattern: /^npm install @astrojs\/markdown-remark$/, why: "installs Astro's unified Markdown processor from the npm registry" },
   { pattern: /^npx skills (add|update)\b/, why: 'installs or updates the skill from GitHub into an agent' },
   { pattern: /^(ursula-diagram|ursula|ud) update\b/, why: 'asks the npm registry, and with --yes installs from it' },
   { pattern: /^claude mcp add /, why: "changes Claude Code's configuration" },
