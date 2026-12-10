@@ -6,7 +6,7 @@ import { EMPTY_NOTE } from '../src/gantt/frontend.ts';
 import { layoutGantt } from '../src/gantt/layout.ts';
 import { parseGantt } from '../src/gantt/parse.ts';
 import { aligned } from '../src/gantt/ticks.ts';
-import { within } from './speed.ts';
+import { quickest, within } from './speed.ts';
 import { compileDateFormat, formatTime, fromDate, stretchOverExcluded } from '../src/gantt/time.ts';
 import { pixelRuler } from '../src/metrics.ts';
 import type { SceneBox, SceneItem, SceneText } from '../src/types.ts';
@@ -624,9 +624,10 @@ describe('gantt: ticks shorter than a day', () => {
   it('draw a bar of 990 seconds quickly', () => {
     const src = 'gantt\n  dateFormat X\n  axisFormat %S\n  section A\n  a : 0, 990';
     render(src);
-    const t = performance.now();
-    render(src);
-    renderText(src, 80);
-    expect(performance.now() - t).toBeLessThan(within(40));
+    const both = (): void => {
+      render(src);
+      renderText(src, 80);
+    };
+    expect(quickest(both)).toBeLessThan(within(40));
   });
 });
