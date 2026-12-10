@@ -1,0 +1,52 @@
+name: Mermaid docs
+
+# Once a week, draws the examples of the Mermaid syntax documentation (the `develop` branch) with the command built from
+# this checkout. When one does not draw, opens one issue labelled `mermaid-docs`, or replaces the body of the open one.
+# When everything draws it does nothing, and it never closes the issue: the pull request that fixes the gap does.
+# Run it by hand with "Run workflow"; tick "Dry run" to print the issue body in the log and change nothing.
+on:
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Print the issue body in the log and do not open or edit an issue
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: mermaid-docs
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun scripts/build.ts
+      - name: Fetch the syntax docs of Mermaid
+        run: |
+          git clone --depth 1 --filter=blob:none --sparse --branch develop https://github.com/mermaid-js/mermaid.git "$RUNNER_TEMP/mermaid"
+          git -C "$RUNNER_TEMP/mermaid" sparse-checkout set packages/docs/syntax
+      - name: Draw the examples
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          flags=()
+          if [ "$DRY_RUN" = "true" ]; then flags+=(--dry-run); fi
+          node scripts/mermaid-docs-check.mjs \
+            --docs "$RUNNER_TEMP/mermaid/packages/docs/syntax" \
+            --sha "$(git -C "$RUNNER_TEMP/mermaid" rev-parse HEAD)" \
+            "${flags[@]}"
