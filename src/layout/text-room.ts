@@ -466,11 +466,9 @@ function columnsOpened(l: Layout, limit: number | undefined, only?: Lack): Layou
   if (l.clusters !== undefined) return l;
   const flat = turned(l);
   const rules = rulesOf(l);
-  const items = l.legend?.items ?? [];
-  const captions: Rect[] = items.map((item) => ({ x: Math.floor(item.y), y: Math.round(item.x), w: 1, h: Math.ceil(item.captionX) + cellWidth(item.caption) - Math.round(item.x) }));
   // A rule may be laid out longer than the drawing is wide: what is drawn of it ends with the drawing.
   const reach = Math.max(-1, ...rules.map((r) => Math.min(r.x + r.w, Math.ceil(l.width)) - 1));
-  const done = opened(flat, { bars: [], names: rules.length === 0, fixed: captions, least: (marks) => (marks === 0 ? 0 : marks + 1), grow: false, reach, most: limit === undefined || !Number.isFinite(limit) ? Number.MAX_SAFE_INTEGER : Math.floor(limit) }, only);
+  const done = opened(flat, { bars: [], names: rules.length === 0, fixed: [], least: (marks) => (marks === 0 ? 0 : marks + 1), grow: false, reach, most: limit === undefined || !Number.isFinite(limit) ? Number.MAX_SAFE_INTEGER : Math.floor(limit) }, only);
   if (done.layout === flat) return l;
   const back = turned(done.layout);
   // The rule of a band is as long as it was, or as much longer as the drawing grew wider.
@@ -478,9 +476,9 @@ function columnsOpened(l: Layout, limit: number | undefined, only?: Lack): Layou
     const was = l.lanes[i] as { x: number; w: number };
     return { ...lane, w: rules.length > 0 && was.x + was.w >= l.width ? back.width - lane.x : Math.min(lane.w, back.width - lane.x) };
   });
+  // The legend stands under the drawing and is no part of its columns: it stays as it is written, whatever moves above it.
   if (l.legend === undefined) return { ...back, lanes };
-  const right = (i: number): number => (done.fixed[i] as Rect).y - (captions[i] as Rect).y;
-  return { ...back, lanes, legend: { ...l.legend, base: { ...l.legend.base, width: l.legend.base.width + back.width - l.width }, items: l.legend.items.map((item, i) => ({ ...item, x: item.x + right(i), captionX: item.captionX + right(i) })) } };
+  return { ...back, lanes, legend: { ...l.legend, base: { ...l.legend.base, width: l.legend.base.width + back.width - l.width } } };
 }
 
 /** The drawing without row `y`: what stands below it moves up a row. Nothing but upright lines may run through the row. */

@@ -1,0 +1,116 @@
+flowchart LR
+  N0(["check"])
+  N1{"send mail"}
+  N2[("send mail fail")]
+  N3{"long label with several words here"}
+  N4[["send mail 👨‍👩‍👧 fam"]]
+  N5(["load long label with several words here"])
+  N6["check"]
+  N7(["DB worker"])
+  N8{"load auth token"}
+  N9[("x x")]
+  N10(["⚠️ warn DB"])
+  N11["👨‍👩‍👧 fam"]
+  N12[["send mail retry"]]
+  N13{"👨‍👩‍👧 fam cart"}
+  N14(["worker queue"])
+  N15("결제 auth token")
+  N16[["load"]]
+  N17{"cart queue"}
+  N18[["🇰🇷 kr"]]
+  N19("ok")
+  N20[("🇰🇷 kr user")]
+  N21["🇰🇷 kr 👨‍👩‍👧 fam"]
+  N22(["👨‍👩‍👧 fam"])
+  N23("pay")
+  N24[["cart"]]
+  N25[["user"]]
+  N26["🇰🇷 kr"]
+  N27{"pay 🇰🇷 kr"}
+  N28(["cart"])
+  N29[("cart")]
+  N30{"queue x"}
+  N31[("check")]
+  N32["ok check"]
+  N33["DB"]
+  N34(["ship 배송"])
+  N35("배송 ✅ done")
+  N36[("주문 확인")]
+  N37[["ship"]]
+  N38{"🇰🇷 kr worker"}
+  N39("fail")
+  N40{"🇰🇷 kr"}
+  N41[("ok fail")]
+  N42[("load")]
+  N43(["auth token check"])
+  N44[("auth token 👨‍👩‍👧 fam")]
+  N45("worker 🚚 ship")
+  N46[("send mail")]
+  N47("fail ⚠️ warn")
+  N0 --> N1
+  N1 ==> N2
+  N3 -.-> N2
+  N0 --> N4
+  N2 ==> N5
+  N6 --> N1
+  N2 --> N7
+  N4 --> N7
+  N4 ==>|user| N8
+  N0 --> N9
+  N2 ==>|ship| N10
+  N2 ---|retry| N10
+  N11 --> N7
+  N10 -.-> N11
+  N8 --> N12
+  N3 -->|✅ done| N13
+  N3 -->|ship| N13
+  N1 -.->|user| N14
+  N14 -->|🇰🇷 kr| N10
+  N9 ==> N15
+  N7 --- N16
+  N6 -.-> N16
+  N14 --> N17
+  N8 -->|send mail| N17
+  N2 --> N18
+  N7 ---|pay| N19
+  N16 ==> N19
+  N14 --> N20
+  N12 -->|pay| N21
+  N7 -->|long label with several words here| N22
+  N11 ==>|✅ done| N23
+  N8 ==> N24
+  N15 -.->|ship| N25
+  N17 -->|결제| N26
+  N3 -.->|🚚 ship| N27
+  N27 -->|⚠️ warn| N28
+  N26 --> N28
+  N20 --> N29
+  N30 --> N28
+  N0 --> N31
+  N28 --> N31
+  N11 ==> N32
+  N1 -.-> N32
+  N1 --- N33
+  N29 --> N33
+  N31 ---|✅ done| N34
+  N15 ==> N35
+  N8 -.-> N35
+  N36 -->|🇰🇷 kr| N9
+  N27 ==> N37
+  N27 --> N38
+  N4 --> N39
+  N40 ==> N1
+  N2 -->|worker| N41
+  N4 ==> N42
+  N28 --> N42
+  N43 ==> N3
+  N6 -->|🚚 ship| N44
+  N24 -.-> N45
+  N11 -->|👨‍👩‍👧 fam| N45
+  N37 -->|queue| N46
+  N45 --> N47
+  subgraph G1 [group one]
+    N0
+    N1
+    N2
+  end
