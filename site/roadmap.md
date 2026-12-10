@@ -13,7 +13,7 @@ All open roadmap items: [issues labelled `roadmap`](https://github.com/yjun1806/
 
 - Map Mermaid's `themeVariables` (in an `%%{init}%%` line or the front-matter `config`) to the colours of a drawing; today they are read and ignored. [#24](https://github.com/yjun1806/ursula-diagram/issues/24)
 - Tidier terminal drawings. [#30](https://github.com/yjun1806/ursula-diagram/issues/30)
-  - No side-by-side arrowheads in the C4 examples at 80 columns or the actor column of use case diagrams.
+  - A blank row between two level lines that run in neighbouring rows, as under the actors of a use case diagram.
 
 ## In progress
 
