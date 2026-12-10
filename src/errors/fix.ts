@@ -1,5 +1,6 @@
-// Fixes the errors that have one reading only: a misspelt header, a misspelt keyword with one suggestion, and a
-// flowchart `->`. Nothing is invented and no line is added or taken away, so line numbers stay those of the source.
+// Fixes the errors that have one reading only: a misspelt header, a misspelt keyword with one suggestion, a flowchart
+// `->`, and kanban metadata on a line of its own. Nothing is invented and no line is added or taken away, so line
+// numbers stay those of the source.
 import { blankFrontMatter, firstWord, registeredFrontEnds, selectFrontEnd } from '../registry.ts';
 import { UrsulaError } from '../types.ts';
 import { hintFor } from './hints.ts';
@@ -13,6 +14,8 @@ export interface SourceFix {
   from: string;
   to: string;
   reason: string;
+  /** The line (from 1) this fix emptied, when it moved the text of that line to line `line`. */
+  emptied?: number;
 }
 
 export interface FixedSource {
@@ -21,7 +24,7 @@ export interface FixedSource {
   fixes: SourceFix[];
 }
 
-/** The most fixes one call makes. */
+/** The most rounds of fixes one call makes; a round is one fix, or one mistake fixed on every line that makes it. */
 export const MOST_FIXES = 5;
 
 interface Edit extends SourceFix {
@@ -44,7 +47,7 @@ function applied(src: string, e: Edit): string {
   const rows = rowsOf(src);
   const row = rows[e.line - 1] ?? '';
   const at = e.column - 1;
-  return rows.map((r, i) => (i === e.line - 1 ? `${row.slice(0, at)}${e.to}${row.slice(at + e.from.length)}` : r)).join('\n');
+  return rows.map((r, i) => (i === e.line - 1 ? `${row.slice(0, at)}${e.to}${row.slice(at + e.from.length)}` : i + 1 === e.emptied ? (r.endsWith('\r') ? '\r' : '') : r)).join('\n');
 }
 
 /** The header, when no front-end claims the first word and exactly one header is one or two edits from it. */
@@ -118,6 +121,28 @@ function hintedFix(src: string, err: UrsulaError): Edit | undefined {
   return { line: err.line, column: indent + change.at + 1, from: change.from, to: change.to, reason: found.hint ?? 'the hint table puts this line right' };
 }
 
+/**
+ * Kanban: every metadata block that stands on a line of its own, moved to the end of the card or column on the line
+ * above it; its own line is left empty. The same mistake on several lines is one round of fixes. A block is left where
+ * it is when the line above is the header or has metadata already.
+ */
+function metadataFixes(src: string, err: UrsulaError): Edit[] {
+  if (err.code !== 'kanban-metadata-alone') return [];
+  const rows = rowsOf(blankFrontMatter(src));
+  const lone = (row: string | undefined): boolean => row !== undefined && /^@\{.*\}$/.test(row.trim());
+  const edits: Edit[] = [];
+  rows.forEach((row, i) => {
+    if (!lone(row)) return;
+    let above = i - 1;
+    while (above >= 0 && ((rows[above] as string).trim() === '' || (rows[above] as string).trim().startsWith('%%'))) above--;
+    const owner = above < 0 ? '' : (rows[above] as string).trim();
+    if (owner === '' || lone(rows[above]) || owner.includes('@{') || /^kanban(\s|$)/.test(owner)) return;
+    const column = (rows[above] as string).indexOf(owner) + 1;
+    edits.push({ line: above + 1, column, from: owner, to: `${owner}${row.trim()}`, reason: `the metadata on line ${i + 1} stood on a line of its own; it belongs to the line above it`, emptied: i + 1 });
+  });
+  return edits;
+}
+
 /** A fix holds when the text then draws, or fails somewhere else than at the fix. */
 function holds(err: UrsulaError, e: Edit, after: unknown): boolean {
   if (after === undefined) return true;
@@ -127,22 +152,25 @@ function holds(err: UrsulaError, e: Edit, after: unknown): boolean {
 }
 
 /**
- * The source with the errors that have one reading fixed, one at a time, `MOST_FIXES` at most: a misspelt header, a
- * misspelt keyword with one suggestion, and `->` in a flowchart. Each fix is kept only when the text then draws or
+ * The source with the errors that have one reading fixed, one at a time, in `MOST_FIXES` rounds at most: a misspelt
+ * header, a misspelt keyword with one suggestion, `->` in a flowchart, and kanban metadata on a line of its own (every
+ * such line in one round). Each fix is kept only when the text then draws or
  * fails elsewhere. A label, a name or a bracket is never invented and a line is never added or taken away.
  */
 export function fixSource(src: string): FixedSource {
   let source = src;
   const fixes: SourceFix[] = [];
   let err = failure(source);
-  while (fixes.length < MOST_FIXES && err instanceof UrsulaError && !/width$/.test(err.code)) {
-    const edit = headerFix(source) ?? keywordFix(source, err) ?? hintedFix(source, err);
-    if (edit === undefined) break;
-    const next = applied(source, edit);
+  for (let round = 0; round < MOST_FIXES && err instanceof UrsulaError && !/width$/.test(err.code); round++) {
+    const one = headerFix(source) ?? keywordFix(source, err) ?? hintedFix(source, err);
+    const edits = one === undefined ? metadataFixes(source, err) : [one];
+    const first = edits[0];
+    if (first === undefined) break;
+    const next = edits.reduce(applied, source);
     const after = failure(next);
-    if (!holds(err, edit, after)) break;
+    if (!holds(err, first, after)) break;
     source = next;
-    fixes.push(edit);
+    fixes.push(...edits);
     err = after;
   }
   return { source, fixes };
