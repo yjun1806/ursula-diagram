@@ -7,10 +7,13 @@ planned next is on the [roadmap](https://yjun1806.github.io/ursula-diagram/roadm
 
 ## Unreleased
 
+### Added
+
+- A GitHub Action (`uses: yjun1806/ursula-diagram@v0`) draws the Mermaid blocks of the Markdown files a pull request changed: it reports a text error on the file and line, can show the terminal drawings in one pull request comment, and can commit one SVG per block. [#90](https://github.com/yjun1806/ursula-diagram/pull/90)
+
 ### Changed
 
 - `--check` beside `--format text` or `text-svg` counts the crossings and bends of the terminal drawing itself, at the width it was drawn in, and no longer ends with a note that it read the SVG layout. `--format check` and `--check` beside the other formats count the SVG layout as before. The MCP `render` tool with `check` does the same. [#94](https://github.com/yjun1806/ursula-diagram/pull/94)
-
 - `--fix` moves kanban metadata (`@{ … }`) written on a line of its own to the end of the card or column above it, on every such line at once, and the error for that mistake says what is wrong. [#95](https://github.com/yjun1806/ursula-diagram/pull/95)
 
 ### Fixed

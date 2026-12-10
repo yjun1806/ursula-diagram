@@ -6,10 +6,13 @@
 
 ## Unreleased
 
+### Added
+
+- GitHub Action(`uses: yjun1806/ursula-diagram@v0`)이 풀 리퀘스트가 바꾼 Markdown 파일의 Mermaid 블록을 그립니다. 글 오류를 파일과 줄에 표시하고, 풀 리퀘스트 댓글 하나에 터미널 그림을 싣고, 블록마다 SVG 파일 하나를 커밋할 수 있습니다. [#90](https://github.com/yjun1806/ursula-diagram/pull/90)
+
 ### Changed
 
 - `--format text`나 `text-svg`에 `--check`를 더하면 그 폭으로 그린 터미널 그림 자체의 교차와 꺾임을 셉니다. SVG 배치를 읽었다는 덧말은 없어졌습니다. `--format check`와 다른 형식에 더한 `--check`는 지금처럼 SVG 배치를 셉니다. MCP `render` 도구의 `check`도 같습니다. [#94](https://github.com/yjun1806/ursula-diagram/pull/94)
-
 - `--fix`가 제 줄에 따로 적은 kanban 메타데이터(`@{ … }`)를 윗줄의 카드나 열 끝으로 옮깁니다. 그런 줄이 여럿이면 한 번에 모두 고치고, 이 실수의 오류 문구도 무엇이 틀렸는지 알려 줍니다. [#95](https://github.com/yjun1806/ursula-diagram/pull/95)
 
 ### Fixed

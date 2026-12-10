@@ -1,0 +1,26 @@
+name: Diagrams
+
+# Runs this repository's own action (action.yml) on every pull request: it draws the Mermaid blocks of the Markdown
+# files the pull request changed, marks text errors on their lines and shows the terminal drawings in one comment.
+# It never fails a pull request: errors are annotations only, and a pull request from a fork, whose token is
+# read-only, gets the check without the comment.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: diagrams-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  mermaid:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./
+        with:
+          comment: true
