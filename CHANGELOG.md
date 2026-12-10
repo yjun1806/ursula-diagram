@@ -7,6 +7,10 @@ planned next is on the [roadmap](https://yjun1806.github.io/ursula-diagram/roadm
 
 ## Unreleased
 
+### Added
+
+- A GitHub Action (`uses: yjun1806/ursula-diagram@v0`) draws the Mermaid blocks of the Markdown files a pull request changed: it reports a text error on the file and line, can show the terminal drawings in one pull request comment, and can commit one SVG per block. [#90](https://github.com/yjun1806/ursula-diagram/pull/90)
+
 ## 0.2.4 (2026-11-27)
 
 ### Fixed
