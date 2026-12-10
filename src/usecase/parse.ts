@@ -1,3 +1,4 @@
+import { readStyleStatement, styleBook } from '../style/book.ts';
 import type { Compartment, EdgeEnd, Graph, GraphCluster, GraphEdge, GraphNode } from '../types.ts';
 import { UrsulaError } from '../types.ts';
 import { jsonRows } from './json.ts';
@@ -132,6 +133,8 @@ interface Scanned {
   bracket?: '(' | '[';
   meta: Record<string, string>;
   stereotype?: string;
+  /** The style classes of `:::a,b`. */
+  classes?: string[];
 }
 
 /** Index of the `}` that closes the `{` at `from`, past strings. */
@@ -234,14 +237,16 @@ function scan(s: string, line: number, quotedId: boolean): Scanned {
     stereotype = s.slice(i + 2, end).trim();
     i = end + 2;
   }
+  let classes: string[] | undefined;
   if (s.startsWith(':::', i)) {
     const m = /^:::[\w-]+(?:,[\w-]+)*/.exec(s.slice(i));
     if (!m) fail('Expected a class name after ":::"', line);
     i += m?.[0].length ?? 0;
+    classes = (m?.[0] ?? '').slice(3).split(',');
   }
   skip();
   if (i < s.length) fail(`Unexpected text "${s.slice(i, i + 20)}"`, line);
-  return { id, ...(label === undefined ? {} : { label }), ...(bracket === undefined ? {} : { bracket }), meta, ...(stereotype === undefined ? {} : { stereotype }) };
+  return { id, ...(label === undefined ? {} : { label }), ...(bracket === undefined ? {} : { bracket }), meta, ...(stereotype === undefined ? {} : { stereotype }), ...(classes === undefined ? {} : { classes }) };
 }
 
 interface Operator {
@@ -290,6 +295,7 @@ export function parseUsecase(src: string): UsecaseModel {
   const notes: Array<{ target: string; lines: string[]; line: number }> = [];
   const edgeIds = new Set<string>();
   const ignored: string[] = [];
+  const styles = styleBook();
   const packages = new Set<string>();
   let direction: Graph['direction'] = 'LR';
   let mirror: Graph['mirror'];
@@ -309,6 +315,7 @@ export function parseUsecase(src: string): UsecaseModel {
 
   const addElement = (kind: 'actor' | 'usecase', s: string, line: number, cluster: string | undefined): void => {
     const sc = scan(s, line, kind === 'usecase');
+    if (sc.classes !== undefined) styles.assign([sc.id], sc.classes, line);
     const e = ensure(sc.id, line);
     if (e.explicit && e.kind !== kind) fail(`"${sc.id}" is declared as both an actor and a use case`, line);
     if (e.explicit && e.cluster !== undefined && cluster !== undefined && e.cluster !== cluster) fail(`"${sc.id}" is in two system boundaries`, line);
@@ -358,9 +365,10 @@ export function parseUsecase(src: string): UsecaseModel {
       direction = d === 'LR' || d === 'RL' ? 'LR' : 'TD';
       mirror = d === 'RL' || d === 'BT' ? d : undefined;
     } else if (/^(classDef|class|style)\s/.test(text)) {
-      ignored.push(word);
+      if (!readStyleStatement(styles, text, line, { classStatement: true })) ignored.push(word);
     } else if (/^systemBoundary\s/.test(text)) {
       const sc = scan(text.slice('systemBoundary'.length), line, true);
+      if (sc.classes !== undefined) styles.assign([sc.id], sc.classes, line);
       claim(sc.id, line);
       if (elements.has(sc.id) || boundaries.has(sc.id)) fail(`"${sc.id}" is already used`, line);
       for (const [k, v] of Object.entries(sc.meta)) {
@@ -382,6 +390,7 @@ export function parseUsecase(src: string): UsecaseModel {
       const end = closeBrace(text, open, line);
       const rest = text.slice(end + 1).trim();
       if (rest !== '' && !/^:::[\w-]+(?:,[\w-]+)*$/.test(rest)) fail(`Unexpected text "${rest.slice(0, 20)}"`, line);
+      if (rest !== '') styles.assign([id], rest.slice(3).split(','), line);
       const e = ensure(id, line);
       if (e.explicit) fail(`"${id}" is already declared`, line);
       e.kind = 'json';
@@ -549,7 +558,8 @@ export function parseUsecase(src: string): UsecaseModel {
     nodes,
     edges: [...links.map(trunked), ...noteEdges],
   };
-  return { graph, meta, packages, ...(accTitle === undefined || accTitle === '' ? {} : { accTitle }), ...(accDescr === undefined ? {} : { accDescr }) };
+  const drawn = styles.resolve(graph);
+  return { graph: drawn === undefined ? graph : { ...graph, styles: drawn }, meta, packages, ...(accTitle === undefined || accTitle === '' ? {} : { accTitle }), ...(accDescr === undefined ? {} : { accDescr }) };
 }
 
 function from2(a: string | undefined, b: string | undefined): [string, string] {

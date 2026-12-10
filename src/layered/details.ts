@@ -1,4 +1,4 @@
-import type { Layout } from '../types.ts';
+import type { Layout, StyleNote } from '../types.ts';
 
 const MOST = 5;
 
@@ -51,4 +51,14 @@ export function checkDetails(l: Layout, src: string): string[] {
     .slice(0, MOST);
   if (bent.length > 0) out.push(`bends: ${bent.map(({ e, bends }) => `${name(e.from, e.to)} ${bends}`).join(', ')}`);
   return out;
+}
+
+/**
+ * One line for each style the source wrote that the drawing leaves out, with the line it stands on:
+ * `style: line 7: 'opacity' is not applied`. The first few are named and the rest counted.
+ */
+export function styleDetails(notes: readonly StyleNote[] | undefined): string[] {
+  const all = notes ?? [];
+  const out = all.slice(0, MOST).map((n) => `style: line ${n.line}: ${n.text}`);
+  return all.length > MOST ? [...out, `style: … and ${all.length - MOST} more`] : out;
 }

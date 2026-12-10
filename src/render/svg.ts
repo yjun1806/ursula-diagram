@@ -10,7 +10,9 @@ import { TITLE_CENTRE, TITLE_ROW, widthWithTitle } from '../front/title.ts';
 import { ARROW_TRIM, flowMarker, flowRules, recordRules, THEME } from './theme.ts';
 import { RELATION_MARKS } from '../edge-ends.ts';
 import { HEAD_BAND } from './head-band.ts';
-import type { EdgeEnd, EdgeStyle, EndLabel, Layout, LayoutCluster, LayoutEdge, LayoutLane, LayoutNode, Legend, Point } from '../types.ts';
+import type { Compartment, EdgeEnd, EdgeStyle, EndLabel, Layout, LayoutCluster, LayoutEdge, LayoutLane, LayoutNode, Legend, Paint, Point } from '../types.ts';
+import { markPaint, ON_BAND, painted } from './paint.ts';
+import { paintOf } from '../style/book.ts';
 import { CLUSTER_NAME_INSET } from '../layout/clusters.ts';
 
 export interface NodeHookResult {
@@ -160,7 +162,7 @@ function hopsOf(edges: readonly LayoutEdge[]): Point[][] {
 type Role = 'start' | 'decision';
 
 /** What a drawing needs to know about its nodes while it draws. */
-interface Paint {
+interface Roles {
   /** Role of a node: a diamond decides, a node nothing leads to starts; the others have none. */
   roles: Map<string, Role>;
   /** Nodes that stand in a lane drawn with a tint. */
@@ -302,7 +304,7 @@ function trimmedPoints(edge: LayoutEdge, nodes: Map<string, LayoutNode>): Point[
 }
 
 /** Whether a line is drawn in the accent colour: a thick one, or one that leaves a decision. */
-const accented = (edge: LayoutEdge, paint: Paint): boolean => edge.style === 'thick' || paint.roles.get(edge.from) === 'decision';
+const accented = (edge: LayoutEdge, paint: Roles): boolean => edge.style === 'thick' || paint.roles.get(edge.from) === 'decision';
 
 /** Length of the marks of relation lines (triangle, diamonds, open arrow, crow's feet): the line stops this far short of its end. */
 const MARK = 12;
@@ -375,14 +377,22 @@ export function trimStart(pts: readonly Point[], amount: number): readonly Point
   return [{ x: a.x + ((b.x - a.x) / len) * cut, y: a.y + ((b.y - a.y) / len) * cut }, ...pts.slice(1)];
 }
 
-function edgeSvg(edge: LayoutEdge, nodes: Map<string, LayoutNode>, paint: Paint, hops: readonly Point[] = []): string {
+/** The ids of the markers at the start and at the end of a line; undefined where nothing sits. `tint` is what the id of a marker in the colour of a styled line ends in. */
+function markerIds(edge: LayoutEdge, paint: Roles, tint = ''): [string | undefined, string | undefined] {
+  const accent = accented(edge, paint);
+  const id = (end: EdgeEnd, atStart: boolean): string | undefined => {
+    const base = endMarkerId(end, accent, atStart);
+    return base === undefined ? undefined : `${base}${tint}`;
+  };
+  return [id(edge.startEnd ?? 'none', true), id(edge.end ?? 'arrow', false)];
+}
+
+function edgeSvg(edge: LayoutEdge, nodes: Map<string, LayoutNode>, paint: Roles, hops: readonly Point[] = [], tint = ''): string {
   if (edge.invisible) return '';
   const branch = paint.roles.get(edge.from) === 'decision' && edge.style !== 'thick';
-  const accent = accented(edge, paint);
   const end = edge.end ?? 'arrow';
   const start = edge.startEnd ?? 'none';
-  const endId = endMarkerId(end, accent, false);
-  const startId = endMarkerId(start, accent, true);
+  const [startId, endId] = markerIds(edge, paint, tint);
   const points = trimStart(trimmedPoints(edge, nodes), endTrim(start));
   const junction = edge.trunk?.dot;
   return (
@@ -417,7 +427,7 @@ function portRings(layout: Layout, nodes: Map<string, LayoutNode>): string {
 }
 
 /** The markers (beyond the two arrowheads every drawing has) and style rules that the visible edges of a layout need. */
-function extraEnds(layout: Layout, paint: Paint): { markers: string[]; rules: string[] } {
+function extraEnds(layout: Layout, paint: Roles): { markers: string[]; rules: string[] } {
   const wanted = new Map<string, string>();
   const reversed = (m: string): string => m.replace('orient="auto"', 'orient="auto-start-reverse"');
   let rules = false;
@@ -476,7 +486,7 @@ function labelText(line: string): string {
   return `${escapeXml(line.slice(0, at))}<tspan class="ursula-edge-label-tech" role="note">${escapeXml(line.slice(at))}</tspan>`;
 }
 
-function labelSvg(edge: LayoutEdge, paint: Paint, on?: 'tint-outer' | 'tint-mid' | 'tint-inner'): string {
+function labelSvg(edge: LayoutEdge, paint: Roles, on?: 'tint-outer' | 'tint-mid' | 'tint-inner'): string {
   const l = edge.label;
   if (!l || edge.invisible) return '';
   const lines = l.lines ?? [l.text];
@@ -605,8 +615,8 @@ function shapeSvg(node: LayoutNode): string {
 /** The room between the head band of a C4 element and the name under it. */
 const HEAD_BAND_GAP = 10;
 
-function headBandSvg(node: LayoutNode, radius: number, height: number): string {
-  const inset = THEME.boxBorder / 2;
+function headBandSvg(node: LayoutNode, radius: number, height: number, border = THEME.boxBorder): string {
+  const inset = border / 2;
   const id = `ursula-band-${node.id.replace(/[^A-Za-z0-9_-]/g, '_')}-${num(node.x)}-${num(node.y)}-${num(node.w)}-${num(node.h)}`.replace(/\./g, '_');
   return (
     `<clipPath id="${id}"><rect x="${num(node.x + inset)}" y="${num(node.y + inset)}" width="${num(node.w - 2 * inset)}" height="${num(node.h - 2 * inset)}" rx="${num(Math.max(0, radius - inset))}"/></clipPath>` +
@@ -615,7 +625,10 @@ function headBandSvg(node: LayoutNode, radius: number, height: number): string {
 }
 
 /** The rules and texts of a box divided into compartments; the box is as tall as they are. */
-function compartmentsSvg(node: LayoutNode): string {
+function compartmentsSvg(node: LayoutNode, style?: Paint): string {
+  const styled = style !== undefined;
+  // The band stops at the inner edge of the outline, however wide the source draws it.
+  const border = style?.strokeWidth ?? THEME.boxBorder;
   const cells = node.compartments ?? [];
   const ruler = pixelRuler();
   const heights = compartmentHeights(cells, ruler);
@@ -630,7 +643,10 @@ function compartmentsSvg(node: LayoutNode): string {
   const bandRadius = node.shape === 'round' ? Math.min(THEME.boxRadius + 8, node.h / 2) : THEME.boxRadius;
   const banded = !cylinder;
   const hasFace = cells.some((c) => c.face === true);
-  if (banded && !hasFace && cells.length > 1) parts.push(headBandSvg(node, bandRadius, heights[0] ?? 0));
+  const headBand = banded && !hasFace && cells.length > 1;
+  if (headBand) parts.push(headBandSvg(node, bandRadius, heights[0] ?? 0, border));
+  // In a styled box, a text on a band is marked: the band keeps its colour, so the text keeps the one that reads on it.
+  const mark = (i: number, k: number, cell: Compartment): string => (styled && ((headBand && i === 0) || (banded && cell.face === true && k === 0)) ? ON_BAND : '');
   let top = node.y + caps;
   cells.forEach((cell, i) => {
     if (i > 0) parts.push(`<path class="ursula-rule" d="M${num(node.x)} ${num(top)}H${num(node.x + node.w)}"/>`);
@@ -650,17 +666,17 @@ function compartmentsSvg(node: LayoutNode): string {
     cell.lines.forEach((line, k) => {
       const emphasis = lineEmphasis(cell, k, i);
       const y = num(cell.face === true ? faceY(k) : first + k * COMPARTMENT_LINE);
-      if (cell.face === true && k === 0 && banded) parts.push(headBandSvg(node, bandRadius, top + HEAD_BAND - node.y));
+      if (cell.face === true && k === 0 && banded) parts.push(headBandSvg(node, bandRadius, top + HEAD_BAND - node.y, border));
       const row = cell.columns?.[k];
       if (row === undefined) {
         if (line === '') return;
         const x = centred ? node.x + node.w / 2 : node.x + COMPARTMENT_INSET;
-        parts.push(`<text class="ursula-cell-${emphasis}" x="${num(x)}" y="${y}"${centred ? ' text-anchor="middle"' : ''} dominant-baseline="central">${escapeXml(line)}</text>`);
+        parts.push(`<text${mark(i, k, cell)} class="ursula-cell-${emphasis}" x="${num(x)}" y="${y}"${centred ? ' text-anchor="middle"' : ''} dominant-baseline="central">${escapeXml(line)}</text>`);
         return;
       }
       row.forEach((text, c) => {
         if (text === '') return;
-        parts.push(`<text class="ursula-cell-${cell.columnEmphasis?.[c] ?? emphasis}" x="${num(node.x + COMPARTMENT_INSET + (starts[c] ?? 0))}" y="${y}" dominant-baseline="central">${escapeXml(text)}</text>`);
+        parts.push(`<text${mark(i, k, cell)} class="ursula-cell-${cell.columnEmphasis?.[c] ?? emphasis}" x="${num(node.x + COMPARTMENT_INSET + (starts[c] ?? 0))}" y="${y}" dominant-baseline="central">${escapeXml(text)}</text>`);
       });
     });
     top += heights[i] ?? 0;
@@ -668,7 +684,7 @@ function compartmentsSvg(node: LayoutNode): string {
   return parts.join('');
 }
 
-function nodeSvg(node: LayoutNode, hook: NodeHook | undefined, paint: Paint): string {
+function nodeSvg(node: LayoutNode, hook: NodeHook | undefined, paint: Roles, style?: Paint): string {
   const extra = hook?.(node) ?? {};
   const attrs = Object.entries(extra.attrs ?? {})
     .map(([k, v]) => ` ${k.replace(/[^A-Za-z0-9:_-]/g, '')}="${escapeXml(v)}"`)
@@ -690,7 +706,7 @@ function nodeSvg(node: LayoutNode, hook: NodeHook | undefined, paint: Paint): st
   }
   const bare = node.shape === 'start-dot' || node.shape === 'end-dot' || node.shape === 'bar';
   const body = hasCompartments(node)
-    ? compartmentsSvg(node)
+    ? compartmentsSvg(node, style)
     : shapeSvg(node) +
       (node.shape === 'actor'
         ? `<text class="ursula-actor-name" x="${num(cx)}" y="${num(node.y + ACTOR_H + ACTOR_NAME_GAP - 4)}" text-anchor="middle" dominant-baseline="central">${escapeXml(node.title)}</text>`
@@ -699,10 +715,16 @@ function nodeSvg(node: LayoutNode, hook: NodeHook | undefined, paint: Paint): st
           : texts.join(''));
   return (
     `<g class="${escapeXml(className)}" data-node="${escapeXml(node.id)}"${attrs}${role === undefined ? '' : ` data-role="${role}"`}>` +
-    body +
+    painted(body, style) +
     (extra.extra ?? '') +
     '</g>'
   );
+}
+
+/** What the label of a styled line takes of its paint: the colour and the weight of its text. */
+function labelStyle(paint: Paint | undefined): Paint | undefined {
+  if (paint === undefined || (paint.color === undefined && paint.bold === undefined)) return undefined;
+  return { ...(paint.color === undefined ? {} : { color: paint.color }), ...(paint.bold === undefined ? {} : { bold: paint.bold }) };
 }
 
 function markerId(style: string): string {
@@ -733,11 +755,11 @@ function drawSvg(input: Layout, opts: SvgOptions): string {
   const dashed = new Set((layout.clusters ?? []).filter((c) => c.style === 'dashed').map((c) => c.id));
   const labelled = layout.lanes.filter((l) => l.label !== '');
   // Named lanes take the light fill and the face of the page by turns, the first one filled.
-  const tinted = (lane: LayoutLane): boolean => labelled.indexOf(lane) % 2 === 0;
-  const paint: Paint = {
+  const tintedLane = (lane: LayoutLane): boolean => labelled.indexOf(lane) % 2 === 0;
+  const paint: Roles = {
     roles: rolesOf(layout),
     tinted: new Set([
-      ...labelled.filter(tinted).flatMap((lane) => layout.nodes.filter((n) => n.lane === lane.id).map((n) => n.id)),
+      ...labelled.filter(tintedLane).flatMap((lane) => layout.nodes.filter((n) => n.lane === lane.id).map((n) => n.id)),
       ...layout.nodes.filter((n) => n.cluster !== undefined && !dashed.has(n.cluster) && (depthOf.get(n.cluster) ?? 0) % 2 === 1).map((n) => n.id),
     ]),
   };
@@ -746,19 +768,40 @@ function drawSvg(input: Layout, opts: SvgOptions): string {
   const w = num(heading === undefined ? layout.width : widthWithTitle(layout.width, margin, heading));
   const h = num(layout.height + rowH);
   const ends = extraEnds(layout, paint);
+  const styles = layout.styles;
+  const styleOf = (id: string): Paint | undefined => paintOf(styles, id);
+  const lineStyle = (i: number): Paint | undefined => (styles !== undefined && Object.hasOwn(styles.edges, i) ? styles.edges[i] : undefined);
+  // A styled line has marks in its own colour: a copy of each marker it ends in, by colour.
+  const baseMarkers = [flowMarker('ursula-arrow', 'ursula-arrow'), flowMarker('ursula-arrow-accent', 'ursula-arrow ursula-arrow--accent'), ...ends.markers];
+  const colours: string[] = [];
+  const tintOfLine = (i: number): string => {
+    const colour = markPaint(lineStyle(i))?.stroke;
+    if (colour === undefined) return '';
+    if (!colours.includes(colour)) colours.push(colour);
+    return `-c${colours.indexOf(colour)}`;
+  };
+  const tinted = new Map<string, string>();
+  layout.edges.forEach((e, i) => {
+    const tint = tintOfLine(i);
+    if (tint === '' || e.invisible) return;
+    for (const id of markerIds(e, paint, tint)) {
+      const base = id === undefined ? undefined : baseMarkers.find((m) => m.startsWith(`<marker id="${id.slice(0, -tint.length)}"`));
+      if (id !== undefined && base !== undefined && !tinted.has(id)) tinted.set(id, painted(base.replace(/^<marker id="[^"]*"/, `<marker id="${id}"`), markPaint(lineStyle(i))));
+    }
+  });
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" class="ursula" data-theme="band" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img">`,
     `<title>${escapeXml(title)}</title>`,
     `<style>${styleSheet([...flowRules(FONT), ...clusterRules(layout.clusters ?? []), ...ends.rules, ...(usesRecords(layout) ? recordRules() : []), ...faceRules(layout), ...thickRules(layout), ...(heading === undefined ? [] : ['.ursula-title{fill:$fg;font-size:15px;font-weight:600}'])])}</style>`,
-    `<defs>${flowMarker('ursula-arrow', 'ursula-arrow')}${flowMarker('ursula-arrow-accent', 'ursula-arrow ursula-arrow--accent')}${ends.markers.join('')}</defs>`,
+    `<defs>${baseMarkers.join('')}${[...tinted.values()].join('')}</defs>`,
     ...(heading === undefined ? [] : [`<text class="ursula-title ursula-diagram-title" x="${num(margin)}" y="${num(TITLE_CENTRE)}" dominant-baseline="central">${escapeXml(heading)}</text>`, `<g transform="translate(0 ${rowH})">`]),
-    ...layout.lanes.map((lane) => laneSvg(lane, tinted(lane), layout.laneAxis === 'along' && (layout.direction === 'LR' || layout.direction === 'RL'))),
-    ...(layout.clusters ?? []).map(clusterSvg),
-    ...((hops) => layout.edges.map((e, i) => edgeSvg(e, byId, paint, hops[i])))(hopsOf(layout.edges)),
-    ...layout.nodes.map((n) => nodeSvg(n, opts.node, paint)),
+    ...layout.lanes.map((lane) => painted(laneSvg(lane, tintedLane(lane), layout.laneAxis === 'along' && (layout.direction === 'LR' || layout.direction === 'RL')), styleOf(lane.id))),
+    ...(layout.clusters ?? []).map((c) => painted(clusterSvg(c), styleOf(c.id))),
+    ...((hops) => layout.edges.map((e, i) => painted(edgeSvg(e, byId, paint, hops[i], tintOfLine(i)), lineStyle(i))))(hopsOf(layout.edges)),
+    ...layout.nodes.map((n) => nodeSvg(n, opts.node, paint, styleOf(n.id))),
     portRings(layout, byId),
-    ...(layout.clusters ?? []).map(knockoutSvg),
-    ...layout.edges.map((e) => labelSvg(e, paint, tintUnder(e, layout.clusters ?? []))),
+    ...(layout.clusters ?? []).map((c) => painted(knockoutSvg(c), styleOf(c.id))),
+    ...layout.edges.map((e, i) => painted(labelSvg(e, paint, tintUnder(e, layout.clusters ?? [])), labelStyle(lineStyle(i)))),
     ...layout.edges.map(endLabelSvg),
     ...(layout.legend ? [legendSvg(layout.legend, margin)] : []),
     ...(heading === undefined ? [] : ['</g>']),

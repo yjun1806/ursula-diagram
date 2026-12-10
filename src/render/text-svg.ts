@@ -272,7 +272,8 @@ export function renderTextSvg(lines: readonly (readonly TextSpan[])[], opts: { p
     [
       `<svg xmlns="http://www.w3.org/2000/svg" class="ursula ursula-text" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img">`,
       `<title>Text drawing: ${cells.length} rows, ${columns} columns</title>`,
-      `<style>${styleSheet(rules())}</style>`,
+      // The accent in bold is the name of a styled box: a drawing without one carries no rule for it.
+      `<style>${styleSheet([...rules(), ...(lines.some((l) => l.some((sp) => sp.tone === 'accent-bold')) ? ['.ursula-tt--accent-bold{fill:$accent;font-weight:700}'] : [])])}</style>`,
       ...paths,
       `<g class="ursula-tt">${texts.join('')}</g>`,
       '</svg>',

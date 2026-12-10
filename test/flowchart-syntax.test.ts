@@ -117,13 +117,15 @@ describe('edge ids and animations', () => {
     expect(g.edges[0]).toMatchObject({ id: 'e3', label: 'miss' });
   });
 
-  it('reads and ignores animation lines and animation classes', () => {
+  it('reads and ignores animation lines, and reads the class of an edge id', () => {
     const g = parse(
       'flowchart LR\nA e1@--> B\ne1@{ animate: true }\ne1@{ animation: fast }\ne1@{ curve: linear }\ne1@{ step: 1 }\nclassDef animate stroke-dasharray: 9,5,animation: dash 25s linear infinite;\nclass e1 animate',
     );
     expect(g.nodes.map((n) => n.id)).toEqual(['A', 'B']);
     expect(g.edges).toHaveLength(1);
-    expect(g.ignored).toHaveLength(6);
+    expect(g.ignored).toHaveLength(4);
+    // The class of an edge id draws its dashes; the animation is named as left out.
+    expect(g.styles).toEqual({ nodes: {}, edges: { 0: { dash: '9 5' } }, notes: [{ line: 7, text: "'animation' is not applied" }] });
   });
 
   it('carries the id to the layout and draws the edge', () => {
@@ -362,13 +364,21 @@ describe('long lines', () => {
 });
 
 describe('classes and styles', () => {
-  it('reads and ignores them and lists them', () => {
+  it('reads them into the styles of the graph', () => {
     const g = parse(
       'flowchart LR\nA:::someclass --> B\nclassDef someclass fill:#f96\nclass A,B someclass\nstyle A fill:#fff\nlinkStyle 0 stroke:red\nA:::foo & B:::bar --> C:::foobar',
     );
     expect(g.nodes.map((n) => n.id)).toEqual(['A', 'B', 'C']);
     expect(g.edges).toHaveLength(3);
-    expect(g.ignored).toEqual(['A:::someclass', 'classDef someclass fill:#f96', 'class A,B someclass', 'style A fill:#fff', 'linkStyle 0 stroke:red', 'A:::foo', 'B:::bar', 'C:::foobar']);
+    expect(g.ignored).toBeUndefined();
+    // A direct style wins over a class; a class without a `classDef` is named with its line.
+    expect(g.styles?.nodes).toEqual({ A: { fill: '#fff' }, B: { fill: '#f96' } });
+    expect(g.styles?.edges).toEqual({ 0: { stroke: 'red' } });
+    expect(g.styles?.notes).toEqual([
+      { line: 7, text: "class 'foo' is not defined" },
+      { line: 7, text: "class 'bar' is not defined" },
+      { line: 7, text: "class 'foobar' is not defined" },
+    ]);
   });
 
   it('has no ignored list when nothing was ignored', () => {

@@ -1,5 +1,7 @@
 import type { Direction, EdgeEnd, EdgeStyle, Graph, GraphCluster, GraphEdge, Lane, NodeShape } from './types.ts';
 import { UrsulaError } from './types.ts';
+import type { StyleBook } from './style/book.ts';
+import { readStyleStatement, styleBook } from './style/book.ts';
 
 interface NodeDraft {
   id: string;
@@ -19,6 +21,8 @@ interface State {
   /** Source line of every edge, in the order of `edges`. */
   edgeLines: number[];
   ignored: string[];
+  /** What the style lines say. */
+  styles: StyleBook;
   /** The innermost subgraph that is open. */
   openLane: string | null;
   /** Subgraphs that are open, outermost first. */
@@ -35,7 +39,6 @@ const IMPLICIT_LANE = '_';
 const ID = /[\p{L}\p{N}_]+/uy;
 const DIAGRAM_TYPES = /^(sequenceDiagram|classDiagram|stateDiagram|erDiagram|gantt|pie|journey|gitGraph|mindmap|timeline)(\s|$)/;
 const IGNORED = /^(classDef|class|style|linkStyle|click|direction|accTitle\s*:|accDescr\s*:)(\s|$)/;
-const STYLING = /^(classDef|class|style|linkStyle)\s/;
 /** Removes a `%%` comment, ignoring `%%` inside double quotes. */
 function stripComment(line: string): string {
   let quoted = false;
@@ -290,7 +293,7 @@ function readNode(c: Cursor, line: number, st: State): NodeRead {
     const cm = cls.exec(c.s);
     if (!cm) throw new UrsulaError("expected a class name after ':::'", 'syntax', line);
     c.i += cm[0].length;
-    st.ignored.push(`${id}${cm[0]}`);
+    st.styles.assign([id], [cm[1] as string], line);
   }
   return read;
 }
@@ -573,6 +576,7 @@ export function parse(src: string): Graph {
     edges: [],
     edgeLines: [],
     ignored: [],
+    styles: styleBook(),
     openLane: null,
     stack: [],
     openLine: 0,
@@ -594,7 +598,7 @@ export function parse(src: string): Graph {
       } else if (/^direction(\s|$)/.test(stmt) && st.openLane !== null) {
         parseGroupDirection(stmt, lineNo, st);
       } else if (IGNORED.test(stmt)) {
-        if (STYLING.test(stmt)) st.ignored.push(stmt);
+        readStyleStatement(st.styles, stmt, lineNo, { classStatement: true, linkStyle: true });
       } else if (stmt === 'end') {
         if (st.openLane === null) throw new UrsulaError("'end' without a matching 'subgraph'", 'syntax', lineNo);
         st.stack.pop();
@@ -658,7 +662,7 @@ function finishClusters(st: State): Graph {
     });
   const empty = new Set(st.lanes.filter((l) => !filled.has(l.id)).map((l) => l.id));
   const home = { id: IMPLICIT_LANE, label: '' };
-  return {
+  return styled(st, {
     direction: st.direction,
     ...(st.mirror === undefined ? {} : { mirror: st.mirror }),
     ...(st.ignored.length === 0 ? {} : { ignored: st.ignored }),
@@ -674,7 +678,13 @@ function finishClusters(st: State): Graph {
       ...(n.shapeAsked === undefined ? {} : { shapeAsked: n.shapeAsked }),
     })),
     edges: st.edges.filter((e) => !empty.has(e.from) && !empty.has(e.to)),
-  };
+  });
+}
+
+/** The graph with what its style lines ask for; `linkStyle` counts every link written, the ones left out too. */
+function styled(st: State, graph: Graph): Graph {
+  const styles = st.styles.resolve(graph, st.edges);
+  return styles === undefined ? graph : { ...graph, styles };
 }
 
 function finish(st: State): Graph {
@@ -697,7 +707,7 @@ function finish(st: State): Graph {
     lanes.push(...explicit);
     if (used.has(IMPLICIT_LANE) && !looseFirst) lanes.push({ id: IMPLICIT_LANE, label: '' });
   }
-  return {
+  return styled(st, {
     direction: st.direction,
     ...(st.mirror === undefined ? {} : { mirror: st.mirror }),
     ...(st.ignored.length === 0 ? {} : { ignored: st.ignored }),
@@ -712,7 +722,7 @@ function finish(st: State): Graph {
       ...(n.shapeAsked === undefined ? {} : { shapeAsked: n.shapeAsked }),
     })),
     edges: st.edges,
-  };
+  });
 }
 
 function firstExplicitIndex(nodes: NodeDraft[], explicit: Lane[]): number {

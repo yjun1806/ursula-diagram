@@ -453,11 +453,15 @@ describe('er: reading', () => {
     expect(read('markdown-formatting').graph.nodes[0]?.title).toBe('This is Markdown');
   });
 
-  it('reads a bare entity and an entity with a class, and ignores styling', () => {
+  it('reads a bare entity and an entity with a class, and their styles', () => {
     const { graph } = read('classes');
     expect(graph.nodes.map((n) => n.id)).toEqual(['CAR', 'PERSON', 'HOUSE']);
-    expect(graph.ignored).toEqual(['classDef someclass fill:#f96']);
-    expect(read('styling-a-node').graph.ignored?.length).toBe(2);
+    expect(graph.ignored).toBeUndefined();
+    expect(graph.styles?.nodes).toEqual({ CAR: { fill: '#f96' }, PERSON: { fill: '#f96' }, HOUSE: { fill: '#f96' } });
+    expect(read('styling-a-node').graph.styles?.nodes).toEqual({
+      id1: { fill: '#f9f', stroke: '#333', strokeWidth: 4 },
+      id2: { fill: '#bbf', stroke: '#f66', strokeWidth: 2, color: '#fff', dash: '5 5' },
+    });
   });
 
   it('reads the direction, including the reversed ones inside a subgraph', () => {

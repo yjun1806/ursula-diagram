@@ -5,7 +5,7 @@ if (Number(process.versions.node.split('.')[0]) < 22) { console.error('ursula ne
 import { spawn } from "node:child_process";
 import { readFileSync as readFileSync2 } from "node:fs";
 import { createRequire } from "node:module";
-import { join as join4 } from "node:path";
+import { join as join5 } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 // src/version.ts
@@ -1592,6 +1592,344 @@ function headBand(x, y, w, data) {
   const bottom = y + HEAD_BAND;
   const d = `M${left} ${bottom}V${top + r}A${r} ${r} 0 0 1 ${left + r} ${top}H${right - r}A${r} ${r} 0 0 1 ${right} ${top + r}V${bottom}Z`;
   return { kind: "path", d, role: ["head-band"], ...data === undefined ? {} : { data } };
+}
+
+// src/style/colour.ts
+var NAMED = new Map(("aliceblue:f0f8ff antiquewhite:faebd7 aqua:00ffff aquamarine:7fffd4 azure:f0ffff beige:f5f5dc bisque:ffe4c4 black:000000 blanchedalmond:ffebcd blue:0000ff " + "blueviolet:8a2be2 brown:a52a2a burlywood:deb887 cadetblue:5f9ea0 chartreuse:7fff00 chocolate:d2691e coral:ff7f50 cornflowerblue:6495ed cornsilk:fff8dc " + "crimson:dc143c cyan:00ffff darkblue:00008b darkcyan:008b8b darkgoldenrod:b8860b darkgray:a9a9a9 darkgreen:006400 darkgrey:a9a9a9 darkkhaki:bdb76b " + "darkmagenta:8b008b darkolivegreen:556b2f darkorange:ff8c00 darkorchid:9932cc darkred:8b0000 darksalmon:e9967a darkseagreen:8fbc8f darkslateblue:483d8b " + "darkslategray:2f4f4f darkslategrey:2f4f4f darkturquoise:00ced1 darkviolet:9400d3 deeppink:ff1493 deepskyblue:00bfff dimgray:696969 dimgrey:696969 " + "dodgerblue:1e90ff firebrick:b22222 floralwhite:fffaf0 forestgreen:228b22 fuchsia:ff00ff gainsboro:dcdcdc ghostwhite:f8f8ff gold:ffd700 goldenrod:daa520 " + "gray:808080 green:008000 greenyellow:adff2f grey:808080 honeydew:f0fff0 hotpink:ff69b4 indianred:cd5c5c indigo:4b0082 ivory:fffff0 khaki:f0e68c " + "lavender:e6e6fa lavenderblush:fff0f5 lawngreen:7cfc00 lemonchiffon:fffacd lightblue:add8e6 lightcoral:f08080 lightcyan:e0ffff lightgoldenrodyellow:fafad2 " + "lightgray:d3d3d3 lightgreen:90ee90 lightgrey:d3d3d3 lightpink:ffb6c1 lightsalmon:ffa07a lightseagreen:20b2aa lightskyblue:87cefa lightslategray:778899 " + "lightslategrey:778899 lightsteelblue:b0c4de lightyellow:ffffe0 lime:00ff00 limegreen:32cd32 linen:faf0e6 magenta:ff00ff maroon:800000 " + "mediumaquamarine:66cdaa mediumblue:0000cd mediumorchid:ba55d3 mediumpurple:9370db mediumseagreen:3cb371 mediumslateblue:7b68ee mediumspringgreen:00fa9a " + "mediumturquoise:48d1cc mediumvioletred:c71585 midnightblue:191970 mintcream:f5fffa mistyrose:ffe4e1 moccasin:ffe4b5 navajowhite:ffdead navy:000080 " + "oldlace:fdf5e6 olive:808000 olivedrab:6b8e23 orange:ffa500 orangered:ff4500 orchid:da70d6 palegoldenrod:eee8aa palegreen:98fb98 paleturquoise:afeeee " + "palevioletred:db7093 papayawhip:ffefd5 peachpuff:ffdab9 peru:cd853f pink:ffc0cb plum:dda0dd powderblue:b0e0e6 purple:800080 rebeccapurple:663399 " + "red:ff0000 rosybrown:bc8f8f royalblue:4169e1 saddlebrown:8b4513 salmon:fa8072 sandybrown:f4a460 seagreen:2e8b57 seashell:fff5ee sienna:a0522d " + "silver:c0c0c0 skyblue:87ceeb slateblue:6a5acd slategray:708090 slategrey:708090 snow:fffafa springgreen:00ff7f steelblue:4682b4 tan:d2b48c teal:008080 " + "thistle:d8bfd8 tomato:ff6347 turquoise:40e0d0 violet:ee82ee wheat:f5deb3 white:ffffff whitesmoke:f5f5f5 yellow:ffff00 yellowgreen:9acd32").split(" ").map((pair) => pair.split(":")));
+var HEX = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/;
+var NUMBER = String.raw`[+-]?(?:\d+\.?\d*|\.\d+)`;
+var FUNCTION = new RegExp(String.raw`^(rgb|hsl)a?\(\s*(${NUMBER})(%|deg)?\s*[,\s]\s*(${NUMBER})(%)?\s*[,\s]\s*(${NUMBER})(%)?\s*(?:[,/]\s*(${NUMBER})(%)?\s*)?\)$`);
+var clamp = (v, most) => Math.min(most, Math.max(0, v));
+function hexColour(hex) {
+  const digits = hex.length <= 4 ? [...hex].map((d) => d + d).join("") : hex;
+  const part = (at) => Number.parseInt(digits.slice(at, at + 2), 16);
+  return { r: part(0), g: part(2), b: part(4), a: digits.length === 8 ? part(6) / 255 : 1 };
+}
+function hslColour(h, s, l, a) {
+  const hue = (h % 360 + 360) % 360 / 30;
+  const chroma = s * Math.min(l, 1 - l);
+  const channel = (n) => {
+    const k = (n + hue) % 12;
+    return Math.round(255 * (l - chroma * Math.max(-1, Math.min(k - 3, 9 - k, 1))));
+  };
+  return { r: channel(0), g: channel(8), b: channel(4), a };
+}
+function readColour(value) {
+  const text = value.trim().toLowerCase();
+  if (HEX.test(text))
+    return hexColour(text.slice(1));
+  const named = NAMED.get(text);
+  if (named !== undefined)
+    return hexColour(named);
+  const m = FUNCTION.exec(text);
+  if (m === null)
+    return;
+  const alpha = m[8] === undefined ? 1 : clamp(Number(m[8]) / (m[9] === "%" ? 100 : 1), 1);
+  if (m[1] === "hsl") {
+    if (m[5] !== "%" || m[7] !== "%")
+      return;
+    return hslColour(Number(m[2]), clamp(Number(m[4]) / 100, 1), clamp(Number(m[6]) / 100, 1), alpha);
+  }
+  if (m[3] === "deg")
+    return;
+  const channel = (n, percent) => Math.round(clamp(percent === "%" ? Number(n) * 255 / 100 : Number(n), 255));
+  return { r: channel(m[2], m[3]), g: channel(m[4], m[5]), b: channel(m[6], m[7]), a: alpha };
+}
+function luminance(c) {
+  const linear = (v) => {
+    const s = v / 255;
+    return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * linear(c.r) + 0.7152 * linear(c.g) + 0.0722 * linear(c.b);
+}
+function contrast(a, b) {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((p, q) => q - p);
+  return (hi + 0.05) / (lo + 0.05);
+}
+function over(top, under) {
+  const mix = (t, u) => Math.round(t * top.a + u * (1 - top.a));
+  return { r: mix(top.r, under.r), g: mix(top.g, under.g), b: mix(top.b, under.b), a: 1 };
+}
+var READABLE = 4.5;
+var pair = (name) => {
+  const [light, dark] = COLORS[name];
+  return [readColour(light), readColour(dark)];
+};
+function readableOn(fill) {
+  const [surfaceLight, surfaceDark] = pair("surface");
+  const [fgLight, fgDark] = pair("fg");
+  const faces = [over(fill, surfaceLight), over(fill, surfaceDark)];
+  if (fill.a < 1 && contrast(fgLight, faces[0]) >= READABLE && contrast(fgDark, faces[1]) >= READABLE)
+    return;
+  const least = (text) => Math.min(contrast(text, faces[0]), contrast(text, faces[1]));
+  const best = (names) => names.reduce((a, b) => least(readColour(b)) > least(readColour(a)) ? b : a);
+  const own = best([COLORS["fg"]?.[0] ?? "#000000", COLORS["fg"]?.[1] ?? "#ffffff"]);
+  return least(readColour(own)) >= READABLE ? own : best(["#000000", "#ffffff"]);
+}
+
+// src/render/paint.ts
+var FACES = new Set(["ursula-node-box", "ursula-note", "ursula-zone", "ursula-lane"]);
+var STROKES = new Set(["ursula-note-fold", "ursula-actor", "ursula-edge", "ursula-end-stroke", "ursula-end-cross"]);
+var HOLLOW = "ursula-end-hollow";
+var SOLID = new Set(["ursula-arrow", "ursula-end-solid", "ursula-end-dot"]);
+var KNOCKOUT = "ursula-zone-knock";
+var TEXTS = new Set(["ursula-node-title", "ursula-node-line", "ursula-cell-title", "ursula-cell-tag", "ursula-cell-body", "ursula-actor-name", "ursula-zone-name", "ursula-lane-label", "ursula-edge-label"]);
+var join = (rules) => rules.filter((r) => r !== undefined).join(";");
+function strokeCss(paint) {
+  return [
+    paint.stroke === undefined ? undefined : `stroke:${paint.stroke}`,
+    paint.strokeWidth === undefined ? undefined : `stroke-width:${paint.strokeWidth}`,
+    paint.dash === undefined ? undefined : `stroke-dasharray:${paint.dash}`
+  ];
+}
+function textOn(paint) {
+  if (paint.color !== undefined)
+    return paint.color;
+  const fill = paint.fill === undefined || paint.fill === "none" ? undefined : readColour(paint.fill);
+  return fill === undefined ? undefined : readableOn(fill);
+}
+function textCss(paint, onFill) {
+  const colour = onFill ? textOn(paint) : paint.color;
+  return join([colour === undefined ? undefined : `fill:${colour};fill-opacity:1`, paint.bold === undefined ? undefined : `font-weight:${paint.bold ? 700 : 400}`]);
+}
+var ON_BAND = ' data-on="band"';
+function painted(svg, paint) {
+  if (paint === undefined)
+    return svg;
+  return svg.replace(/<(?:rect|ellipse|polygon|path|circle|line|text)( data-on="band")? class="([^"]*)"/g, (tag, band, classes) => {
+    const base = classes.split(" ")[0] ?? "";
+    const css = FACES.has(base) ? join([paint.fill === undefined ? undefined : `fill:${paint.fill}`, ...strokeCss(paint)]) : STROKES.has(base) || base === HOLLOW ? join(strokeCss(paint)) : base === KNOCKOUT ? join([paint.fill === undefined ? undefined : `fill:${paint.fill}`]) : SOLID.has(base) ? join([paint.stroke === undefined ? undefined : `fill:${paint.stroke}`, base === "ursula-end-solid" && paint.stroke !== undefined ? `stroke:${paint.stroke}` : undefined]) : TEXTS.has(base) ? textCss(paint, band === undefined) : "";
+    return css === "" ? tag : `${tag} style="${escapeXml(css)}"`;
+  });
+}
+function markPaint(paint) {
+  return paint?.stroke === undefined || paint.stroke === "none" ? undefined : { stroke: paint.stroke };
+}
+
+// src/style/book.ts
+var DEFAULT = "default";
+var MARKS = new Set(["start-dot", "end-dot", "bar"]);
+var quote = (text) => `'${text}'`;
+var LENGTH = /^(\d+\.?\d*|\.\d+)(?:px)?$/;
+function colourValue(value, allowNone) {
+  const text = value.trim().toLowerCase();
+  if (text === "none" || text === "transparent")
+    return allowNone ? "none" : undefined;
+  return readColour(text) === undefined ? undefined : text.replace(/\s+/g, " ");
+}
+function dashValue(value) {
+  const text = value.trim().toLowerCase();
+  if (text === "none" || text === "0")
+    return "none";
+  const parts = text.split(/[\s,]+/).filter((p) => p !== "");
+  const lengths = parts.map((p) => LENGTH.exec(p)?.[1]);
+  if (parts.length === 0 || parts.length > 8 || lengths.some((l) => l === undefined))
+    return;
+  return lengths.map((l) => String(Number(l))).join(" ");
+}
+function boldValue(value) {
+  const text = value.trim().toLowerCase();
+  if (text === "bold" || text === "bolder")
+    return true;
+  if (text === "normal" || text === "lighter")
+    return false;
+  return /^[1-9]00$/.test(text) ? Number(text) >= 600 : undefined;
+}
+var WIDEST = 24;
+function readDeclarations(body) {
+  const pieces = body.replace(/;\s*$/, "").split(",");
+  const pairs = [];
+  const dropped = [];
+  for (const piece of pieces) {
+    const m = /^\s*([A-Za-z-]+)\s*:(.*)$/s.exec(piece);
+    const last = pairs[pairs.length - 1];
+    if (m !== null)
+      pairs.push([m[1].toLowerCase(), m[2].trim()]);
+    else if (last !== undefined)
+      last[1] = `${last[1].replace(/\\$/, "")},${piece.trim()}`;
+    else if (piece.trim() !== "")
+      dropped.push(`${quote(piece.trim())} is not applied: not a property and a value`);
+  }
+  let paint = {};
+  for (const [name, value] of pairs) {
+    const bad = (kind) => void dropped.push(`${quote(`${name}: ${value}`)} is not applied: not ${kind}`);
+    if (name === "fill" || name === "stroke" || name === "color") {
+      const colour = colourValue(value, name !== "color");
+      if (colour === undefined)
+        bad("a colour");
+      else
+        paint = { ...paint, [name]: colour };
+    } else if (name === "stroke-width") {
+      const width = LENGTH.exec(value.trim().toLowerCase())?.[1];
+      if (width === undefined)
+        bad("a number of pixels");
+      else
+        paint = { ...paint, strokeWidth: Math.min(WIDEST, Number(width)) };
+    } else if (name === "stroke-dasharray") {
+      const dash = dashValue(value);
+      if (dash === undefined)
+        bad("a list of dash lengths");
+      else
+        paint = { ...paint, dash };
+    } else if (name === "font-weight") {
+      const bold = boldValue(value);
+      if (bold === undefined)
+        bad("a font weight");
+      else
+        paint = { ...paint, bold };
+    } else
+      dropped.push(`${quote(name)} is not applied`);
+  }
+  return { paint, dropped };
+}
+var names = (list) => list.split(",").map((n) => n.trim().replace(/^"(.*)"$/, "$1")).filter((n) => n !== "");
+function styleBook() {
+  const classes = new Map;
+  const assignments = [];
+  const directs = [];
+  const links = [];
+  const notes = [];
+  let used = false;
+  const note = (line, text) => {
+    used = true;
+    notes.push({ line, text });
+  };
+  const read = (body, line) => {
+    used = true;
+    const { paint, dropped } = readDeclarations(body);
+    for (const text of dropped)
+      note(line, text);
+    return paint;
+  };
+  return {
+    define(list, body, line) {
+      const paint = read(body, line);
+      for (const name of names(list))
+        classes.set(name, { paint: { ...classes.get(name)?.paint ?? {}, ...paint }, line });
+    },
+    assign(targets, classNames, line) {
+      used = true;
+      assignments.push({ targets, classes: classNames, line });
+    },
+    direct(targets, body, line) {
+      directs.push({ targets, paint: read(body, line), line });
+    },
+    link(which, body, line) {
+      const old = /^interpolate\s+\S+\s*(.*)$/.exec(body);
+      if (old !== null)
+        note(line, `${quote("interpolate")} is not applied`);
+      links.push({ which, paint: read(old === null ? body : old[1], line), line });
+    },
+    note,
+    get used() {
+      return used;
+    },
+    resolve(graph, counted = graph.edges) {
+      if (!used)
+        return;
+      const all = [...notes];
+      const boxes = new Map;
+      for (const n of graph.nodes)
+        if (!MARKS.has(n.shape))
+          boxes.set(n.id, n.shape === "actor" ? "actor" : "box");
+      for (const c of graph.clusters ?? [])
+        boxes.set(c.id, "box");
+      for (const l of graph.lanes)
+        if (l.label !== "")
+          boxes.set(l.id, "box");
+      const edgeIds = new Map;
+      graph.edges.forEach((e, i) => {
+        if (e.id !== undefined)
+          edgeIds.set(e.id, [...edgeIds.get(e.id) ?? [], i]);
+      });
+      const nodes = new Map;
+      const edges = new Map;
+      const onEdge = (paint, line) => {
+        const { fill, ...rest } = paint;
+        if (fill !== undefined && fill !== "none")
+          all.push({ line, text: `${quote("fill")} is not applied to a line` });
+        return rest;
+      };
+      const onBox = (id, paint, line) => {
+        if (boxes.get(id) !== "actor" || paint.fill === undefined)
+          return paint;
+        const { fill: _fill, ...rest } = paint;
+        all.push({ line, text: `${quote("fill")} is not applied to an actor` });
+        return rest;
+      };
+      const put = (target, paint, line) => {
+        if (boxes.has(target))
+          nodes.set(target, { ...nodes.get(target) ?? {}, ...onBox(target, paint, line) });
+        else if (edgeIds.has(target))
+          for (const i of edgeIds.get(target) ?? [])
+            edges.set(i, { ...edges.get(i) ?? {}, ...onEdge(paint, line) });
+        else
+          all.push({ line, text: `nothing named ${quote(target)} to style` });
+      };
+      const base = classes.get(DEFAULT);
+      if (base !== undefined) {
+        for (const n of graph.nodes)
+          if (boxes.has(n.id) && n.shape !== "note")
+            nodes.set(n.id, onBox(n.id, base.paint, base.line));
+      }
+      for (const a of assignments) {
+        for (const name of a.classes) {
+          const paint = classes.get(name)?.paint;
+          if (paint === undefined)
+            all.push({ line: a.line, text: `class ${quote(name)} is not defined` });
+          else
+            for (const target of a.targets)
+              put(target, paint, a.line);
+        }
+      }
+      for (const d of directs)
+        for (const target of d.targets)
+          put(target, d.paint, d.line);
+      const place = new Map(graph.edges.map((e, i) => [e, i]));
+      for (const l of links) {
+        const which = l.which.trim() === DEFAULT ? counted.map((_, i) => i) : names(l.which).map(Number);
+        for (const n of which) {
+          const edge = Number.isInteger(n) ? counted[n] : undefined;
+          const at = edge === undefined ? undefined : place.get(edge);
+          if (edge === undefined)
+            all.push({ line: l.line, text: `no link ${Number.isNaN(n) ? quote(l.which.trim()) : n} to style` });
+          else if (at !== undefined)
+            edges.set(at, { ...edges.get(at) ?? {}, ...onEdge(l.paint, l.line) });
+        }
+      }
+      const filled = (entries) => entries.filter(([, p]) => Object.keys(p).length > 0);
+      return {
+        nodes: Object.fromEntries(filled([...nodes])),
+        edges: Object.fromEntries(filled([...edges])),
+        notes: all.filter((n, i) => all.findIndex((o) => o.line === n.line && o.text === n.text) === i).sort((a, b) => a.line - b.line)
+      };
+    }
+  };
+}
+function paintOf(styles, id) {
+  return styles !== undefined && Object.hasOwn(styles.nodes, id) ? styles.nodes[id] : undefined;
+}
+var CLASS_DEF = /^classDef\s+(\S+)\s+(.+)$/s;
+var CLASS = /^class\s+(.+?)\s+([\w-]+(?:\s*,\s*[\w-]+)*)$/s;
+var STYLE = /^style\s+(\S+(?:\s*,\s*[^\s,:]+)*)\s+(.+)$/s;
+var LINK_STYLE = /^linkStyle\s+(default|\d+(?:\s*,\s*\d+)*)\s+(.+)$/s;
+function readStyleStatement(book, statement, line, opts = {}) {
+  const text = statement.trim().replace(/;\s*$/, "");
+  const word = /^(classDef|class|style|linkStyle)(?:\s|$)/.exec(text)?.[1];
+  if (word === undefined || word === "class" && opts.classStatement !== true || word === "linkStyle" && opts.linkStyle !== true)
+    return false;
+  let m;
+  if (word === "classDef" && (m = CLASS_DEF.exec(text)) !== null)
+    book.define(m[1], m[2], line);
+  else if (word === "class" && (m = CLASS.exec(text)) !== null)
+    book.assign(names(m[1]), names(m[2]), line);
+  else if (word === "style" && (m = STYLE.exec(text)) !== null)
+    book.direct(names(m[1]), m[2], line);
+  else if (word === "linkStyle" && (m = LINK_STYLE.exec(text)) !== null)
+    book.link(m[1], m[2], line);
+  else
+    book.note(line, `${quote(text)} is not applied: it names no style`);
+  return true;
 }
 
 // src/layered/clearance.ts
@@ -4530,7 +4868,7 @@ var once = (count) => {
   let made;
   return () => made ??= count();
 };
-var FACES = ["top", "bottom", "left", "right"];
+var FACES2 = ["top", "bottom", "left", "right"];
 var NORMAL = { top: { x: 0, y: -1 }, bottom: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } };
 var OPPOSITE = { top: "bottom", bottom: "top", left: "right", right: "left" };
 var horizontal = (face) => face === "top" || face === "bottom";
@@ -4795,7 +5133,7 @@ function kit(edges, nodes, ruler, step, roomy = false) {
       const c = freePort(end.node, face, end);
       if (!c)
         continue;
-      for (const farFace of FACES) {
+      for (const farFace of FACES2) {
         if (farFace === held && !sameFace)
           continue;
         const at = freePort(end.other, farFace, farEnd);
@@ -4822,7 +5160,7 @@ function settleVertices(edges, nodes, ruler, step) {
       continue;
     let shared = 0;
     const sharedFaces = [];
-    for (const face of FACES) {
+    for (const face of FACES2) {
       if (!centreOnly(node.shape, face))
         continue;
       const ends = endsOf(node).filter((e) => e.face === face);
@@ -4863,7 +5201,7 @@ function settleMixedSides(edges, nodes, ruler, step) {
     return edges.reduce((sum, e) => e === edge ? sum : sum + segs(e.points).reduce((k, t) => k + mine.filter((s) => properCross(s, t)).length, 0), 0);
   };
   for (const node of nodes) {
-    for (const face of FACES) {
+    for (const face of FACES2) {
       const onFace = () => endsOf(node).filter((e) => e.face === face && e.edge.from !== e.edge.to);
       for (const end of onFace().filter((e) => !e.first).sort((a, b) => a.index - b.index)) {
         if (!onFace().some((e) => e.first))
@@ -10535,15 +10873,21 @@ function trimStart(pts, amount) {
   const cut = Math.min(amount, Math.max(0, len - 1));
   return [{ x: a.x + (b.x - a.x) / len * cut, y: a.y + (b.y - a.y) / len * cut }, ...pts.slice(1)];
 }
-function edgeSvg(edge, nodes, paint, hops = []) {
+function markerIds(edge, paint, tint = "") {
+  const accent = accented(edge, paint);
+  const id = (end, atStart) => {
+    const base = endMarkerId(end, accent, atStart);
+    return base === undefined ? undefined : `${base}${tint}`;
+  };
+  return [id(edge.startEnd ?? "none", true), id(edge.end ?? "arrow", false)];
+}
+function edgeSvg(edge, nodes, paint, hops = [], tint = "") {
   if (edge.invisible)
     return "";
   const branch = paint.roles.get(edge.from) === "decision" && edge.style !== "thick";
-  const accent = accented(edge, paint);
   const end = edge.end ?? "arrow";
   const start = edge.startEnd ?? "none";
-  const endId = endMarkerId(end, accent, false);
-  const startId = endMarkerId(start, accent, true);
+  const [startId, endId] = markerIds(edge, paint, tint);
   const points = trimStart(trimmedPoints(edge, nodes), endTrim(start));
   const junction = edge.trunk?.dot;
   return `<path class="ursula-edge ursula-edge--${edge.style}${branch ? " ursula-edge--branch" : ""}" data-style="${edge.style}" data-from="${escapeXml(edge.from)}" data-to="${escapeXml(edge.to)}" ` + `d="${pathData(points, edge.trunk?.square ? 0 : THEME.bend, endTrim(end), hops)}"${startId === undefined ? "" : ` marker-start="url(#${startId})"`}${endId === undefined ? "" : ` marker-end="url(#${endId})"`}/>` + (junction === undefined ? "" : `<circle class="ursula-end-dot" cx="${num(junction.x)}" cy="${num(junction.y)}" r="${DOT / 2}"/>`);
@@ -10702,12 +11046,14 @@ function shapeSvg(node) {
   }
 }
 var HEAD_BAND_GAP = 10;
-function headBandSvg(node, radius, height) {
-  const inset = THEME.boxBorder / 2;
+function headBandSvg(node, radius, height, border = THEME.boxBorder) {
+  const inset = border / 2;
   const id = `ursula-band-${node.id.replace(/[^A-Za-z0-9_-]/g, "_")}-${num(node.x)}-${num(node.y)}-${num(node.w)}-${num(node.h)}`.replace(/\./g, "_");
   return `<clipPath id="${id}"><rect x="${num(node.x + inset)}" y="${num(node.y + inset)}" width="${num(node.w - 2 * inset)}" height="${num(node.h - 2 * inset)}" rx="${num(Math.max(0, radius - inset))}"/></clipPath>` + `<rect class="ursula-head-band" x="${num(node.x)}" y="${num(node.y)}" width="${num(node.w)}" height="${num(height)}" clip-path="url(#${id})"/>`;
 }
-function compartmentsSvg(node) {
+function compartmentsSvg(node, style) {
+  const styled = style !== undefined;
+  const border = style?.strokeWidth ?? THEME.boxBorder;
   const cells = node.compartments ?? [];
   const ruler = pixelRuler();
   const heights = compartmentHeights(cells, ruler);
@@ -10720,8 +11066,10 @@ function compartmentsSvg(node) {
   const bandRadius = node.shape === "round" ? Math.min(THEME.boxRadius + 8, node.h / 2) : THEME.boxRadius;
   const banded = !cylinder;
   const hasFace = cells.some((c) => c.face === true);
-  if (banded && !hasFace && cells.length > 1)
-    parts.push(headBandSvg(node, bandRadius, heights[0] ?? 0));
+  const headBand = banded && !hasFace && cells.length > 1;
+  if (headBand)
+    parts.push(headBandSvg(node, bandRadius, heights[0] ?? 0, border));
+  const mark = (i, k, cell) => styled && (headBand && i === 0 || banded && cell.face === true && k === 0) ? ON_BAND : "";
   let top = node.y + caps;
   cells.forEach((cell, i) => {
     if (i > 0)
@@ -10739,26 +11087,26 @@ function compartmentsSvg(node) {
       const emphasis = lineEmphasis(cell, k, i);
       const y = num(cell.face === true ? faceY(k) : first + k * COMPARTMENT_LINE);
       if (cell.face === true && k === 0 && banded)
-        parts.push(headBandSvg(node, bandRadius, top + HEAD_BAND - node.y));
+        parts.push(headBandSvg(node, bandRadius, top + HEAD_BAND - node.y, border));
       const row = cell.columns?.[k];
       if (row === undefined) {
         if (line === "")
           return;
         const x = centred ? node.x + node.w / 2 : node.x + COMPARTMENT_INSET;
-        parts.push(`<text class="ursula-cell-${emphasis}" x="${num(x)}" y="${y}"${centred ? ' text-anchor="middle"' : ""} dominant-baseline="central">${escapeXml(line)}</text>`);
+        parts.push(`<text${mark(i, k, cell)} class="ursula-cell-${emphasis}" x="${num(x)}" y="${y}"${centred ? ' text-anchor="middle"' : ""} dominant-baseline="central">${escapeXml(line)}</text>`);
         return;
       }
       row.forEach((text, c) => {
         if (text === "")
           return;
-        parts.push(`<text class="ursula-cell-${cell.columnEmphasis?.[c] ?? emphasis}" x="${num(node.x + COMPARTMENT_INSET + (starts[c] ?? 0))}" y="${y}" dominant-baseline="central">${escapeXml(text)}</text>`);
+        parts.push(`<text${mark(i, k, cell)} class="ursula-cell-${cell.columnEmphasis?.[c] ?? emphasis}" x="${num(node.x + COMPARTMENT_INSET + (starts[c] ?? 0))}" y="${y}" dominant-baseline="central">${escapeXml(text)}</text>`);
       });
     });
     top += heights[i] ?? 0;
   });
   return parts.join("");
 }
-function nodeSvg(node, hook, paint) {
+function nodeSvg(node, hook, paint, style) {
   const extra = hook?.(node) ?? {};
   const attrs = Object.entries(extra.attrs ?? {}).map(([k, v]) => ` ${k.replace(/[^A-Za-z0-9:_-]/g, "")}="${escapeXml(v)}"`).join("");
   const role = paint.roles.get(node.id);
@@ -10775,8 +11123,13 @@ function nodeSvg(node, hook, paint) {
     y += BODY_LINE;
   }
   const bare = node.shape === "start-dot" || node.shape === "end-dot" || node.shape === "bar";
-  const body = hasCompartments(node) ? compartmentsSvg(node) : shapeSvg(node) + (node.shape === "actor" ? `<text class="ursula-actor-name" x="${num(cx)}" y="${num(node.y + ACTOR_H + ACTOR_NAME_GAP - 4)}" text-anchor="middle" dominant-baseline="central">${escapeXml(node.title)}</text>` : bare ? "" : texts.join(""));
-  return `<g class="${escapeXml(className)}" data-node="${escapeXml(node.id)}"${attrs}${role === undefined ? "" : ` data-role="${role}"`}>` + body + (extra.extra ?? "") + "</g>";
+  const body = hasCompartments(node) ? compartmentsSvg(node, style) : shapeSvg(node) + (node.shape === "actor" ? `<text class="ursula-actor-name" x="${num(cx)}" y="${num(node.y + ACTOR_H + ACTOR_NAME_GAP - 4)}" text-anchor="middle" dominant-baseline="central">${escapeXml(node.title)}</text>` : bare ? "" : texts.join(""));
+  return `<g class="${escapeXml(className)}" data-node="${escapeXml(node.id)}"${attrs}${role === undefined ? "" : ` data-role="${role}"`}>` + painted(body, style) + (extra.extra ?? "") + "</g>";
+}
+function labelStyle(paint) {
+  if (paint === undefined || paint.color === undefined && paint.bold === undefined)
+    return;
+  return { ...paint.color === undefined ? {} : { color: paint.color }, ...paint.bold === undefined ? {} : { bold: paint.bold } };
 }
 function markerId(style) {
   return style === "thick" ? "ursula-arrow-accent" : "ursula-arrow";
@@ -10800,11 +11153,11 @@ function drawSvg(input, opts) {
   const depthOf = new Map((layout.clusters ?? []).map((c) => [c.id, c.depth]));
   const dashed = new Set((layout.clusters ?? []).filter((c) => c.style === "dashed").map((c) => c.id));
   const labelled = layout.lanes.filter((l) => l.label !== "");
-  const tinted = (lane) => labelled.indexOf(lane) % 2 === 0;
+  const tintedLane = (lane) => labelled.indexOf(lane) % 2 === 0;
   const paint = {
     roles: rolesOf(layout),
     tinted: new Set([
-      ...labelled.filter(tinted).flatMap((lane) => layout.nodes.filter((n) => n.lane === lane.id).map((n) => n.id)),
+      ...labelled.filter(tintedLane).flatMap((lane) => layout.nodes.filter((n) => n.lane === lane.id).map((n) => n.id)),
       ...layout.nodes.filter((n) => n.cluster !== undefined && !dashed.has(n.cluster) && (depthOf.get(n.cluster) ?? 0) % 2 === 1).map((n) => n.id)
     ])
   };
@@ -10812,19 +11165,43 @@ function drawSvg(input, opts) {
   const w = num(heading === undefined ? layout.width : widthWithTitle(layout.width, margin, heading));
   const h = num(layout.height + rowH);
   const ends = extraEnds(layout, paint);
+  const styles = layout.styles;
+  const styleOf = (id) => paintOf(styles, id);
+  const lineStyle = (i) => styles !== undefined && Object.hasOwn(styles.edges, i) ? styles.edges[i] : undefined;
+  const baseMarkers = [flowMarker("ursula-arrow", "ursula-arrow"), flowMarker("ursula-arrow-accent", "ursula-arrow ursula-arrow--accent"), ...ends.markers];
+  const colours = [];
+  const tintOfLine = (i) => {
+    const colour = markPaint(lineStyle(i))?.stroke;
+    if (colour === undefined)
+      return "";
+    if (!colours.includes(colour))
+      colours.push(colour);
+    return `-c${colours.indexOf(colour)}`;
+  };
+  const tinted = new Map;
+  layout.edges.forEach((e, i) => {
+    const tint = tintOfLine(i);
+    if (tint === "" || e.invisible)
+      return;
+    for (const id of markerIds(e, paint, tint)) {
+      const base = id === undefined ? undefined : baseMarkers.find((m) => m.startsWith(`<marker id="${id.slice(0, -tint.length)}"`));
+      if (id !== undefined && base !== undefined && !tinted.has(id))
+        tinted.set(id, painted(base.replace(/^<marker id="[^"]*"/, `<marker id="${id}"`), markPaint(lineStyle(i))));
+    }
+  });
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" class="ursula" data-theme="band" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img">`,
     `<title>${escapeXml(title)}</title>`,
     `<style>${styleSheet([...flowRules(FONT), ...clusterRules(layout.clusters ?? []), ...ends.rules, ...usesRecords(layout) ? recordRules() : [], ...faceRules(layout), ...thickRules(layout), ...heading === undefined ? [] : [".ursula-title{fill:$fg;font-size:15px;font-weight:600}"]])}</style>`,
-    `<defs>${flowMarker("ursula-arrow", "ursula-arrow")}${flowMarker("ursula-arrow-accent", "ursula-arrow ursula-arrow--accent")}${ends.markers.join("")}</defs>`,
+    `<defs>${baseMarkers.join("")}${[...tinted.values()].join("")}</defs>`,
     ...heading === undefined ? [] : [`<text class="ursula-title ursula-diagram-title" x="${num(margin)}" y="${num(TITLE_CENTRE)}" dominant-baseline="central">${escapeXml(heading)}</text>`, `<g transform="translate(0 ${rowH})">`],
-    ...layout.lanes.map((lane) => laneSvg(lane, tinted(lane), layout.laneAxis === "along" && (layout.direction === "LR" || layout.direction === "RL"))),
-    ...(layout.clusters ?? []).map(clusterSvg),
-    ...((hops) => layout.edges.map((e, i) => edgeSvg(e, byId, paint, hops[i])))(hopsOf(layout.edges)),
-    ...layout.nodes.map((n) => nodeSvg(n, opts.node, paint)),
+    ...layout.lanes.map((lane) => painted(laneSvg(lane, tintedLane(lane), layout.laneAxis === "along" && (layout.direction === "LR" || layout.direction === "RL")), styleOf(lane.id))),
+    ...(layout.clusters ?? []).map((c) => painted(clusterSvg(c), styleOf(c.id))),
+    ...((hops) => layout.edges.map((e, i) => painted(edgeSvg(e, byId, paint, hops[i], tintOfLine(i)), lineStyle(i))))(hopsOf(layout.edges)),
+    ...layout.nodes.map((n) => nodeSvg(n, opts.node, paint, styleOf(n.id))),
     portRings(layout, byId),
-    ...(layout.clusters ?? []).map(knockoutSvg),
-    ...layout.edges.map((e) => labelSvg(e, paint, tintUnder(e, layout.clusters ?? []))),
+    ...(layout.clusters ?? []).map((c) => painted(knockoutSvg(c), styleOf(c.id))),
+    ...layout.edges.map((e, i) => painted(labelSvg(e, paint, tintUnder(e, layout.clusters ?? [])), labelStyle(lineStyle(i)))),
     ...layout.edges.map(endLabelSvg),
     ...layout.legend ? [legendSvg(layout.legend, margin)] : [],
     ...heading === undefined ? [] : ["</g>"],
@@ -11187,6 +11564,27 @@ function parseDrawArgs(args) {
       return a.startsWith("-") && a !== "-" ? { kind: "usage", error: unknownOption(a) } : { kind: "usage" };
   }
   return { kind: "draw", request: req };
+}
+
+// src/style/carry.ts
+var pair2 = (e) => `${e.from}\x00${e.to}`;
+function withStyles(layout, graph) {
+  const styles = graph.styles;
+  if (styles === undefined)
+    return layout;
+  const places = new Map;
+  layout.edges.forEach((e, i) => places.set(pair2(e), [...places.get(pair2(e)) ?? [], i]));
+  const seen = new Map;
+  const edges = [];
+  graph.edges.forEach((e, i) => {
+    const nth = seen.get(pair2(e)) ?? 0;
+    seen.set(pair2(e), nth + 1);
+    const at = places.get(pair2(e))?.[nth];
+    const paint = Object.hasOwn(styles.edges, i) ? styles.edges[i] : undefined;
+    if (at !== undefined && paint !== undefined)
+      edges.push([at, paint]);
+  });
+  return { ...layout, styles: { ...styles, edges: Object.fromEntries(edges) } };
 }
 
 // src/text/wrap.ts
@@ -15066,7 +15464,7 @@ function compartmentTone(emphasis, index) {
     return "dim";
   return emphasis === undefined && index === 0 ? "bold" : "normal";
 }
-function drawCompartments(c, n, x0, y0, w) {
+function drawCompartments(c, n, x0, y0, w, styled) {
   const cells = n.compartments ?? [];
   const heights = compartmentHeights(cells, cellRuler());
   let y = y0 + 1;
@@ -15082,7 +15480,7 @@ function drawCompartments(c, n, x0, y0, w) {
     const starts = cell.columns === undefined ? [] : columnStarts(cell, cellRuler());
     cell.lines.forEach((line, k) => {
       const row = cell.columns?.[k];
-      const tone = compartmentTone(cell.lineEmphasis?.[k], i);
+      const tone = nameTone(compartmentTone(cell.lineEmphasis?.[k], i), styled);
       if (row === undefined)
         c.text(centred ? x0 + 1 + Math.floor((w - 2 - cellWidth(line)) / 2) : x0 + 2, y + k, line, tone);
       else
@@ -15091,7 +15489,8 @@ function drawCompartments(c, n, x0, y0, w) {
     y += heights[i] ?? 0;
   });
 }
-function drawNode(c, n) {
+var nameTone = (tone, styled) => styled && tone === "bold" ? "accent-bold" : tone;
+function drawNode(c, n, styled = false) {
   const x0 = Math.round(n.x);
   const y0 = Math.round(n.y);
   const w = Math.round(n.w);
@@ -15125,7 +15524,7 @@ function drawNode(c, n) {
     }
   }
   if (hasCompartments(n)) {
-    drawCompartments(c, n, x0, y0, w);
+    drawCompartments(c, n, x0, y0, w, styled);
     return;
   }
   if (solid)
@@ -15137,7 +15536,7 @@ function drawNode(c, n) {
   const texts = [n.shape === "actor" ? `o ${n.title}` : n.title, ...n.lines].filter((t, i) => i > 0 || t !== "" || n.lines.length === 0);
   const start = y0 + 1 + Math.floor((h - 2 - texts.length) / 2);
   texts.forEach((t, i) => {
-    c.text(x0 + 1 + Math.floor((w - 2 - cellWidth(t)) / 2), start + i, t, i === 0 && n.title !== "" ? "bold" : "normal");
+    c.text(x0 + 1 + Math.floor((w - 2 - cellWidth(t)) / 2), start + i, t, i === 0 && n.title !== "" ? nameTone("bold", styled) : "normal");
   });
 }
 var SAMPLE_GLYPH = { normal: "──", thick: "━━", dotted: "┄┄" };
@@ -15189,13 +15588,13 @@ function drawLayout(layout, maxWidth, toned) {
   drawLabels(c, layout);
   drawEndLabels(c, layout);
   for (const n of layout.nodes)
-    drawNode(c, n);
+    drawNode(c, n, paintOf(layout.styles, n.id) !== undefined);
   drawLaneNames(c, layout, maxWidth ?? c.width);
   drawLegend(c, layout);
   drawColumnRules(c, layout);
   return c;
 }
-var ANSI = { normal: "", dim: "\x1B[2m", bold: "\x1B[1m", accent: "\x1B[36m" };
+var ANSI = { normal: "", dim: "\x1B[2m", bold: "\x1B[1m", accent: "\x1B[36m", "accent-bold": "\x1B[1;36m" };
 function spansToAnsi(line) {
   return line.map((s) => ANSI[s.tone] === "" ? s.text : `${ANSI[s.tone]}${s.text}\x1B[0m`).join("");
 }
@@ -16386,7 +16785,7 @@ var UPRIGHT3 = N | S;
 var HEADS2 = new Set(["▶", "◀", "▼", "▲", "▷", "◁", "▽", "△"]);
 var UPRIGHT_HEADS = new Set(["▼", "▲", "▽", "△"]);
 var LEVEL_HEADS = new Set(["▶", "◀", "▷", "◁"]);
-var MARKS = new Set([...HEADS2, "◆", "◇", "⊕", "○", "<", ">", "^", "v", "|", "o", "┼"]);
+var MARKS2 = new Set([...HEADS2, "◆", "◇", "⊕", "○", "<", ">", "^", "v", "|", "o", "┼"]);
 var BREAK_KINDS = ["brokenLines", "brokenBoxes", "tangled", "strayLabels", "crowdedLabels", "coveredLabels", "labelsAtHeads", "room", "unseen", "forks", "crossMarks", "mixedNets", "hugging", "overwritten"];
 function runsOf2(edge, nodes) {
   const corners = edge.points.map((_, i) => lineCell(edge, nodes, i));
@@ -16447,7 +16846,7 @@ function breaksOf(layout, lines, labels, notes) {
       const need = run.bits.get(`${x},${y}`) ?? 0;
       if (((RUNS[ch] ?? 0) & need) === need && need !== 0)
         return false;
-      if ((k < 2 || k >= ends - 2) && MARKS.has(ch))
+      if ((k < 2 || k >= ends - 2) && MARKS2.has(ch))
         return false;
       if (own !== undefined && y === own.y && x >= own.x0 - 1 && x <= own.x1 + 1 && (need === LEVEL || need === UPRIGHT3 || need === E || need === W))
         return false;
@@ -16529,7 +16928,7 @@ function breaksOf(layout, lines, labels, notes) {
     if (n > 1)
       note(`lines ${pair} cross ${n} times`);
   }
-  const lineOf = (x, y) => RUNS[at(x, y)] === undefined && !MARKS.has(at(x, y)) ? [] : byCell.get(`${x},${y}`) ?? [];
+  const lineOf = (x, y) => RUNS[at(x, y)] === undefined && !MARKS2.has(at(x, y)) ? [] : byCell.get(`${x},${y}`) ?? [];
   const inBox = (x, y) => layout.nodes.some((n) => x >= Math.round(n.x) && x < Math.round(n.x + n.w) && y >= Math.round(n.y) && y < Math.round(n.y + n.h));
   const rule = (x, y) => RUNS[at(x, y)] !== undefined && !byCell.has(`${x},${y}`) && !inBox(x, y);
   const uprightAt = (x, y) => ((RUNS[at(x, y)] ?? 0) & UPRIGHT3) !== 0 || UPRIGHT_HEADS.has(at(x, y));
@@ -16760,7 +17159,7 @@ function breaksOf(layout, lines, labels, notes) {
     run?.cells.forEach(([x, y], k) => {
       const key = `${x},${y}`;
       const ch = at(x, y);
-      if (textAt.has(key) || ch === " " || RUNS[ch] !== undefined || (k < 2 || k >= ends - 2) && MARKS.has(ch) || inBox(x, y))
+      if (textAt.has(key) || ch === " " || RUNS[ch] !== undefined || (k < 2 || k >= ends - 2) && MARKS2.has(ch) || inBox(x, y))
         return;
       if ((byCell.get(key) ?? [i]).some((j) => {
         const s = spots[j];
@@ -16809,7 +17208,7 @@ function layoutMirrored(graph, how, ruler, opts) {
   return withLegend(mirrorLayout(bare, how, { width: bare.width, height: bare.height }), ruler, opts.legend);
 }
 function layout(graph, given, opts = {}) {
-  return layoutWith(graph, given, opts);
+  return withStyles(layoutWith(graph, given, opts), graph);
 }
 function layoutWith(graph, given, opts = {}) {
   const picked = layoutPicked(graph, given, opts);
@@ -17098,7 +17497,6 @@ var IMPLICIT_LANE = "_";
 var ID = /[\p{L}\p{N}_]+/uy;
 var DIAGRAM_TYPES = /^(sequenceDiagram|classDiagram|stateDiagram|erDiagram|gantt|pie|journey|gitGraph|mindmap|timeline)(\s|$)/;
 var IGNORED = /^(classDef|class|style|linkStyle|click|direction|accTitle\s*:|accDescr\s*:)(\s|$)/;
-var STYLING = /^(classDef|class|style|linkStyle)\s/;
 function stripComment(line) {
   let quoted = false;
   for (let i = 0;i < line.length; i++) {
@@ -17323,7 +17721,7 @@ function readNode(c, line, st) {
     if (!cm)
       throw new UrsulaError("expected a class name after ':::'", "syntax", line);
     c.i += cm[0].length;
-    st.ignored.push(`${id}${cm[0]}`);
+    st.styles.assign([id], [cm[1]], line);
   }
   return read;
 }
@@ -17599,6 +17997,7 @@ function parse(src) {
     edges: [],
     edgeLines: [],
     ignored: [],
+    styles: styleBook(),
     openLane: null,
     stack: [],
     openLine: 0,
@@ -17621,8 +18020,7 @@ function parse(src) {
       } else if (/^direction(\s|$)/.test(stmt) && st.openLane !== null) {
         parseGroupDirection(stmt, lineNo, st);
       } else if (IGNORED.test(stmt)) {
-        if (STYLING.test(stmt))
-          st.ignored.push(stmt);
+        readStyleStatement(st.styles, stmt, lineNo, { classStatement: true, linkStyle: true });
       } else if (stmt === "end") {
         if (st.openLane === null)
           throw new UrsulaError("'end' without a matching 'subgraph'", "syntax", lineNo);
@@ -17683,7 +18081,7 @@ function finishClusters(st) {
   });
   const empty = new Set(st.lanes.filter((l) => !filled.has(l.id)).map((l) => l.id));
   const home = { id: IMPLICIT_LANE, label: "" };
-  return {
+  return styled(st, {
     direction: st.direction,
     ...st.mirror === undefined ? {} : { mirror: st.mirror },
     ...st.ignored.length === 0 ? {} : { ignored: st.ignored },
@@ -17699,7 +18097,11 @@ function finishClusters(st) {
       ...n.shapeAsked === undefined ? {} : { shapeAsked: n.shapeAsked }
     })),
     edges: st.edges.filter((e) => !empty.has(e.from) && !empty.has(e.to))
-  };
+  });
+}
+function styled(st, graph) {
+  const styles = st.styles.resolve(graph, st.edges);
+  return styles === undefined ? graph : { ...graph, styles };
 }
 function finish(st) {
   if (needsBoxes(st)) {
@@ -17722,7 +18124,7 @@ function finish(st) {
     if (used.has(IMPLICIT_LANE) && !looseFirst)
       lanes.push({ id: IMPLICIT_LANE, label: "" });
   }
-  return {
+  return styled(st, {
     direction: st.direction,
     ...st.mirror === undefined ? {} : { mirror: st.mirror },
     ...st.ignored.length === 0 ? {} : { ignored: st.ignored },
@@ -17737,7 +18139,7 @@ function finish(st) {
       ...n.shapeAsked === undefined ? {} : { shapeAsked: n.shapeAsked }
     })),
     edges: st.edges
-  };
+  });
 }
 function firstExplicitIndex(nodes, explicit) {
   const ids = new Set(explicit.map((l) => l.id));
@@ -19233,13 +19635,17 @@ function parseClass(src, config = DEFAULT_CLASS_CONFIG) {
   const edges = [];
   const stubs = [];
   const ignored = [];
+  const styles = styleBook();
   const stack = [];
   const accessibility = createAccessibilityReader();
   let direction = "TD";
   let mirror;
   let header = false;
-  const classOf = (name) => {
+  const classOf = (name, line) => {
     const id = idOf(name);
+    const styleClass = /:::([\w-]+)$/u.exec(name)?.[1];
+    if (styleClass !== undefined)
+      styles.assign([id], [styleClass], line);
     let draft = classes.get(id);
     if (!draft) {
       draft = { id, title: id, annotations: [], attributes: [], methods: [] };
@@ -19325,7 +19731,11 @@ function parseClass(src, config = DEFAULT_CLASS_CONFIG) {
       return;
     }
     if (IGNORED2.test(text)) {
-      ignored.push(text);
+      const css = /^cssClass\s+"([^"]*)"\s+([\w-]+)\s*;?$/u.exec(text);
+      if (css)
+        styles.assign(css[1].split(",").map((n) => idOf(n.trim())).filter((n) => n !== ""), [css[2]], line);
+      else if (!readStyleStatement(styles, text, line))
+        ignored.push(text);
       return;
     }
     const ns = NAMESPACE.exec(text);
@@ -19337,7 +19747,10 @@ function parseClass(src, config = DEFAULT_CLASS_CONFIG) {
     }
     const decl = CLASS_DECL.exec(text);
     if (decl) {
-      const draft = classOf(decl[1]);
+      const draft = classOf(decl[1], line);
+      const styleClass = /:::([\w-]+)/u.exec(text)?.[1];
+      if (styleClass !== undefined)
+        styles.assign([draft.id], [styleClass], line);
       const bare = unquote(decl[1]);
       draft.title = decl[2] ?? genericsOf(bare);
       if (decl[3] !== undefined)
@@ -19351,12 +19764,12 @@ function parseClass(src, config = DEFAULT_CLASS_CONFIG) {
     }
     const annotation = ANNOTATION_LINE.exec(text);
     if (annotation && annotation[2] !== undefined) {
-      classOf(annotation[2]).annotations.push(annotation[1] ?? "");
+      classOf(annotation[2], line).annotations.push(annotation[1] ?? "");
       return;
     }
     const noteFor = NOTE_FOR.exec(text);
     if (noteFor) {
-      const target = classOf(noteFor[1]);
+      const target = classOf(noteFor[1], line);
       const lines = splitNote(noteFor[2] ?? "");
       const id = `__note${notes.length + 1}`;
       notes.push({ id, title: lines[0] ?? "", lines: lines.slice(1), shape: "note", lane: LANE3 });
@@ -19379,13 +19792,13 @@ function parseClass(src, config = DEFAULT_CLASS_CONFIG) {
       if (ringLeft || ringRight) {
         const interfaceName = (name) => classes.get(idOf(name))?.title ?? genericsOf(unquote(name));
         if (ringLeft)
-          stubs.push({ from: classOf(right).id, to: classOf(right).id, style, end: "lollipop", endLabel: interfaceName(left) });
+          stubs.push({ from: classOf(right, line).id, to: classOf(right, line).id, style, end: "lollipop", endLabel: interfaceName(left) });
         if (ringRight)
-          stubs.push({ from: classOf(left).id, to: classOf(left).id, style, end: "lollipop", endLabel: interfaceName(right) });
+          stubs.push({ from: classOf(left, line).id, to: classOf(left, line).id, style, end: "lollipop", endLabel: interfaceName(right) });
         return;
       }
-      const from = classOf(left);
-      const to = classOf(right);
+      const from = classOf(left, line);
+      const to = classOf(right, line);
       const startEnd = m?.[1] === undefined ? undefined : START_ENDS[m[1]];
       const end = m?.[3] === undefined ? "none" : FINISH_ENDS[m[3]] ?? "none";
       const turned = end === "triangle-open" && startEnd !== "triangle-open";
@@ -19407,7 +19820,7 @@ function parseClass(src, config = DEFAULT_CLASS_CONFIG) {
     }
     const member = MEMBER.exec(text);
     if (member) {
-      addMember(classOf(member[1]), member[2]);
+      addMember(classOf(member[1], line), member[2]);
       return;
     }
     throw new UrsulaError(`Unrecognized class diagram statement "${text}".`, "class.statement", line);
@@ -19426,7 +19839,7 @@ function parseClass(src, config = DEFAULT_CLASS_CONFIG) {
     ...c.cluster === undefined ? {} : { cluster: c.cluster },
     compartments: compartmentsOf(c, config.hideEmptyMembersBox)
   }));
-  return {
+  const graph = {
     direction,
     ...mirror === undefined ? {} : { mirror },
     ...ignored.length === 0 ? {} : { ignored },
@@ -19435,6 +19848,8 @@ function parseClass(src, config = DEFAULT_CLASS_CONFIG) {
     nodes: [...nodes, ...notes],
     edges: [...edges, ...stubs]
   };
+  const drawn = styles.resolve(graph);
+  return drawn === undefined ? graph : { ...graph, styles: drawn };
 }
 
 // src/class/frontend.ts
@@ -19510,8 +19925,8 @@ var WORD_ALTERNATIVES = "zero or one|one or zero|only one|exactly one|zero or mo
 var NAME3 = "[\\w\\u0080-\\uFFFF][\\w\\u0080-\\uFFFF\\-]*";
 var QUOTED = '"[^"]*"';
 var ALIAS = "\\[[^\\]]*\\]";
-var CLASS = ":::[\\w\\-]+";
-var ENTITY = `(?:${QUOTED}|${NAME3})(?:${ALIAS})?(?:${CLASS})?`;
+var CLASS2 = ":::[\\w\\-]+";
+var ENTITY = `(?:${QUOTED}|${NAME3})(?:${ALIAS})?(?:${CLASS2})?`;
 var BY_SYMBOL = new RegExp(`^(${ENTITY})\\s*(\\|\\||\\|o|o\\||\\}o|o\\{|\\}\\||\\|\\{)(--|\\.\\.)(\\|\\||\\|o|o\\||\\}o|o\\{|\\}\\||\\|\\{)\\s*(${ENTITY})\\s*(?::\\s*(.*))?$`, "u");
 var BY_WORD = new RegExp(`^(${ENTITY})\\s+(${WORD_ALTERNATIVES})\\s+(optionally to|to)\\s+(${WORD_ALTERNATIVES})\\s+(${ENTITY})\\s*(?::\\s*(.*))?$`, "iu");
 var DECLARATION = new RegExp(`^(${ENTITY})$`, "u");
@@ -19535,8 +19950,14 @@ function directionOf(word) {
 function plain2(text) {
   return text.replace(/\*\*(.+?)\*\*/g, "$1").replace(/__(.+?)__/g, "$1").replace(/(^|[^\w*])\*(?!\s)(.+?)\*(?!\w)/g, "$1$2").replace(/(^|[^\w])_(?!\s)(.+?)_(?!\w)/g, "$1$2");
 }
-function refOf(text) {
-  const noClass = text.replace(new RegExp(`${CLASS}$`), "");
+function refOf(text, styles, line = 0) {
+  const noClass = text.replace(new RegExp(`${CLASS2}$`), "");
+  const ref = refWithoutClass(noClass);
+  if (noClass !== text)
+    styles?.assign([ref.id], [text.slice(noClass.length + 3)], line);
+  return ref;
+}
+function refWithoutClass(noClass) {
   const quoted = /^"([^"]*)"(?:\[(.*)\])?$/.exec(noClass);
   if (quoted) {
     const alias = quoted[2];
@@ -19576,6 +19997,7 @@ function parseEr(src, heading) {
   const groups = new Map;
   const edges = [];
   const ignored = [];
+  const styles = styleBook();
   const stack = [];
   let direction = "LR";
   let mirror;
@@ -19641,7 +20063,8 @@ function parseEr(src, heading) {
       continue;
     }
     if (/^(style|classDef|class|click|linkStyle)\b/.test(text)) {
-      ignored.push(text);
+      if (!readStyleStatement(styles, text, i + 1, { classStatement: true }))
+        ignored.push(text);
       continue;
     }
     const sub = /^subgraph\s+(.+)$/.exec(text);
@@ -19673,8 +20096,8 @@ function parseEr(src, heading) {
       const dashed = bySymbol ? bySymbol[3] === ".." : (byWord?.[3]).toLowerCase().startsWith("optionally");
       const rawLabel = bySymbol ? bySymbol[6] : byWord?.[6];
       const label = rawLabel === undefined ? "" : unquote2(rawLabel);
-      const a = refOf(left);
-      const b = refOf(right);
+      const a = refOf(left, styles, i + 1);
+      const b = refOf(right, styles, i + 1);
       touch(a);
       touch(b);
       const many = (v) => v === "zero-many" || v === "one-many";
@@ -19684,7 +20107,7 @@ function parseEr(src, heading) {
     }
     const open = BLOCK_OPEN.exec(text);
     if (open) {
-      const e = touch(refOf(open[1]));
+      const e = touch(refOf(open[1], styles, i + 1));
       const rest = open[2].trim();
       if (rest === "")
         block = e;
@@ -19699,7 +20122,7 @@ function parseEr(src, heading) {
       continue;
     }
     if (DECLARATION.test(text)) {
-      touch(refOf(text));
+      touch(refOf(text, styles, i + 1));
       continue;
     }
     throw new UrsulaError(`Cannot read "${text}".`, "er-syntax", lineNo);
@@ -19743,7 +20166,8 @@ function parseEr(src, heading) {
     edges: edges.filter((e) => !empty.has(e.from) && !empty.has(e.to))
   };
   const title = acc.title ?? heading;
-  return { graph, ...title === undefined || title === "" ? {} : { title } };
+  const drawn = styles.resolve(graph);
+  return { graph: drawn === undefined ? graph : { ...graph, styles: drawn }, ...title === undefined || title === "" ? {} : { title } };
 }
 
 // src/er/frontend.ts
@@ -20378,7 +20802,7 @@ function layoutJourney(journey, ruler, opts = {}) {
 function fail(message, line, code = "syntax") {
   throw new UrsulaError(message, `journey-${code}`, line);
 }
-var NUMBER = /^[+-]?(?:\d+\.?\d*|\.\d+)$/u;
+var NUMBER2 = /^[+-]?(?:\d+\.?\d*|\.\d+)$/u;
 function parseJourney(src, heading) {
   const rows = src.split(/\r?\n/);
   let headerSeen = false;
@@ -20445,7 +20869,7 @@ function parseJourney(src, heading) {
       if (parts.length < 2 || name === "")
         fail(`Cannot read "${s}"; a task is written "name: score: actor, actor".`, line);
       const scoreText = (parts[1] ?? "").trim();
-      if (!NUMBER.test(scoreText))
+      if (!NUMBER2.test(scoreText))
         fail(`"${name}" has the score "${scoreText}"; a score is a number from 1 to 5.`, line, "score");
       const score = Number(scoreText);
       if (score < 1 || score > 5)
@@ -26386,7 +26810,7 @@ function parseRailroad(src, heading) {
 }
 
 // src/railroad/text.ts
-var quote = (text) => text.includes('"') && !text.includes("'") ? `'${text}'` : `"${text}"`;
+var quote2 = (text) => text.includes('"') && !text.includes("'") ? `'${text}'` : `"${text}"`;
 function strength(node) {
   switch (node.k) {
     case "choice":
@@ -26405,7 +26829,7 @@ function wrapped(node, text, need) {
 function ebnf(node) {
   switch (node.k) {
     case "terminal":
-      return quote(node.text);
+      return quote2(node.text);
     case "nonterminal":
       return node.name;
     case "special":
@@ -28084,7 +28508,7 @@ function ringPath(cx, cy, outer, inner, a0, a1, gap, corner) {
 
 // src/pie/parse.ts
 var SLICE = /^"([^"]*)"\s*:\s*(.+)$/u;
-var NUMBER2 = /^\d+(?:\.\d+)?$/u;
+var NUMBER3 = /^\d+(?:\.\d+)?$/u;
 function parsePie(src, heading, config) {
   const rows = src.split(/\r?\n/);
   const slices = [];
@@ -28149,7 +28573,7 @@ function parsePie(src, heading, config) {
     const raw = (m[2] ?? "").trim();
     if (/^-\d/u.test(raw))
       fail2(`"${m[1] ?? ""}" has the negative value ${raw}; values must be greater than zero.`, lineNo, "value");
-    if (!NUMBER2.test(raw))
+    if (!NUMBER3.test(raw))
       fail2(`"${raw}" is not a number; a value is digits with an optional decimal part.`, lineNo, "value");
     const value = Number(raw);
     if (value <= 0)
@@ -28885,7 +29309,7 @@ function layoutRadar(model, ruler) {
 }
 
 // src/radar/parse.ts
-var NUMBER3 = /^[-+]?(?:\d+\.?\d*|\.\d+)$/u;
+var NUMBER4 = /^[-+]?(?:\d+\.?\d*|\.\d+)$/u;
 var ID4 = /^[\w-]+/u;
 function stripComment5(line) {
   const at = line.indexOf("%%");
@@ -28956,7 +29380,7 @@ function readEntries(text, withBody, line) {
 }
 function parseNumber(text, what, line) {
   const t = text.trim();
-  if (!NUMBER3.test(t))
+  if (!NUMBER4.test(t))
     fail2(`${what} must be a number, found "${t}"`, line);
   return Number(t);
 }
@@ -29185,12 +29609,12 @@ var STRICT_FORWARD = new RegExp(String.raw`^(${NAME5})\s+-\s+(\w+)\s+->\s+(${NAM
 var STRICT_BACKWARD = new RegExp(String.raw`^(${NAME5})\s+<-\s+(\w+)\s+-\s+(${NAME5})$`);
 var LOOSE_FORWARD = /^(\w+)\s*-\s*(\w+)\s*->\s*(\w+)$/;
 var LOOSE_BACKWARD = /^(\w+)\s*<-\s*(\w+)\s*-\s*(\w+)$/;
-var REQUIREMENT_HEAD = /^(requirement|functionalRequirement|interfaceRequirement|performanceRequirement|physicalRequirement|designConstraint)\s+("[^"]*"|[^\s"{:]+)(?::::\w+)?\s*\{\s*$/;
-var ELEMENT_HEAD = /^element\s+("[^"]*"|[^\s"{:]+)(?::::\w+)?\s*\{\s*$/;
+var REQUIREMENT_HEAD = /^(requirement|functionalRequirement|interfaceRequirement|performanceRequirement|physicalRequirement|designConstraint)\s+("[^"]*"|[^\s"{:]+)(?::::(\w+))?\s*\{\s*$/;
+var ELEMENT_HEAD = /^element\s+("[^"]*"|[^\s"{:]+)(?::::(\w+))?\s*\{\s*$/;
 var isRelation = (t) => RELATIONS.includes(t);
 function parseRequirement(src) {
   const acc = createAccessibilityReader();
-  const model = { direction: "TB", nodes: [], relations: [], ignored: [] };
+  const model = { direction: "TB", nodes: [], relations: [], ignored: [], styles: styleBook() };
   const known = new Map;
   let header = false;
   const st = {};
@@ -29255,13 +29679,16 @@ function parseRequirement(src) {
       return;
     }
     if (/^(style|classDef|class)\s/.test(text)) {
-      model.ignored.push(text);
+      if (!readStyleStatement(model.styles, text, line, { classStatement: true }))
+        model.ignored.push(text);
       return;
     }
     const req = REQUIREMENT_HEAD.exec(text);
     if (req) {
       const node = { kind: "requirement", name: value(req[2] ?? ""), type: req[1], line };
       add(node);
+      if (req[3] !== undefined)
+        model.styles.assign([node.name], [req[3]], line);
       st.open = node;
       return;
     }
@@ -29269,9 +29696,13 @@ function parseRequirement(src) {
     if (el) {
       const node = { kind: "element", name: value(el[1] ?? ""), line };
       add(node);
+      if (el[2] !== undefined)
+        model.styles.assign([node.name], [el[2]], line);
       st.open = node;
       return;
     }
+    for (const m of text.matchAll(/("[^"]*"|[^\s"{:]+):::(\w+)/g))
+      model.styles.assign([value(m[1] ?? "")], [m[2] ?? ""], line);
     const cleaned = text.replace(/:::\w+/g, "");
     const forward = STRICT_FORWARD.exec(cleaned) ?? LOOSE_FORWARD.exec(cleaned);
     const backward = forward ? null : STRICT_BACKWARD.exec(cleaned) ?? LOOSE_BACKWARD.exec(cleaned);
@@ -29354,7 +29785,9 @@ function requirementGraph(model, ruler) {
   const element = new Set(model.nodes.filter((n) => n.kind !== "requirement").map((n) => n.name));
   const hints = model.relations.map((r) => element.has(r.from) && !element.has(r.to) ? "up" : r.type === "derives" ? "right" : undefined);
   const grid = { ...emptySpec({ nodes, edges }), hints };
-  return { direction, ...mirror === undefined ? {} : { mirror }, ignored: model.ignored, lanes: [LANE6], nodes, edges, placer: "c4-grid", grid };
+  const graph = { direction, ...mirror === undefined ? {} : { mirror }, ignored: model.ignored, lanes: [LANE6], nodes, edges, placer: "c4-grid", grid };
+  const styles = model.styles.resolve(graph);
+  return styles === undefined ? graph : { ...graph, styles };
 }
 
 // src/requirement/frontend.ts
@@ -29726,7 +30159,7 @@ function layoutSankey(map, ruler) {
 
 // src/sankey/parse.ts
 var HEADERS2 = new Set(["sankey-beta", "sankey"]);
-var NUMBER4 = /^(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?$/u;
+var NUMBER5 = /^(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?$/u;
 function readSankeyConfig(config) {
   const section = configSection(config, "sankey");
   if (section === undefined)
@@ -29863,7 +30296,7 @@ function parseSankey(src, heading, config) {
     const [from = "", to = "", amount = ""] = fields;
     if (from === "" || to === "")
       fail2("A row needs a source and a target name.", lineNo, "name");
-    if (!NUMBER4.test(amount))
+    if (!NUMBER5.test(amount))
       fail2(`"${amount}" is not a number; the third field is the value.`, lineNo, "value");
     const value = Number(amount);
     if (value <= 0)
@@ -32426,7 +32859,7 @@ var OPERATORS = [
 var ARROW3 = OPERATORS.map(([o]) => o).sort((x, y) => y.length - x.length).map((o) => o.replace(/[\\|/()]/g, "\\$&")).join("|");
 var MESSAGE = new RegExp(`^(.+?)\\s*(${ARROW3})\\s*([+-]?)\\s*(.+)$`, "u");
 var CENTRE = "()";
-var NAMED = {
+var NAMED2 = {
   quot: '"',
   amp: "&",
   lt: "<",
@@ -32459,7 +32892,7 @@ function decodeEntities(text) {
       const n = Number(code);
       return n <= 1114111 ? String.fromCodePoint(n) : whole;
     }
-    return NAMED[code.toLowerCase()] ?? whole;
+    return NAMED2[code.toLowerCase()] ?? whole;
   });
 }
 function groupLabel(rest) {
@@ -32869,12 +33302,16 @@ function parseState(src) {
   const clusters = new Map;
   const notes = [];
   const ignored = [];
+  const styles = styleBook();
   let top = { direction: "TD" };
   const ref = (token, scope, role, no) => {
     const m = TOKEN.exec(token);
     if (m === null)
       throw new UrsulaError(`cannot read "${token}" as a state`, "state-name", no);
     const id = stripClass(token);
+    const styleClass = /:::([^\s:]+)$/.exec(token)?.[1];
+    if (styleClass !== undefined && id !== "[*]")
+      styles.assign([id], [styleClass], no);
     if (id === "[*]") {
       if (role === "plain")
         throw new UrsulaError('"[*]" needs a transition', "state-name", no);
@@ -32913,7 +33350,8 @@ function parseState(src) {
       return;
     }
     if (IGNORED4.test(text)) {
-      ignored.push(text);
+      if (!readStyleStatement(styles, text, no, { classStatement: true }))
+        ignored.push(text);
       return;
     }
     if (it.block !== undefined || /^state\s/.test(text)) {
@@ -33042,7 +33480,8 @@ function parseState(src) {
     nodes: finished,
     edges
   };
-  return { graph, ...accTitle === undefined || accTitle === "" ? {} : { accTitle } };
+  const drawn = styles.resolve(graph);
+  return { graph: drawn === undefined ? graph : { ...graph, styles: drawn }, ...accTitle === undefined || accTitle === "" ? {} : { accTitle } };
 }
 
 // src/state/frontend.ts
@@ -33811,10 +34250,10 @@ function read3(src, config) {
   const tree = parseTreeView(src);
   const section = configSection(config, "treeView");
   const indent = section?.["rowIndent"];
-  const icons = { show: section?.["showIcons"] === true, filenames: names(section?.["filenameIcons"]), extensions: names(section?.["extensionIcons"]) };
+  const icons = { show: section?.["showIcons"] === true, filenames: names2(section?.["filenameIcons"]), extensions: names2(section?.["extensionIcons"]) };
   return { ...tree, ...typeof indent === "number" ? { rowIndent: indent } : {}, icons };
 }
-function names(value) {
+function names2(value) {
   if (typeof value !== "object" || value === null || Array.isArray(value))
     return {};
   return Object.fromEntries(Object.entries(value).filter((e) => typeof e[1] === "string"));
@@ -34279,16 +34718,18 @@ function scan(s, line, quotedId) {
     stereotype = s.slice(i + 2, end).trim();
     i = end + 2;
   }
+  let classes;
   if (s.startsWith(":::", i)) {
     const m = /^:::[\w-]+(?:,[\w-]+)*/.exec(s.slice(i));
     if (!m)
       fail5('Expected a class name after ":::"', line);
     i += m?.[0].length ?? 0;
+    classes = (m?.[0] ?? "").slice(3).split(",");
   }
   skip();
   if (i < s.length)
     fail5(`Unexpected text "${s.slice(i, i + 20)}"`, line);
-  return { id, ...label === undefined ? {} : { label }, ...bracket === undefined ? {} : { bracket }, meta, ...stereotype === undefined ? {} : { stereotype } };
+  return { id, ...label === undefined ? {} : { label }, ...bracket === undefined ? {} : { bracket }, meta, ...stereotype === undefined ? {} : { stereotype }, ...classes === undefined ? {} : { classes } };
 }
 function operatorOf(token) {
   const dashes = (token.match(/-/g) ?? []).length;
@@ -34323,6 +34764,7 @@ function parseUsecase(src) {
   const notes = [];
   const edgeIds = new Set;
   const ignored = [];
+  const styles = styleBook();
   const packages = new Set;
   let direction = "LR";
   let mirror;
@@ -34341,6 +34783,8 @@ function parseUsecase(src) {
   };
   const addElement = (kind, s, line, cluster) => {
     const sc = scan(s, line, kind === "usecase");
+    if (sc.classes !== undefined)
+      styles.assign([sc.id], sc.classes, line);
     const e = ensure(sc.id, line);
     if (e.explicit && e.kind !== kind)
       fail5(`"${sc.id}" is declared as both an actor and a use case`, line);
@@ -34403,9 +34847,12 @@ function parseUsecase(src) {
       direction = d === "LR" || d === "RL" ? "LR" : "TD";
       mirror = d === "RL" || d === "BT" ? d : undefined;
     } else if (/^(classDef|class|style)\s/.test(text)) {
-      ignored.push(word);
+      if (!readStyleStatement(styles, text, line, { classStatement: true }))
+        ignored.push(word);
     } else if (/^systemBoundary\s/.test(text)) {
       const sc = scan(text.slice("systemBoundary".length), line, true);
+      if (sc.classes !== undefined)
+        styles.assign([sc.id], sc.classes, line);
       claim(sc.id, line);
       if (elements.has(sc.id) || boundaries.has(sc.id))
         fail5(`"${sc.id}" is already used`, line);
@@ -34434,6 +34881,8 @@ function parseUsecase(src) {
       const rest = text.slice(end + 1).trim();
       if (rest !== "" && !/^:::[\w-]+(?:,[\w-]+)*$/.test(rest))
         fail5(`Unexpected text "${rest.slice(0, 20)}"`, line);
+      if (rest !== "")
+        styles.assign([id], rest.slice(3).split(","), line);
       const e = ensure(id, line);
       if (e.explicit)
         fail5(`"${id}" is already declared`, line);
@@ -34611,7 +35060,8 @@ function parseUsecase(src) {
     nodes,
     edges: [...links.map(trunked), ...noteEdges]
   };
-  return { graph, meta, packages, ...accTitle === undefined || accTitle === "" ? {} : { accTitle }, ...accDescr === undefined ? {} : { accDescr } };
+  const drawn = styles.resolve(graph);
+  return { graph: drawn === undefined ? graph : { ...graph, styles: drawn }, meta, packages, ...accTitle === undefined || accTitle === "" ? {} : { accTitle }, ...accDescr === undefined ? {} : { accDescr } };
 }
 function from2(a, b) {
   return [a ?? "", b ?? ""];
@@ -35053,7 +35503,7 @@ function layoutTreemap(map, ruler) {
 var HEADERS4 = new Set(["treemap-beta", "treemap"]);
 var NODE = /^(?:"([^"]*)"|'([^']*)')\s*(?::\s*(-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)\s*)?(?::::([A-Za-z_][\w-]*))?\s*;?$/u;
 var LOOSE = /^(?:"([^"]*)"|'([^']*)')\s*:\s*(.+?)\s*;?$/u;
-var CLASS_DEF = /^classDef\s+(\S+)\s+(.*?)\s*;?$/u;
+var CLASS_DEF2 = /^classDef\s+(\S+)\s+(.*?)\s*;?$/u;
 function readTreemapConfig(config) {
   const section = configSection(config, "treemap");
   if (section === undefined)
@@ -35127,7 +35577,7 @@ function parseTreemap(src, heading, config) {
       title = (t[1] ?? "").trim();
       continue;
     }
-    const def = CLASS_DEF.exec(s);
+    const def = CLASS_DEF2.exec(s);
     if (def !== null) {
       classDefs[def[1] ?? ""] = def[2] ?? "";
       continue;
@@ -35632,8 +36082,8 @@ var SIZE = String.raw`(?:\s*:\s*(\S+))?`;
 var SET = new RegExp(String.raw`^set\s+(${ID8})${LABEL}${SIZE}\s*$`, "u");
 var UNION = new RegExp(String.raw`^union\s+((?:${ID8})(?:\s*,\s*(?:${ID8}))+)${LABEL}${SIZE}\s*$`, "u");
 var TEXT = new RegExp(String.raw`^text\s+(${ID8})${LABEL}\s*$`, "u");
-var STYLE = new RegExp(String.raw`^style\s+((?:${ID8})(?:\s*,\s*(?:${ID8}))*)\s+(.+)$`, "u");
-var NUMBER5 = /^\d+(?:\.\d+)?$/u;
+var STYLE2 = new RegExp(String.raw`^style\s+((?:${ID8})(?:\s*,\s*(?:${ID8}))*)\s+(.+)$`, "u");
+var NUMBER6 = /^\d+(?:\.\d+)?$/u;
 var unquote8 = (id) => id.startsWith('"') ? id.slice(1, -1) : id;
 function splitIds(list) {
   return [...list.matchAll(new RegExp(ID8, "gu"))].map((m) => unquote8(m[0]));
@@ -35641,7 +36091,7 @@ function splitIds(list) {
 function sizeOf3(raw, line) {
   if (raw === undefined)
     return {};
-  if (!NUMBER5.test(raw))
+  if (!NUMBER6.test(raw))
     fail2(`"${raw}" is not a size; a size is a number greater than zero.`, line, "value");
   const size = Number(raw);
   if (size <= 0)
@@ -35719,7 +36169,7 @@ function parseVenn(src, heading) {
       current.texts.push(node);
       continue;
     }
-    const style = STYLE.exec(s);
+    const style = STYLE2.exec(s);
     if (style !== null) {
       styleLines.push({ ids: splitIds(style[1] ?? ""), props: style[2] ?? "", line });
       continue;
@@ -37353,9 +37803,9 @@ function layoutXychart(chart, ruler) {
 }
 
 // src/xychart/parse.ts
-var NUMBER6 = String.raw`[+-]?(?:\d+\.?\d*|\.\d+)`;
-var RANGE = new RegExp(String.raw`^(${NUMBER6})\s*-->\s*(${NUMBER6})$`);
-var VALUE = new RegExp(String.raw`^(${NUMBER6})\s*(?:"([^"]*)")?$`);
+var NUMBER7 = String.raw`[+-]?(?:\d+\.?\d*|\.\d+)`;
+var RANGE = new RegExp(String.raw`^(${NUMBER7})\s*-->\s*(${NUMBER7})$`);
+var VALUE = new RegExp(String.raw`^(${NUMBER7})\s*(?:"([^"]*)")?$`);
 var HEADER2 = /^(xychart-beta|xychart)(?:\s+(horizontal|vertical))?$/;
 function stripComment9(row) {
   let quoted = false;
@@ -38434,7 +38884,7 @@ function renderTextSvg(lines, opts = {}) {
   return withPreset([
     `<svg xmlns="http://www.w3.org/2000/svg" class="ursula ursula-text" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img">`,
     `<title>Text drawing: ${cells.length} rows, ${columns} columns</title>`,
-    `<style>${styleSheet(rules())}</style>`,
+    `<style>${styleSheet([...rules(), ...lines.some((l) => l.some((sp) => sp.tone === "accent-bold")) ? [".ursula-tt--accent-bold{fill:$accent;font-weight:700}"] : []])}</style>`,
     ...paths,
     `<g class="ursula-tt">${texts.join("")}</g>`,
     "</svg>"
@@ -38474,6 +38924,11 @@ function checkDetails(l, src) {
   if (bent.length > 0)
     out.push(`bends: ${bent.map(({ e, bends }) => `${name(e.from, e.to)} ${bends}`).join(", ")}`);
   return out;
+}
+function styleDetails(notes) {
+  const all = notes ?? [];
+  const out = all.slice(0, MOST2).map((n) => `style: line ${n.line}: ${n.text}`);
+  return all.length > MOST2 ? [...out, `style: … and ${all.length - MOST2} more`] : out;
 }
 // src/syntax/lookup.ts
 var allHeaders = (e) => [...e.headers, ...e.aliases ?? []];
@@ -38796,7 +39251,9 @@ function checkReport(src, req, terminal = false) {
   const laid = (terminal ? terminalLayout(src, req) : undefined) ?? selectFrontEnd(src).json(src, "svg", layoutOptions4(req));
   const lines = "edges" in laid && "diagnostics" in laid ? graphReport(laid, src) : ("messages" in laid) ? sequenceCheckLines(laid) : ["no checks for this kind of diagram"];
   const notes = "notes" in laid && Array.isArray(laid.notes) ? laid.notes.filter((n) => typeof n === "string").map((n) => `note: ${n}`) : [];
-  return `${[...lines, ...notes].join(`
+  const carrier = "layout" in laid && typeof laid.layout === "object" && laid.layout !== null ? laid.layout : laid;
+  const styles = "styles" in carrier && carrier.styles !== undefined ? styleDetails(carrier.styles.notes) : [];
+  return `${[...lines, ...styles, ...notes].join(`
 `)}
 `;
 }
@@ -39338,19 +39795,19 @@ function answerLine(line, host = {}) {
 // src/node/font-dirs.ts
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { join as join2 } from "node:path";
 function extraFontDirs() {
   if (process.platform !== "linux" || existsSync("/etc/fonts/fonts.conf"))
     return [];
   const home = homedir();
-  return ["/usr/share/fonts", "/usr/local/share/fonts", join(home, ".local/share/fonts"), join(home, ".fonts")].filter((dir) => existsSync(dir));
+  return ["/usr/share/fonts", "/usr/local/share/fonts", join2(home, ".local/share/fonts"), join2(home, ".fonts")].filter((dir) => existsSync(dir));
 }
 
 // src/node/install.ts
 import { spawnSync } from "node:child_process";
 import { existsSync as existsSync2, realpathSync } from "node:fs";
 import { homedir as homedir2 } from "node:os";
-import { join as join2, sep } from "node:path";
+import { join as join3, sep } from "node:path";
 function globalRoot(tool) {
   const windows = process.platform === "win32";
   const out = spawnSync(windows ? `${tool}.cmd` : tool, ["root", "-g"], { encoding: "utf8", shell: windows, timeout: 5000 });
@@ -39358,7 +39815,7 @@ function globalRoot(tool) {
   return dir === "" ? undefined : dir;
 }
 function bunRoot(env = process.env) {
-  return join2(env.BUN_INSTALL ?? join2(homedir2(), ".bun"), "install", "global", "node_modules");
+  return join3(env.BUN_INSTALL ?? join3(homedir2(), ".bun"), "install", "global", "node_modules");
 }
 var within4 = (file, dir) => {
   if (dir === undefined || dir === "")
@@ -39378,7 +39835,7 @@ function detectInstall(file, roots, exists = existsSync2) {
         return { kind: "global", manager };
     const first = parts.indexOf("node_modules");
     const root = parts.slice(0, first).join(sep) || sep;
-    const manager = exists(join2(root, "pnpm-lock.yaml")) ? "pnpm" : exists(join2(root, "bun.lock")) || exists(join2(root, "bun.lockb")) ? "bun" : exists(join2(root, "yarn.lock")) ? "yarn" : "npm";
+    const manager = exists(join3(root, "pnpm-lock.yaml")) ? "pnpm" : exists(join3(root, "bun.lock")) || exists(join3(root, "bun.lockb")) ? "bun" : exists(join3(root, "yarn.lock")) ? "yarn" : "npm";
     return { kind: "project", manager, root };
   }
   if (/[\\/]skills[\\/]ursula[\\/]scripts[\\/][^\\/]+$/.test(file))
@@ -39405,7 +39862,7 @@ function installOf(path) {
 // src/node/font-index.ts
 import { existsSync as existsSync3, opendirSync, readFileSync, statSync } from "node:fs";
 import { homedir as homedir3 } from "node:os";
-import { dirname, isAbsolute, join as join3, resolve as resolve2 } from "node:path";
+import { dirname, isAbsolute, join as join4, resolve as resolve2 } from "node:path";
 
 // src/node/sfnt.ts
 import { closeSync, openSync, readSync } from "node:fs";
@@ -39600,9 +40057,9 @@ function fontconfigDirs(conf = "/etc/fonts/fonts.conf", home = homedir3(), env =
   const seen = new Set;
   const expand = (path, prefix, base) => {
     if (path.startsWith("~"))
-      return join3(home, path.slice(1));
+      return join4(home, path.slice(1));
     if (prefix === "xdg")
-      return join3(env["XDG_DATA_HOME"] ?? join3(home, ".local/share"), path);
+      return join4(env["XDG_DATA_HOME"] ?? join4(home, ".local/share"), path);
     if (prefix === "relative" || !isAbsolute(path))
       return resolve2(base, path);
     return path;
@@ -39625,7 +40082,7 @@ function fontconfigDirs(conf = "/etc/fonts/fonts.conf", home = homedir3(), env =
           names.push(entry.name);
       dir.closeSync();
       for (const name of names.sort())
-        read(join3(file, name));
+        read(join4(file, name));
       return;
     }
     const text = readFileSync(file, "utf8").replace(/<!--[\s\S]*?-->/g, "");
@@ -39648,18 +40105,18 @@ function systemFontDirs(platform = process.platform, home = homedir3(), env = pr
       const dir = opendirSync("/System/Library/AssetsV2");
       for (let entry = dir.readSync();entry !== null; entry = dir.readSync())
         if (entry.name.startsWith("com_apple_MobileAsset_Font"))
-          assets.push(join3("/System/Library/AssetsV2", entry.name));
+          assets.push(join4("/System/Library/AssetsV2", entry.name));
       dir.closeSync();
     } catch {
       assets = [];
     }
-    return ["/Library/Fonts", "/System/Library/Fonts", ...assets, "/Network/Library/Fonts", join3(home, "Library/Fonts")];
+    return ["/Library/Fonts", "/System/Library/Fonts", ...assets, "/Network/Library/Fonts", join4(home, "Library/Fonts")];
   }
   if (platform === "win32") {
     const root = env["SYSTEMROOT"] ?? env["WINDIR"] ?? "C:\\Windows";
-    return [join3(root, "Fonts"), ...env["USERPROFILE"] === undefined ? [] : [join3(env["USERPROFILE"], "AppData/Local/Microsoft/Windows/Fonts")]];
+    return [join4(root, "Fonts"), ...env["USERPROFILE"] === undefined ? [] : [join4(env["USERPROFILE"], "AppData/Local/Microsoft/Windows/Fonts")]];
   }
-  return fontconfigDirs(undefined, home, env) ?? ["/usr/share/fonts", "/usr/local/share/fonts", join3(home, ".local/share/fonts")];
+  return fontconfigDirs(undefined, home, env) ?? ["/usr/share/fonts", "/usr/local/share/fonts", join4(home, ".local/share/fonts")];
 }
 function filesUnder(dir, out, depth = 0) {
   if (depth > 8)
@@ -39675,7 +40132,7 @@ function filesUnder(dir, out, depth = 0) {
     names.push(entry.name);
   handle.closeSync();
   for (const name of names) {
-    const path = join3(dir, name);
+    const path = join4(dir, name);
     let stat;
     try {
       stat = statSync(path);
@@ -39735,9 +40192,9 @@ var GENERIC = new Set(["serif", "sans-serif", "monospace", "cursive", "fantasy"]
 var NO_FONT = "no font file found, so the PNG has no text; install a font (on Debian or Ubuntu: apt install fonts-noto-core)";
 var NO_EAST_ASIAN = "no font has the Korean, Chinese or Japanese characters of this drawing, so they are missing from the PNG; install one (on Debian or Ubuntu: apt install fonts-noto-cjk)";
 var ENTITY2 = /&(?:#x([0-9a-f]+)|#([0-9]+)|(lt|gt|amp|quot|apos));/gi;
-var NAMED2 = { lt: "<", gt: ">", amp: "&", quot: '"', apos: "'" };
+var NAMED3 = { lt: "<", gt: ">", amp: "&", quot: '"', apos: "'" };
 function textOf(svg) {
-  return svg.replace(/<(style|title|desc|script)\b[\s\S]*?<\/\1>/g, "").replace(/<[^>]*>/g, "").replace(ENTITY2, (_, hex, dec, name) => hex !== undefined ? String.fromCodePoint(parseInt(hex, 16)) : dec !== undefined ? String.fromCodePoint(Number(dec)) : NAMED2[(name ?? "").toLowerCase()] ?? "");
+  return svg.replace(/<(style|title|desc|script)\b[\s\S]*?<\/\1>/g, "").replace(/<[^>]*>/g, "").replace(ENTITY2, (_, hex, dec, name) => hex !== undefined ? String.fromCodePoint(parseInt(hex, 16)) : dec !== undefined ? String.fromCodePoint(Number(dec)) : NAMED3[(name ?? "").toLowerCase()] ?? "");
 }
 function familyLists(svg) {
   const lists = [...svg.matchAll(/font-family(?::|=")([^;}"<>]*)/g)].map((m) => (m[1] ?? "").split(",").map((f) => f.trim().replace(/^['"]|['"]$/g, "").toLowerCase()).filter((f) => f !== ""));
@@ -39792,7 +40249,7 @@ function pngFonts(svg, extraDirs = []) {
 }
 
 // src/cli.ts
-var besides = (dir) => pathToFileURL(join4(dir, "package.json")).href;
+var besides = (dir) => pathToFileURL(join5(dir, "package.json")).href;
 function loadPng() {
   const places = [() => import.meta.url, () => besides(process.cwd()), () => {
     const dir = globalRoot("npm");

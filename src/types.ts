@@ -152,13 +152,46 @@ export interface GraphEdge {
   trunk?: { end: 'from' | 'to'; kind: string; dot?: true };
 }
 
+/**
+ * What the style lines of the source ask of one box, band or line. Every value was read by the style reader: a colour
+ * is a hex colour, a colour name or a colour function of plain numbers (or `none`), never free text.
+ */
+export interface Paint {
+  fill?: string;
+  stroke?: string;
+  /** The colour of the text. */
+  color?: string;
+  /** Width of the outline or the line, in pixels. */
+  strokeWidth?: number;
+  /** Lengths of dashes and gaps in pixels, separated by spaces; `none` for a solid line. */
+  dash?: string;
+  /** Whether the text is bold; absent when the source does not say. */
+  bold?: boolean;
+}
+
+/** A style the source wrote that the drawing leaves out: the line it stands on and what was left out. */
+export interface StyleNote {
+  line: number;
+  text: string;
+}
+
+/** The styles of a drawing: by id of a node, a cluster or a lane, and by index of an edge. */
+export interface Styles {
+  nodes: Record<string, Paint>;
+  edges: Record<number, Paint>;
+  /** What was read and not applied, in the order of the source. */
+  notes: StyleNote[];
+}
+
 export interface Graph {
   /** The direction the graph is laid out in. */
   direction: Direction;
   /** Set when the source reads right to left (`RL`) or bottom to top (`BT`): the drawing is laid out in `direction` and mirrored. */
   mirror?: 'RL' | 'BT';
-  /** Statements that were read and left out of the drawing (classes and styles, edge animations). */
+  /** Statements that were read and left out of the drawing (edge animations, links). */
   ignored?: string[];
+  /** What `classDef`, `class`, `style`, `linkStyle` and `:::` ask for; `edges` counts in `edges` of this graph. Absent when the source has none. */
+  styles?: Styles;
   lanes: Lane[];
   /**
    * `groups` when the lanes are the subgraphs of a flowchart: they are parts of the flow, not owners, so an automatic
@@ -385,6 +418,8 @@ export interface Layout {
   diagnostics: Diagnostic[];
   /** Present when the drawing uses two or more edge styles; width and height already include it. */
   legend?: Legend;
+  /** The styles of the source, as in `Graph`; `edges` counts in `edges` of this layout. Absent when the source has none. */
+  styles?: Styles;
 }
 
 /** What an error can say beyond its message, to help fix the text. Every field is optional. */
@@ -523,7 +558,7 @@ export interface Scene {
 }
 
 /** How a run of terminal text is meant to look; the host decides how to draw each tone. */
-export type TextTone = 'normal' | 'dim' | 'bold' | 'accent';
+export type TextTone = 'normal' | 'dim' | 'bold' | 'accent' | 'accent-bold';
 
 export interface TextSpan {
   text: string;

@@ -67,3 +67,57 @@ const css = presetCss('blueprint');
 Both presets keep text at 4.5:1 or more against the face it sits on, and lines and outlines at 3:1 or more, in light
 and in dark. A test holds them to it. The eight chart series of `monochrome` differ in lightness alone, so a chart with
 many series needs its legend or labels to tell them apart.
+## Colours written in the diagram
+
+Mermaid's style lines colour single boxes and lines: `classDef` with `class` or `:::`, `style`, and `linkStyle` in a
+flowchart. ursula applies them in flowchart, swimlane, state, class, ER, requirement and use case diagrams.
+
+```mermaid
+flowchart LR
+  draft[Draft]:::done --> review{Review} --> ship[Ship]
+  classDef done fill:#dcefdc,stroke:#437746
+  style ship fill:#102040,stroke-width:3px
+  linkStyle 1 stroke:#c33,stroke-dasharray:4 3
+```
+
+```drawing
+flowchart LR
+  draft[Draft]:::done --> review{Review} --> ship[Ship]
+  classDef done fill:#dcefdc,stroke:#437746
+  style ship fill:#102040,stroke-width:3px
+  linkStyle 1 stroke:#c33,stroke-dasharray:4 3
+```
+
+Six properties are applied; every other one is read and left out.
+
+| Property | Applies to | Value |
+| --- | --- | --- |
+| `fill` | the face of a box, a subgraph or a boundary | a hex colour, a colour name, `rgb()`, `hsl()`, or `none` |
+| `stroke` | the outline of a box, or a line and its arrowhead | the same |
+| `color` | the text of a box, or the label of a line | a colour |
+| `stroke-width` | an outline or a line | a number of pixels, `4` or `4px` |
+| `stroke-dasharray` | an outline or a line | lengths of dashes and gaps, `5 5` |
+| `font-weight` | the text | `bold`, `normal` or `100` to `900` |
+
+A colour written in the diagram is written on the element itself, so it is the same in the light and in the dark
+scheme; everything else keeps following the variables above. A box with a `fill` and no `color` gets a text colour that
+reads on that fill: the light or the dark text colour of the drawing, whichever has the higher contrast, and black or
+white on the few fills where neither reaches 4.5:1. The head band of a class, an entity or a requirement keeps its own
+colour, and the name on it keeps the colour that reads on the band.
+
+In a terminal, the name of a styled box is bold and, with `--color`, in the accent colour. The characters of the
+drawing do not change.
+
+The check names what the drawing left out, each with its line. This text asks for an `opacity` that is not applied:
+
+```mermaid
+flowchart LR
+  draft[Draft]:::faded --> ship[Ship]
+  classDef faded fill:#dcefdc,opacity:0.6
+```
+
+```ursula-output --format check
+flowchart LR
+  draft[Draft]:::faded --> ship[Ship]
+  classDef faded fill:#dcefdc,opacity:0.6
+```

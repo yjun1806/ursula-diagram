@@ -1,11 +1,11 @@
 import { renderHtml } from '../html.ts';
 import { checkLines, fixSource, selectFrontEnd, sequenceCheckLines, spansToAnsi, spansToSvg } from '../index.ts';
-import { checkDetails } from '../layered/details.ts';
+import { checkDetails, styleDetails } from '../layered/details.ts';
 import { crossings } from '../layout/check.ts';
 import type { SequenceLayout } from '../sequence/model.ts';
 import type { PngFonts, ResvgModule } from '../render/png.ts';
 import { PNG_HINT, svgToPng } from '../render/png.ts';
-import type { Layout } from '../types.ts';
+import type { Layout, StyleNote } from '../types.ts';
 import { UrsulaError } from '../types.ts';
 import type { DrawRequest } from './args.ts';
 import { errorReport, fixReport, internalReport } from './report.ts';
@@ -80,7 +80,11 @@ export function checkReport(src: string, req: DrawRequest, terminal = false): st
   // A front end may add notes about the text itself, such as a Gantt chart with no tasks.
   // Only text notes count: a sequence layout also has `notes`, the note boxes it draws.
   const notes = 'notes' in laid && Array.isArray(laid.notes) ? laid.notes.filter((n: unknown): n is string => typeof n === 'string').map((n) => `note: ${n}`) : [];
-  return `${[...lines, ...notes].join('\n')}\n`;
+  // The styles the source wrote and the drawing leaves out, whatever kind of diagram it is.
+  // A front end that gives its graph beside the layout (`{ graph, layout }`) carries them on the layout.
+  const carrier: object = 'layout' in laid && typeof laid.layout === 'object' && laid.layout !== null ? laid.layout : laid;
+  const styles = 'styles' in carrier && carrier.styles !== undefined ? styleDetails((carrier.styles as { notes?: StyleNote[] }).notes) : [];
+  return `${[...lines, ...styles, ...notes].join('\n')}\n`;
 }
 
 /** The terminal drawing as rows of plain text, and as what the command prints. */

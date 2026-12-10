@@ -1,3 +1,4 @@
+import { readStyleStatement, styleBook } from '../style/book.ts';
 import { createAccessibilityReader } from '../front/accessibility.ts';
 import { UrsulaError } from '../types.ts';
 import type { Direction, Graph, GraphCluster, GraphEdge, GraphNode } from '../types.ts';
@@ -130,6 +131,7 @@ export function parseState(src: string): StateParsed {
   const clusters = new Map<string, GraphCluster>();
   const notes: { id: string; target: string; side: 'left' | 'right'; lines: string[]; cluster: string | undefined }[] = [];
   const ignored: string[] = [];
+  const styles = styleBook();
   let top: { direction: Direction; mirror?: 'RL' | 'BT' } = { direction: 'TD' };
 
   /** The id a token stands for in `scope`; creates the state on first mention. */
@@ -137,6 +139,8 @@ export function parseState(src: string): StateParsed {
     const m = TOKEN.exec(token);
     if (m === null) throw new UrsulaError(`cannot read "${token}" as a state`, 'state-name', no);
     const id = stripClass(token);
+    const styleClass = /:::([^\s:]+)$/.exec(token)?.[1];
+    if (styleClass !== undefined && id !== '[*]') styles.assign([id], [styleClass], no);
     if (id === '[*]') {
       if (role === 'plain') throw new UrsulaError('"[*]" needs a transition', 'state-name', no);
       const mark = role === 'from' ? 'start' : 'end';
@@ -170,7 +174,7 @@ export function parseState(src: string): StateParsed {
       return;
     }
     if (IGNORED.test(text)) {
-      ignored.push(text);
+      if (!readStyleStatement(styles, text, no, { classStatement: true })) ignored.push(text);
       return;
     }
     if (it.block !== undefined || /^state\s/.test(text)) {
@@ -291,5 +295,6 @@ export function parseState(src: string): StateParsed {
     nodes: finished,
     edges,
   };
-  return { graph, ...(accTitle === undefined || accTitle === '' ? {} : { accTitle }) };
+  const drawn = styles.resolve(graph);
+  return { graph: drawn === undefined ? graph : { ...graph, styles: drawn }, ...(accTitle === undefined || accTitle === '' ? {} : { accTitle }) };
 }
