@@ -31,7 +31,7 @@ export const mindmapFrontEnd: FrontEnd = {
   },
   json(src, mode, opts) {
     const { map, layout } = layoutOf(src, opts, mode);
-    return { mindmap: map, ...layout };
+    return { mindmap: map, ...layout, ...(map.styles === undefined ? {} : { styles: map.styles }) };
   },
 };
 

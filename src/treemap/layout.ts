@@ -2,8 +2,9 @@ import { makeFormatter } from '../chart/format.ts';
 import { ceilTo } from '../chart/grid.ts';
 import type { Ruler } from '../metrics.ts';
 import { shrinkToFit } from '../text/fit.ts';
-import type { Scene, SceneItem } from '../types.ts';
-import { isLeaf, total } from './model.ts';
+import { textPaint } from '../render/paint.ts';
+import type { Paint, Scene, SceneItem, Styles } from '../types.ts';
+import { isLeaf, paintsOf, total } from './model.ts';
 import type { TreeNode, Treemap } from './model.ts';
 
 /** Gap between two tiles, and between a group and what lies next to it. */
@@ -43,6 +44,8 @@ export interface PlacedTile extends Rect {
   /** One-based colour family of the top-level group the tile belongs to. */
   series: number;
   cls?: string;
+  /** What a class of the source asks of the tile. */
+  paint?: Paint;
   /** Text the tile shows: the name possibly cut with an ellipsis, and the value; absent when the tile is too small. */
   nameShown?: string;
   valueShown?: string;
@@ -63,6 +66,8 @@ export interface TreemapLayout {
   groups: PlacedName[];
   /** Largest relative difference between a tile's area and its share of the total area. */
   areaError: number;
+  /** The styles of the source and what was not applied of them. */
+  styles?: Styles;
 }
 
 interface LNode {
@@ -206,12 +211,13 @@ export function layoutTreemap(map: Treemap, ruler: Ruler): TreemapLayout {
   });
   const areaError = Math.max(0, ...raw.tiles.map((t) => Math.abs((t.w * t.h) / (k * valueOf(t.node)) - 1)));
 
+  const paints = paintsOf(map);
   const tiles: PlacedTile[] = raw.tiles.map((t) => {
     const value = valueOf(t.node);
     const valueText = fmt(value);
     const label = t.node.node.label;
     const room = t.w - 2 * TILE_PAD;
-    const base: PlacedTile = { x: t.x, y: t.y, w: t.w, h: t.h, label, value, valueText, series: t.node.series, ...(t.node.node.cls === undefined ? {} : { cls: t.node.node.cls }) };
+    const base: PlacedTile = { x: t.x, y: t.y, w: t.w, h: t.h, label, value, valueText, series: t.node.series, ...(t.node.node.cls === undefined ? {} : { cls: t.node.node.cls }), ...(paints.has(t.node.node) ? { paint: paints.get(t.node.node) as Paint } : {}) };
     const both = t.h >= 2 * TILE_PAD + NAME_H + VALUE_H && nameW(label) <= room && valueW(valueText) <= room;
     if (both) return { ...base, nameShown: label, valueShown: valueText };
     if (t.h >= 2 * TILE_PAD + NAME_H) {
@@ -245,15 +251,17 @@ export function layoutTreemap(map: Treemap, ruler: Ruler): TreemapLayout {
       h: t.h,
       role: ['tile', `series-${t.series}--tint`],
       data: { label: t.label, value: t.valueText, ...(t.cls === undefined ? {} : { class: t.cls }) },
+      ...(t.paint === undefined ? {} : { paint: t.paint }),
     });
+    const onTile = t.paint === undefined ? {} : { paint: textPaint(t.paint) };
     if (t.nameShown !== undefined) {
-      items.push({ kind: 'text', x: t.x + TILE_PAD, y: t.y + NAME_BASE, text: t.nameShown, anchor: 'start', role: ['name'], baseline: 'alphabetic' });
+      items.push({ kind: 'text', x: t.x + TILE_PAD, y: t.y + NAME_BASE, text: t.nameShown, anchor: 'start', role: ['name'], baseline: 'alphabetic', ...onTile });
     }
     if (t.valueShown !== undefined) {
-      items.push({ kind: 'text', x: t.x + TILE_PAD, y: t.y + NAME_BASE + VALUE_STEP, text: t.valueShown, anchor: 'start', role: ['value', 'value--plain'], baseline: 'alphabetic' });
+      items.push({ kind: 'text', x: t.x + TILE_PAD, y: t.y + NAME_BASE + VALUE_STEP, text: t.valueShown, anchor: 'start', role: ['value', 'value--plain'], baseline: 'alphabetic', ...onTile });
     }
   }
 
   const label = map.accTitle ?? (map.title !== undefined ? `Treemap: ${map.title}` : root !== undefined ? `Treemap: ${root.label}` : `Treemap: ${tiles.length} leaves`);
-  return { scene: { width, height, title: label, items }, tiles, groups, areaError };
+  return { scene: { width, height, title: label, items }, tiles, groups, areaError, ...(map.styles === undefined ? {} : { styles: map.styles }) };
 }

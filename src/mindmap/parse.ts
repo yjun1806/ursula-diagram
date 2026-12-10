@@ -1,3 +1,4 @@
+import type { StyleNote } from '../types.ts';
 import { createAccessibilityReader } from '../front/accessibility.ts';
 import { fail } from '../errors/fail.ts';
 import type { MindNode, MindRun, MindShape, Mindmap } from './model.ts';
@@ -86,6 +87,7 @@ interface Open {
 export function parseMindmap(src: string): Mindmap {
   const rows = src.split(/\r?\n/);
   let root: MindNode | undefined;
+  const notes: StyleNote[] = [];
   let headerSeen = false;
   const acc = createAccessibilityReader();
   const stack: Open[] = [];
@@ -103,6 +105,7 @@ export function parseMindmap(src: string): Mindmap {
     }
     if (acc.read(s)) continue;
     // Icon and class lines belong to the node above them and draw nothing.
+    if (s.startsWith(':::')) for (const name of s.slice(3).split(/\s+/u)) if (name !== '') notes.push({ line: lineNo, text: `class '${name}' is not defined` });
     if (s.startsWith('::icon(') || s.startsWith(':::')) continue;
 
     let content = raw;
@@ -119,6 +122,7 @@ export function parseMindmap(src: string): Mindmap {
     }
 
     const indent = raw.length - raw.trimStart().length;
+    for (const name of /\s*:::([^\]})"`]*)$/u.exec(content.trim())?.[1]?.split(/\s+/u) ?? []) if (name !== '') notes.push({ line: lineNo, text: `class '${name}' is not defined` });
     const read = readNode(content, lineNo);
     const node: MindNode = { ...read, line: lineNo, children: [] };
     while (stack.length > 0 && (stack[stack.length - 1]?.indent ?? -1) >= indent) stack.pop();
@@ -134,5 +138,5 @@ export function parseMindmap(src: string): Mindmap {
 
   if (!headerSeen) fail('A mindmap starts with "mindmap".', 1, 'header');
   if (root === undefined) fail('A mindmap needs a root node.', rows.length, 'empty');
-  return { root, ...(acc.title === undefined ? {} : { accTitle: acc.title }) };
+  return { root, ...(acc.title === undefined ? {} : { accTitle: acc.title }), ...(notes.length === 0 ? {} : { styles: { nodes: {}, edges: {}, notes } }) };
 }

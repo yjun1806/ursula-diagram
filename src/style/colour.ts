@@ -124,3 +124,11 @@ export function readableOn(fill: Rgba): string | undefined {
   const own = best([COLORS['fg']?.[0] ?? '#000000', COLORS['fg']?.[1] ?? '#ffffff']);
   return least(readColour(own) as Rgba) >= READABLE ? own : best(['#000000', '#ffffff']);
 }
+
+/**
+ * Whether a text in `colour` reads on a band of a box (the head of a class, of a table) in the light scheme and in
+ * the dark one: the band keeps its own colour in each, so a colour of the source must reach `READABLE` on both.
+ */
+export function readsOnBand(colour: Rgba): boolean {
+  return pair('lane').every((band) => contrast(over(colour, band), band) >= READABLE);
+}

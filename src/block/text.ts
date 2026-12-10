@@ -1,3 +1,4 @@
+import { paintOf } from '../style/book.ts';
 import { cellRuler, cellWidth } from '../metrics.ts';
 import { E, HEAVY, N, S, W } from '../text/lines.ts';
 import { joinSpans, sliceSpans, spansOf, trimEndSpans } from '../text/terminal.ts';
@@ -127,7 +128,7 @@ function drawMarks(c: Canvas, b: PlacedBlock): void {
   }
 }
 
-function drawBlock(c: Canvas, b: PlacedBlock): void {
+function drawBlock(c: Canvas, b: PlacedBlock, styled: boolean): void {
   drawFrame(c, b, glyphsOf(b), false);
   drawMarks(c, b);
   const first = b.y + 1 + (b.shape === 'cylinder' ? 1 : 0);
@@ -135,7 +136,7 @@ function drawBlock(c: Canvas, b: PlacedBlock): void {
   b.lines.forEach((line, i) => {
     if (line === '') return;
     const w = cellWidth(line);
-    c.text(b.x + 1 + Math.max(0, Math.floor((room - w) / 2)), first + i, line, 'bold');
+    c.text(b.x + 1 + Math.max(0, Math.floor((room - w) / 2)), first + i, line, styled ? 'accent-bold' : 'bold');
   });
 }
 
@@ -212,7 +213,7 @@ function render(layout: BlockLayout): TextSpan[][] {
   const byId = new Map(layout.blocks.map((b) => [b.id, b] as const));
   for (const g of layout.blocks.filter((b) => b.kind === 'group')) drawFrame(c, g, glyphsOf(g), true);
   drawLinks(c, layout.links, byId);
-  for (const b of layout.blocks.filter((n) => n.kind === 'node')) drawBlock(c, b);
+  for (const b of layout.blocks.filter((n) => n.kind === 'node')) drawBlock(c, b, paintOf(layout.styles, b.id) !== undefined);
   drawChips(c, layout.links);
   return c.trimmed();
 }
@@ -245,12 +246,13 @@ function tonesAlong(whole: readonly TextSpan[]): (line: string) => TextSpan[] {
 function outline(model: BlockDiagram, maxWidth: number): TextSpan[][] {
   const lines: TextSpan[][] = [];
   if (model.title !== undefined) lines.push(spansOf([model.title, 'bold']), []);
+  const name = (id: string): TextTone => (paintOf(model.styles, id) === undefined ? 'bold' : 'accent-bold');
   const label = (item: BlockItem): TextSpan[] =>
     item.kind === 'space'
       ? spansOf(['·'.repeat(Math.min(item.span, 3)), 'dim'])
       : item.kind === 'group'
-        ? spansOf(['[', 'dim'], [item.id, 'bold'], [']', 'dim'])
-        : spansOf([item.lines.join(' '), 'bold'], [item.span > 1 ? ` x${item.span}` : '', 'dim']);
+        ? spansOf(['[', 'dim'], [item.id, name(item.id)], [']', 'dim'])
+        : spansOf([item.lines.join(' '), name(item.id)], [item.span > 1 ? ` x${item.span}` : '', 'dim']);
   const walk = (children: readonly BlockItem[], columns: number | undefined, depth: number): void => {
     const perRow: BlockItem[][] = [[]];
     let used = 0;

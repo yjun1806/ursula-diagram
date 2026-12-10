@@ -241,3 +241,29 @@ export function readStyleStatement(book: StyleBook, statement: string, line: num
   else book.note(line, `${quote(text)} is not applied: it names no style`);
   return true;
 }
+
+/**
+ * The styles of a diagram that is not a graph: `ids` are the things a style line can name. The same rules as for a
+ * graph hold; `edges` stays empty. Undefined when the source has no style line.
+ */
+export function resolveBoxes(book: StyleBook, ids: readonly string[]): Styles | undefined {
+  return book.resolve({ direction: 'TD', lanes: [], nodes: ids.map((id) => ({ id, title: '', lines: [], shape: 'rect' as const, lane: '' })), edges: [] });
+}
+
+const CSS_NAME: Record<string, string> = { fill: 'fill', stroke: 'stroke', strokeWidth: 'stroke-width', dash: 'stroke-dasharray' };
+
+/**
+ * What a thing with no outline of its own takes of a paint: the colour and the weight of its text. `dropped` says
+ * which of the other properties the paint asked for, as lines of a check; `what` names the thing (`a text`).
+ */
+export function textOnly(paint: Paint, what: string): { paint: Paint; dropped: string[] } {
+  const dropped = Object.keys(CSS_NAME)
+    .filter((key) => paint[key as keyof Paint] !== undefined)
+    .map((key) => `${quote(CSS_NAME[key] as string)} is not applied to ${what}`);
+  return { paint: { ...(paint.color === undefined ? {} : { color: paint.color }), ...(paint.bold === undefined ? {} : { bold: paint.bold }) }, dropped };
+}
+
+/** The notes of a diagram in the order of the source, each said once. */
+export function orderedNotes(notes: readonly StyleNote[]): StyleNote[] {
+  return notes.filter((n, i) => notes.findIndex((o) => o.line === n.line && o.text === n.text) === i).sort((a, b) => a.line - b.line);
+}

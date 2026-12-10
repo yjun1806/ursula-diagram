@@ -283,3 +283,167 @@ describe('the check', () => {
     expect(checkReport('flowchart LR\n  A --> B\n  style A fill:#f96', { format: 'check', legend: true, color: false, check: false, fix: false })).not.toContain('style:');
   });
 });
+
+describe('a text on a band of a styled box', () => {
+  const bands = (COLORS['lane'] as readonly [string, string]).map(colour);
+  const own = (COLORS['fg'] as readonly [string, string]).map(colour);
+
+  it('keeps the colour of the band text when the colour of the source does not read on the band', () => {
+    // White on the light band of the head: the name keeps its own colour, the members on the fill take the white.
+    const src = 'classDiagram\n  class Mineral:::styleClass {\n    +int hardness\n  }\n  classDef styleClass fill:#bbf,color:#fff,font-weight:bold';
+    const parts = nodeStyles(svgOf(src), 'Mineral');
+    expect(parts.find((e) => e.cls === 'ursula-cell-title')).toEqual({ cls: 'ursula-cell-title', style: 'font-weight:700', band: true });
+    expect(parts.find((e) => e.cls === 'ursula-cell-body')?.style).toBe('fill:#fff;fill-opacity:1;font-weight:700');
+  });
+
+  it('reads on the band in the light and in the dark scheme in every styled official example', () => {
+    expect(contrast(own[0] as Rgba, bands[0] as Rgba)).toBeGreaterThanOrEqual(READABLE);
+    expect(contrast(own[1] as Rgba, bands[1] as Rgba)).toBeGreaterThanOrEqual(READABLE);
+    let seen = 0;
+    for (const { name, src } of styledExamples()) {
+      for (const m of svgOf(src).matchAll(/<text data-on="band" class="[^"]*"(?: style="([^"]*)")?/g)) {
+        seen++;
+        const written = /fill:([^;]+)/.exec(m[1] ?? '')?.[1];
+        // Without a colour of its own the text has the colour of the drawing, which reads on the band of each scheme.
+        if (written === undefined) continue;
+        for (const band of bands) expect(contrast(colour(written), band), `${name} ${written}`).toBeGreaterThanOrEqual(READABLE);
+      }
+    }
+    expect(seen).toBeGreaterThan(5);
+  });
+});
+
+describe('a style line that leaves a quote open', () => {
+  it('ends with its line', () => {
+    const src = 'flowchart LR\n  A --> B\n  style B color:"><x\n  B --> C\n  C --> D["a\nb"]';
+    const graph = parse(src);
+    expect(graph.nodes.map((n) => n.id)).toEqual(['A', 'B', 'C', 'D']);
+    expect(graph.styles?.notes).toEqual([{ line: 3, text: `'color: "><x' is not applied: not a colour` }]);
+  });
+});
+
+describe('styles in the diagrams drawn as scenes', () => {
+  const SCENE_TYPES = ['block', 'treemap', 'quadrant-chart', 'venn', 'mindmap', 'tree-view'];
+  const examples = SCENE_TYPES.flatMap((type) =>
+    readdirSync(join(OFFICIAL, type))
+      .filter((f) => f.endsWith('.mmd'))
+      .map((f) => ({ name: `${type}/${f}`, src: readFileSync(join(OFFICIAL, type, f), 'utf8') })),
+  );
+  const styled = examples.filter((e) => /^\s*(classDef|style|class)\s|:::/m.test(e.src));
+  type Item = { kind: string; paint?: { fill?: string; color?: string }; data?: Record<string, string> };
+  const itemsOf = (src: string): Item[] => (selectFrontEnd(src).json(src, 'svg', {}) as { scene: { items: Item[] } }).scene.items;
+  const stylesOf = (src: string): Styles | undefined => (selectFrontEnd(src).json(src, 'svg', {}) as { styles?: Styles }).styles;
+
+  it('finds the styled official examples', () => {
+    expect(styled.map((e) => e.name.replace(/^(.*\/\d+).*$/, '$1'))).toEqual([
+      'block/01', 'block/23', 'block/24', 'block/25', 'block/26', 'block/27', 'block/29', 'block/30',
+      'treemap/03', 'treemap/04', 'quadrant-chart/03', 'venn/08', 'mindmap/13', 'tree-view/02', 'tree-view/04', 'tree-view/10',
+    ]);
+  });
+
+  it('leaves an example without a style line without an inline style', () => {
+    for (const { name, src } of examples) if (!styled.some((e) => e.name === name)) expect(svgOf(src), name).not.toContain(' style="');
+  });
+
+  it('writes the styles of a block on its outline, and a text colour that reads on its fill', () => {
+    const svg = svgOf('block\n  A space B\n  A-->B\n  classDef blue fill:#6e6ce6,stroke:#333,stroke-width:4px;\n  class A blue\n  style B fill:#bbf,stroke:#f66,stroke-width:2px,color:#fff,stroke-dasharray: 5 5');
+    expect(svg).toMatch(/<rect class="ursula-box[^"]*" style="fill:#6e6ce6;stroke:#333;stroke-width:4"[^>]*data-block="A"/);
+    expect(svg).toMatch(/<text class="ursula-name[^"]*" style="fill:#000000;fill-opacity:1"[^>]*>A</);
+    expect(svg).toMatch(/<rect class="ursula-box[^"]*" style="fill:#bbf;stroke:#f66;stroke-width:2;stroke-dasharray:5 5"[^>]*data-block="B"/);
+    expect(svg).toMatch(/<text class="ursula-name[^"]*" style="fill:#fff;fill-opacity:1"[^>]*>B</);
+  });
+
+  it('gives the marks of a block the colour of its outline, not its fill', () => {
+    const svg = svgOf('block\n  A[["Sub"]]\n  style A fill:#102040,stroke:#f66');
+    expect(svg).toMatch(/<rect class="ursula-box[^"]*" style="fill:#102040;stroke:#f66"/);
+    expect([...svg.matchAll(/<path class="ursula-rule" style="([^"]*)"/g)].map((m) => m[1])).toEqual(['stroke:#f66', 'stroke:#f66']);
+  });
+
+  it('colours the tiles under a treemap group that carries a class', () => {
+    const src = 'treemap-beta\n"Main"\n    "A": 20\n    "B":::important\n        "B1": 10\n        "B2": 15:::other\n\nclassDef important fill:#f96,stroke:#333,stroke-width:2px;\nclassDef other fill:#102040';
+    const tiles = [...svgOf(src).matchAll(/<rect class="ursula-tile[^"]*"(?: style="([^"]*)")?[^>]*data-label="([^"]*)"/g)].map((m) => [m[2], m[1] ?? '']);
+    expect(tiles).toEqual([
+      ['A', ''],
+      ['B1', 'fill:#f96;stroke:#333;stroke-width:2'],
+      ['B2', 'fill:#102040;stroke:#333;stroke-width:2'],
+    ]);
+  });
+
+  it('writes the colour and the outline of a quadrant point on its dot', () => {
+    const src = 'quadrantChart\n  A: [0.2, 0.2] color: #ff3300, stroke-color: teal, stroke-width: 3px\n  B:::k: [0.6, 0.6]\n  C:::none: [0.8, 0.2] color: url(#a)\n  classDef k color: #109060, stroke-width: 2em';
+    const svg = svgOf(src);
+    expect(svg).toMatch(/<circle class="ursula-series-\d--dot" style="fill:#ff3300;stroke:teal;stroke-width:3"/);
+    expect(svg).toMatch(/<circle class="ursula-series-\d--dot" style="fill:#109060"/);
+    expect(stylesOf(src)?.notes).toEqual([
+      { line: 4, text: "'color: url(#a)' is not applied: not a colour" },
+      { line: 4, text: "class 'none' is not defined" },
+      { line: 5, text: "'stroke-width: 2em' is not applied: not a number of pixels" },
+    ]);
+  });
+
+  it('reaches the contrast of body text on every filled face of the styled official examples', () => {
+    let checked = 0;
+    for (const { name, src } of styled) {
+      const items = itemsOf(src);
+      items.forEach((face, i) => {
+        if (face.kind === 'text' || face.paint?.fill === undefined || face.paint.fill === 'none' || name.startsWith('venn') || name.startsWith('quadrant')) return;
+        // The texts of a block carry its id; the texts of a tile follow it.
+        const block = face.data?.['block'];
+        const after = items.slice(i + 1);
+        const texts = block !== undefined ? items.filter((t) => t.kind === 'text' && t.data?.['block'] === block) : after.slice(0, Math.max(0, after.findIndex((t) => t.kind !== 'text')));
+        for (const t of texts) {
+          expect(t.paint?.color, `${name} ${block ?? face.data?.['label']}`).toBeDefined();
+          if (styleSaysColour(src, t.paint?.color as string)) continue;
+          expect(contrast(colour(t.paint?.color as string), colour(face.paint?.fill as string)), `${name} ${block ?? face.data?.['label']}`).toBeGreaterThanOrEqual(READABLE);
+          checked++;
+        }
+      });
+    }
+    expect(checked).toBeGreaterThanOrEqual(10);
+  });
+
+  it('keeps the words of a venn set readable on its thin fill in both schemes', () => {
+    // The circle is drawn at a quarter of its colour: the page shows through, so each scheme is judged on its own page.
+    const surfaces = (COLORS['surface'] as readonly [string, string]).map(colour);
+    const own = (COLORS['fg'] as readonly [string, string]).map(colour);
+    const under = (fill: Rgba, page: Rgba): Rgba => ({ r: Math.round(fill.r * 0.24 + page.r * 0.76), g: Math.round(fill.g * 0.24 + page.g * 0.76), b: Math.round(fill.b * 0.24 + page.b * 0.76), a: 1 });
+    for (const fill of ['#ff6b6b', '#000000', '#ffffff', '#0000ff', '#7a7a7a', '#ffd600']) {
+      const svg = svgOf(`venn-beta\n  set A["Alpha"]\n  set B["Beta"]\n  style A fill:${fill}`);
+      expect(svg).toContain(`<circle class="ursula-series-1--overlap" style="fill:${fill}"`);
+      const written = /<text class="ursula-name[^"]*" style="fill:([^;]+);fill-opacity:1"[^>]*>Alpha</.exec(svg)?.[1];
+      surfaces.forEach((page, i) => {
+        const text = written === undefined ? (own[i] as Rgba) : colour(written);
+        expect(contrast(text, under(colour(fill), page as Rgba)), `${fill} scheme ${i}`).toBeGreaterThanOrEqual(READABLE);
+      });
+    }
+  });
+
+  it('lists every class a mindmap and a tree view cannot apply', () => {
+    expect(checkReport('mindmap\n    Root\n        A[A]\n        :::urgent large\n        B(B):::warm', CHECK)).toBe(
+      "no checks for this kind of diagram\nstyle: line 4: class 'urgent' is not defined\nstyle: line 4: class 'large' is not defined\nstyle: line 5: class 'warm' is not defined\n",
+    );
+    expect(checkReport('treeView-beta\n    src/\n        App.tsx :::highlight\n        index.js :::faded', CHECK)).toBe("no checks for this kind of diagram\nstyle: line 4: class 'faded' is not defined\n");
+  });
+
+  it('shows a styled name in bold and in the accent tone, and leaves the characters as they are', () => {
+    const cases: Array<[string, string]> = [
+      ['block\n  A space B\n  A-->B\n  style B fill:#bbf', 'B'],
+      ['treemap-beta\n"Main"\n    "A": 20\n    "B": 5:::hot\nclassDef hot fill:#f96', 'B'],
+      ['quadrantChart\n  A: [0.2, 0.2]\n  B: [0.6, 0.6] color: #ff3300', 'B'],
+      ['venn-beta\n  set A\n  set B\n  style B fill:#ff6b6b', 'B'],
+    ];
+    for (const [src, name] of cases) {
+      const tones = spansOf(src).flat().filter((s) => s.tone === 'accent-bold').map((s) => s.text.trim());
+      expect(tones, src).toEqual([name]);
+      const plain = src.split('\n').filter((l) => !/^\s*(style|classDef)\s/.test(l)).join('\n').replace(/:::hot| color: #ff3300/, '');
+      for (const charset of ['unicode', 'ascii'] as const) expect(textOf(src, charset), src).toBe(textOf(plain, charset));
+    }
+  });
+});
+
+const CHECK = { format: 'check' as const, legend: true, color: false, check: false, fix: false };
+
+/** Whether the source itself gives `value` as a text colour: such a text is the author's to answer for. */
+function styleSaysColour(src: string, value: string): boolean {
+  return new RegExp(`color:\\s*${value.replace(/[#()]/g, '\\$&')}\\b`).test(src);
+}

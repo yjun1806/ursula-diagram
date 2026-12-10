@@ -1,3 +1,4 @@
+import { paintOf } from '../style/book.ts';
 import { cellWidth } from '../metrics.ts';
 import { cut, cutSpans, padEndSpans, padStart, spansOf } from '../text/terminal.ts';
 import type { TextSpan } from '../types.ts';
@@ -11,16 +12,17 @@ import type { Venn } from './model.ts';
 export function vennTextSpans(venn: Venn, maxWidth: number | undefined): TextSpan[][] {
   const nameOf = (id: string): string => venn.sets.find((s) => s.id === id)?.label ?? id;
   const rows: Array<[TextSpan[], string]> = [];
-  const texts = (list: ReadonlyArray<{ label: string }>): void => {
-    for (const t of list) rows.push([spansOf(['  ' + t.label, 'dim']), '']);
+  const styled = (key: string): boolean => paintOf(venn.styles, key) !== undefined;
+  const texts = (list: ReadonlyArray<{ id: string; label: string }>): void => {
+    for (const t of list) rows.push([spansOf(['  ' + t.label, styled(`text:${t.id}`) ? 'accent-bold' : 'dim']), '']);
   };
   for (const set of venn.sets) {
-    rows.push([spansOf([set.label, 'bold']), set.sizeText ?? '']);
+    rows.push([spansOf([set.label, styled(`set:${set.id}`) ? 'accent-bold' : 'bold']), set.sizeText ?? '']);
     texts(set.texts);
   }
   for (const u of venn.unions) {
     const sets = u.ids.map(nameOf).join(' ∩ ');
-    rows.push([spansOf(sets, u.label === undefined ? '' : ` : ${u.label}`), u.sizeText ?? '']);
+    rows.push([spansOf(sets, u.label === undefined ? '' : ' : ', [u.label ?? '', styled(`union:${u.ids.join(',')}`) ? 'accent-bold' : 'normal']), u.sizeText ?? '']);
     texts(u.texts);
   }
   const text = (row: readonly TextSpan[]): string => row.map((s) => s.text).join('');

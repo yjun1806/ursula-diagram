@@ -1,3 +1,5 @@
+import type { Styles } from '../types.ts';
+
 /** Node outlines of the mindmap syntax; `default` is the plain text line without delimiters. */
 export type MindShape = 'default' | 'square' | 'round' | 'circle' | 'bang' | 'cloud' | 'hexagon';
 
@@ -25,4 +27,6 @@ export interface Mindmap {
   root: MindNode;
   /** Value of `accTitle:` when the source has one. */
   accTitle?: string;
+  /** The classes the source names (`:::name`); a mindmap has no way to define one, so each is noted as not applied. */
+  styles?: Styles;
 }

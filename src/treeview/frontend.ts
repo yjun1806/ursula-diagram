@@ -46,7 +46,7 @@ export const treeViewFrontEnd: FrontEnd = {
   },
   json(src, mode, opts: Opts) {
     const tree = read(src, opts.config);
-    return { tree, ...layoutTreeView(tree, mode === 'text' ? cellRuler() : pixelRuler()) };
+    return { tree, ...layoutTreeView(tree, mode === 'text' ? cellRuler() : pixelRuler()), ...(tree.styles === undefined ? {} : { styles: tree.styles }) };
   },
 };
 

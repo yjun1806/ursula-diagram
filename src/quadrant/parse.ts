@@ -1,5 +1,7 @@
 import type { FrontValue } from '../front-matter.ts';
 import { fail } from '../errors/fail.ts';
+import { orderedNotes, readDeclarations } from '../style/book.ts';
+import type { Paint, StyleNote, Styles } from '../types.ts';
 
 export interface AxisLabels {
   /** Left end of the x axis, bottom end of the y axis. */
@@ -18,6 +20,8 @@ export interface QuadrantPoint {
   radius?: number;
   /** Fill colour (`#rgb` or `#rrggbb`) from the point's own style or its class; absent for the default colour. */
   color?: string;
+  /** The colours and the outline the point's own style or its class asks for, as they are written on the dot. */
+  paint?: Paint;
   /** Source text of the coordinates, kept for the text table. */
   xText: string;
   yText: string;
@@ -37,8 +41,10 @@ export interface QuadrantChart {
   /** Size of the plot square from `chartWidth` and `chartHeight` of the configuration. */
   chartWidth?: number;
   chartHeight?: number;
-  /** Style and configuration entries that were read and left out of the drawing. */
+  /** Configuration entries that were read and left out of the drawing. */
   ignored: string[];
+  /** What was not applied of the styles of the points and the classes; absent when the source has no style. */
+  styles?: Styles;
 }
 
 const POINT = /^(.+?)(?::::([A-Za-z_][\w-]*))?\s*:\s*\[\s*([-+]?(?:\d+\.?\d*|\.\d+))\s*,\s*([-+]?(?:\d+\.?\d*|\.\d+))\s*\]\s*(.*)$/u;
@@ -57,12 +63,17 @@ function stripComment(line: string): string {
 interface Style {
   radius?: number;
   color?: string;
-  ignoredKeys: string[];
+  paint: Paint;
+  /** What could not be applied, as lines of a check. */
+  dropped: string[];
 }
 
-/** Reads `key: value, key: value`; the radius and the fill colour shape the drawing, the stroke is left out. */
+/** The property of a paint each style key of a point sets. */
+const PAINT_KEY: Record<string, string> = { color: 'fill', 'stroke-color': 'stroke', 'stroke-width': 'stroke-width' };
+
+/** Reads `key: value, key: value`: the radius, the fill colour (`color`) and the outline (`stroke-color`, `stroke-width`) of a dot. */
 function parseStyle(text: string, line: number): Style {
-  const out: Style = { ignoredKeys: [] };
+  const out: Style = { paint: {}, dropped: [] };
   for (const part of text.split(',')) {
     const piece = part.trim();
     if (piece === '') continue;
@@ -75,10 +86,12 @@ function parseStyle(text: string, line: number): Style {
       const m = /^(\d+(?:\.\d+)?)(?:px)?$/u.exec(value);
       if (m === null) fail(`radius must be a number, got "${value}".`, line);
       out.radius = Number(m[1]);
-    } else if (key === 'color' && /^#[0-9a-f]{3}(?:[0-9a-f]{3})?$/iu.test(value)) {
-      out.color = value;
     } else {
-      out.ignoredKeys.push(key);
+      if (key === 'color' && /^#[0-9a-f]{3}(?:[0-9a-f]{3})?$/iu.test(value)) out.color = value;
+      const read = readDeclarations(`${PAINT_KEY[key]}:${value}`);
+      out.paint = { ...out.paint, ...read.paint };
+      // The check names the key as the source wrote it.
+      for (const text of read.dropped) out.dropped.push(text.replace(`'${PAINT_KEY[key]}:`, `'${key}:`));
     }
   }
   return out;
@@ -108,6 +121,9 @@ export function parseQuadrant(src: string, opts: { heading?: string; config?: Re
   const chart: QuadrantChart = { quadrants: ['', '', '', ''], points: [], ignored: [] };
   const classRadius = new Map<string, number | undefined>();
   const classColor = new Map<string, string | undefined>();
+  const classPaint = new Map<string, Paint>();
+  const notes: StyleNote[] = [];
+  let styled = false;
   const pointClass: Array<string | undefined> = [];
   let n = 0;
   if (opts.heading !== undefined) chart.title = opts.heading;
@@ -160,18 +176,22 @@ export function parseQuadrant(src: string, opts: { heading?: string; config?: Re
       chart.quadrants[Number(m[1]) - 1] = unquote(m[2] ?? '');
     } else if ((m = /^classDef\s+([A-Za-z_][\w-]*)\s+(.+)$/u.exec(s)) !== null) {
       const style = parseStyle(m[2] ?? '', lineNo);
-      for (const k of style.ignoredKeys) ignored.add(`classDef ${k}`);
+      for (const text of style.dropped) notes.push({ line: lineNo, text });
+      styled = true;
       classRadius.set(m[1] ?? '', style.radius);
       classColor.set(m[1] ?? '', style.color);
+      classPaint.set(m[1] ?? '', style.paint);
     } else if ((m = POINT.exec(s)) !== null) {
       const x = Number(m[3]);
       const y = Number(m[4]);
       if (x < 0 || x > 1 || y < 0 || y > 1) fail(`Coordinates must be between 0 and 1, got [${m[3]}, ${m[4]}].`, lineNo);
       const style = parseStyle(m[5] ?? '', lineNo);
-      for (const k of style.ignoredKeys) ignored.add(`point ${k}`);
+      for (const text of style.dropped) notes.push({ line: lineNo, text });
+      if ((m[5] ?? '').trim() !== '' || m[2] !== undefined) styled = true;
       const point: QuadrantPoint = { name: unquote(m[1] ?? ''), x, y, xText: m[3] ?? '', yText: m[4] ?? '', line: lineNo };
       if (style.radius !== undefined) point.radius = style.radius;
       if (style.color !== undefined) point.color = style.color;
+      if (Object.keys(style.paint).length > 0) point.paint = style.paint;
       chart.points.push(point);
       pointClass.push(m[2]);
     } else {
@@ -186,12 +206,16 @@ export function parseQuadrant(src: string, opts: { heading?: string; config?: Re
       const r = classRadius.get(cls);
       if (r !== undefined) p.radius = r;
     }
-    if (p.color === undefined && cls !== undefined) {
+    if (p.color === undefined && p.paint?.fill === undefined && cls !== undefined) {
       const c = classColor.get(cls);
       if (c !== undefined) p.color = c;
     }
+    if (cls !== undefined && !classRadius.has(cls)) notes.push({ line: p.line, text: `class '${cls}' is not defined` });
+    const paint = { ...(cls === undefined ? undefined : classPaint.get(cls)), ...p.paint };
+    if (Object.keys(paint).length > 0) p.paint = paint;
   });
   chart.ignored = [...ignored];
+  if (styled) chart.styles = { nodes: {}, edges: {}, notes: orderedNotes(notes) };
   return chart;
 }
 

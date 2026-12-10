@@ -561,7 +561,8 @@ function logicalLines(src: string): Array<{ text: string; line: number }> {
       return;
     }
     const text = stripComment(row);
-    if (quotes(text) % 2 === 1) open = { text, line: n + 1 };
+    // A style line ends with its line: a quote it leaves open does not take the lines below into its value.
+    if (quotes(text) % 2 === 1 && !/^\s*(?:style|classDef|class|linkStyle)\s/.test(text)) open = { text, line: n + 1 };
     else out.push({ text, line: n + 1 });
   });
   if (open) out.push(open);

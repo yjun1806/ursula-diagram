@@ -1,3 +1,5 @@
+import type { Styles } from '../types.ts';
+
 /** A `text` node placed inside a set or a union. */
 export interface VennText {
   id: string;
@@ -29,6 +31,9 @@ export interface Venn {
   accTitle?: string;
   sets: VennSet[];
   unions: VennUnion[];
-  /** Parts of the text that are read but not drawn (colour instructions of `style` statements). */
-  ignored: string[];
+  /**
+   * What the `style` lines ask: of a set under `set:<id>`, of a union under `union:<ids as the union wrote them, joined by commas>`,
+   * of a text under `text:<id>`; and what was not applied of them.
+   */
+  styles?: Styles;
 }
