@@ -66,5 +66,7 @@ export function requirementGraph(model: RequirementModel, ruler: Ruler): Graph {
   const element = new Set(model.nodes.filter((n) => n.kind !== 'requirement').map((n) => n.name));
   const hints = model.relations.map((r): GridHint | undefined => (element.has(r.from) && !element.has(r.to) ? 'up' : r.type === 'derives' ? 'right' : undefined));
   const grid: GridSpec = { ...emptySpec({ nodes, edges } as Graph), hints };
-  return { direction, ...(mirror === undefined ? {} : { mirror }), ignored: model.ignored, lanes: [LANE], nodes, edges, placer: 'c4-grid', grid };
+  const graph: Graph = { direction, ...(mirror === undefined ? {} : { mirror }), ignored: model.ignored, lanes: [LANE], nodes, edges, placer: 'c4-grid', grid };
+  const styles = model.styles.resolve(graph);
+  return styles === undefined ? graph : { ...graph, styles };
 }

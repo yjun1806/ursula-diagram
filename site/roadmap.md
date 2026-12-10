@@ -11,7 +11,7 @@ All open roadmap items: [issues labelled `roadmap`](https://github.com/yjun1806/
 
 ## Planned
 
-- Apply Mermaid styling (`classDef`, `class`, `style`, `linkStyle`, `:::`, `themeVariables`) to SVG and terminal drawings; today it is read and ignored. [#24](https://github.com/yjun1806/ursula-diagram/issues/24)
+- Apply Mermaid styling (`classDef`, `class`, `style`, `:::`) in block, treemap, quadrant chart, venn, mindmap and tree view diagrams, and map `themeVariables` to the colours of a drawing; today they are read and ignored there. [#24](https://github.com/yjun1806/ursula-diagram/issues/24)
 - Tidier terminal drawings. [#30](https://github.com/yjun1806/ursula-diagram/issues/30)
   - No side-by-side arrowheads in the C4 examples at 80 columns or the actor column of use case diagrams.
 

@@ -21,6 +21,8 @@ command in each call and never put it in a shell variable or alias: zsh does not
      in your file.
    - `question N: …`: a change that would draw better. Apply it only when it keeps the meaning, then draw once more.
      One round, no loop. A terminal drawing routes on its own grid; ignore a crossing it does not show.
+   - `style: line N: … is not applied`: the drawing leaves that style out. Fill, stroke, text colour, stroke width,
+     dashes and bold are drawn; drop the rest, or tell the reader it is not shown.
 3. **Stop when the command exits with 0.** The output then holds every node, line and label of the text (a label too
    long for a terminal drawing or a small chart tile ends in `…`). Do not open, grep or re-read the output to check
    it; give the file or print the drawing and report.

@@ -1,3 +1,4 @@
+import { readStyleStatement, styleBook } from '../style/book.ts';
 import type { FrontValue } from '../front-matter.ts';
 import { createAccessibilityReader } from '../front/accessibility.ts';
 import { configSection } from '../front/options.ts';
@@ -116,14 +117,17 @@ export function parseClass(src: string, config: ClassConfig = DEFAULT_CLASS_CONF
   const edges: GraphEdge[] = [];
   const stubs: GraphEdge[] = [];
   const ignored: string[] = [];
+  const styles = styleBook();
   const stack: Frame[] = [];
   const accessibility = createAccessibilityReader();
   let direction: Direction = 'TD';
   let mirror: 'RL' | 'BT' | undefined;
   let header = false;
 
-  const classOf = (name: string): ClassDraft => {
+  const classOf = (name: string, line: number): ClassDraft => {
     const id = idOf(name);
+    const styleClass = /:::([\w-]+)$/u.exec(name)?.[1];
+    if (styleClass !== undefined) styles.assign([id], [styleClass], line);
     let draft = classes.get(id);
     if (!draft) {
       draft = { id, title: id, annotations: [], attributes: [], methods: [] };
@@ -196,7 +200,10 @@ export function parseClass(src: string, config: ClassConfig = DEFAULT_CLASS_CONF
       return;
     }
     if (IGNORED.test(text)) {
-      ignored.push(text);
+      // `cssClass "A,B" name` gives classes a style class, as `:::name` does.
+      const css = /^cssClass\s+"([^"]*)"\s+([\w-]+)\s*;?$/u.exec(text);
+      if (css) styles.assign((css[1] as string).split(',').map((n) => idOf(n.trim())).filter((n) => n !== ''), [css[2] as string], line);
+      else if (!readStyleStatement(styles, text, line)) ignored.push(text);
       return;
     }
     const ns = NAMESPACE.exec(text);
@@ -207,7 +214,9 @@ export function parseClass(src: string, config: ClassConfig = DEFAULT_CLASS_CONF
     }
     const decl = CLASS_DECL.exec(text);
     if (decl) {
-      const draft = classOf(decl[1] as string);
+      const draft = classOf(decl[1] as string, line);
+      const styleClass = /:::([\w-]+)/u.exec(text)?.[1];
+      if (styleClass !== undefined) styles.assign([draft.id], [styleClass], line);
       const bare = unquote(decl[1] as string);
       draft.title = decl[2] ?? genericsOf(bare);
       if (decl[3] !== undefined) draft.annotations.push(decl[3]);
@@ -218,12 +227,12 @@ export function parseClass(src: string, config: ClassConfig = DEFAULT_CLASS_CONF
     }
     const annotation = ANNOTATION_LINE.exec(text);
     if (annotation && annotation[2] !== undefined) {
-      classOf(annotation[2]).annotations.push(annotation[1] ?? '');
+      classOf(annotation[2], line).annotations.push(annotation[1] ?? '');
       return;
     }
     const noteFor = NOTE_FOR.exec(text);
     if (noteFor) {
-      const target = classOf(noteFor[1] as string);
+      const target = classOf(noteFor[1] as string, line);
       const lines = splitNote(noteFor[2] ?? '');
       const id = `__note${notes.length + 1}`;
       notes.push({ id, title: lines[0] ?? '', lines: lines.slice(1), shape: 'note', lane: LANE });
@@ -246,12 +255,12 @@ export function parseClass(src: string, config: ClassConfig = DEFAULT_CLASS_CONF
       const ringRight = m?.[3] === '()';
       if (ringLeft || ringRight) {
         const interfaceName = (name: string): string => classes.get(idOf(name))?.title ?? genericsOf(unquote(name));
-        if (ringLeft) stubs.push({ from: classOf(right as string).id, to: classOf(right as string).id, style, end: 'lollipop', endLabel: interfaceName(left as string) });
-        if (ringRight) stubs.push({ from: classOf(left as string).id, to: classOf(left as string).id, style, end: 'lollipop', endLabel: interfaceName(right as string) });
+        if (ringLeft) stubs.push({ from: classOf(right as string, line).id, to: classOf(right as string, line).id, style, end: 'lollipop', endLabel: interfaceName(left as string) });
+        if (ringRight) stubs.push({ from: classOf(left as string, line).id, to: classOf(left as string, line).id, style, end: 'lollipop', endLabel: interfaceName(right as string) });
         return;
       }
-      const from = classOf(left as string);
-      const to = classOf(right as string);
+      const from = classOf(left as string, line);
+      const to = classOf(right as string, line);
       const startEnd = m?.[1] === undefined ? undefined : START_ENDS[m[1]];
       const end = m?.[3] === undefined ? 'none' : (FINISH_ENDS[m[3]] ?? 'none');
       // A parent stands above its children: a line written from the child (`Child --|> Parent`) is kept from the parent, as `Parent <|-- Child` is.
@@ -275,7 +284,7 @@ export function parseClass(src: string, config: ClassConfig = DEFAULT_CLASS_CONF
     }
     const member = MEMBER.exec(text);
     if (member) {
-      addMember(classOf(member[1] as string), member[2] as string);
+      addMember(classOf(member[1] as string, line), member[2] as string);
       return;
     }
     throw new UrsulaError(`Unrecognized class diagram statement "${text}".`, 'class.statement', line);
@@ -294,7 +303,7 @@ export function parseClass(src: string, config: ClassConfig = DEFAULT_CLASS_CONF
     ...(c.cluster === undefined ? {} : { cluster: c.cluster }),
     compartments: compartmentsOf(c, config.hideEmptyMembersBox),
   }));
-  return {
+  const graph: Graph = {
     direction,
     ...(mirror === undefined ? {} : { mirror }),
     ...(ignored.length === 0 ? {} : { ignored }),
@@ -303,4 +312,6 @@ export function parseClass(src: string, config: ClassConfig = DEFAULT_CLASS_CONF
     nodes: [...nodes, ...notes],
     edges: [...edges, ...stubs],
   };
+  const drawn = styles.resolve(graph);
+  return drawn === undefined ? graph : { ...graph, styles: drawn };
 }

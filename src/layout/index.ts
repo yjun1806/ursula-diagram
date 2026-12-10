@@ -1,3 +1,4 @@
+import { withStyles } from '../style/carry.ts';
 import type { Ruler } from '../metrics.ts';
 import { cellWidth } from '../metrics.ts';
 import { clip } from '../text/fit.ts';
@@ -108,7 +109,7 @@ function layoutMirrored(graph: Graph, how: 'RL' | 'BT', ruler: Ruler, opts: Engi
 
 /** Lays the graph out with the layered engine of `src/layered`. */
 export function layout(graph: Graph, given: Ruler, opts: LayoutOptions = {}): Layout {
-  return layoutWith(graph, given, opts);
+  return withStyles(layoutWith(graph, given, opts), graph);
 }
 
 /** `layout` with the options inside the engine. */

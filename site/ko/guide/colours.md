@@ -64,3 +64,55 @@ const css = presetCss('blueprint');
 
 두 프리셋 모두 글자는 놓인 면과 4.5:1 이상, 선과 테두리는 3:1 이상을 밝은 모드와 어두운 모드에서 지키고, 시험이 이를
 지킵니다. `monochrome`의 차트 계열 여덟은 밝기만 다르므로, 계열이 많은 차트는 범례나 라벨로 구분해야 합니다.
+## 다이어그램에 적은 색
+
+Mermaid의 스타일 줄은 상자와 선 하나하나에 색을 입힙니다. `classDef`와 `class` 또는 `:::`, `style`, 그리고 flowchart의
+`linkStyle`입니다. ursula는 flowchart, swimlane, state, class, ER, requirement, use case 다이어그램에서 이 줄을 적용합니다.
+
+```mermaid
+flowchart LR
+  draft[Draft]:::done --> review{Review} --> ship[Ship]
+  classDef done fill:#dcefdc,stroke:#437746
+  style ship fill:#102040,stroke-width:3px
+  linkStyle 1 stroke:#c33,stroke-dasharray:4 3
+```
+
+```drawing
+flowchart LR
+  draft[Draft]:::done --> review{Review} --> ship[Ship]
+  classDef done fill:#dcefdc,stroke:#437746
+  style ship fill:#102040,stroke-width:3px
+  linkStyle 1 stroke:#c33,stroke-dasharray:4 3
+```
+
+속성 여섯 가지를 적용합니다. 나머지 속성은 읽기만 하고 그림에 넣지 않습니다.
+
+| 속성 | 적용하는 곳 | 값 |
+| --- | --- | --- |
+| `fill` | 상자, subgraph, 경계의 면 | 16진수 색, 색 이름, `rgb()`, `hsl()`, `none` |
+| `stroke` | 상자의 테두리, 선과 화살촉 | 위와 같습니다 |
+| `color` | 상자의 글자, 선의 라벨 | 색 |
+| `stroke-width` | 테두리, 선 | 픽셀 수. `4` 또는 `4px` |
+| `stroke-dasharray` | 테두리, 선 | 점선의 선과 틈 길이. `5 5` |
+| `font-weight` | 글자 | `bold`, `normal`, `100`부터 `900` |
+
+다이어그램에 적은 색은 요소에 직접 적습니다. 그래서 밝은 화면과 어두운 화면에서 같은 색으로 보입니다. 적지 않은 곳은
+위의 변수를 그대로 따릅니다. `fill`만 있고 `color`가 없는 상자에는 그 면 위에서 읽히는 글자색을 엔진이 고릅니다. 그림의
+밝은 글자색과 어두운 글자색 중 대비가 큰 쪽을 쓰고, 둘 다 4.5:1에 못 미치는 일부 면에서는 검정이나 흰색을 씁니다.
+class, 엔티티, requirement 상자의 머리 띠는 제 색을 유지하고, 띠 위의 이름도 띠 위에서 읽히는 색을 유지합니다.
+
+터미널에서는 스타일을 준 상자의 이름을 굵게 그리고, `--color`를 주면 강조색으로 그립니다. 그림의 글자는 바뀌지 않습니다.
+
+점검 결과는 그림에 넣지 않은 스타일을 줄 번호와 함께 알려 줍니다. 아래 글은 적용하지 않는 `opacity`를 적었습니다.
+
+```mermaid
+flowchart LR
+  draft[Draft]:::faded --> ship[Ship]
+  classDef faded fill:#dcefdc,opacity:0.6
+```
+
+```ursula-output --format check
+flowchart LR
+  draft[Draft]:::faded --> ship[Ship]
+  classDef faded fill:#dcefdc,opacity:0.6
+```

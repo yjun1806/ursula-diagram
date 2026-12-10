@@ -1,3 +1,5 @@
+import type { StyleBook } from '../style/book.ts';
+import { readStyleStatement, styleBook } from '../style/book.ts';
 import { createAccessibilityReader } from '../front/accessibility.ts';
 import type { Compartment, Direction, EdgeEnd, Graph, GraphCluster, GraphEdge, GraphNode } from '../types.ts';
 import { UrsulaError } from '../types.ts';
@@ -92,8 +94,14 @@ interface Ref {
 }
 
 /** Splits an entity reference (`CAR`, `p[Person]`, `a["Customer Account"]`, `"Any text"`, `CAR:::class`) into id and shown name. */
-function refOf(text: string): Ref {
+function refOf(text: string, styles?: StyleBook, line = 0): Ref {
   const noClass = text.replace(new RegExp(`${CLASS}$`), '');
+  const ref = refWithoutClass(noClass);
+  if (noClass !== text) styles?.assign([ref.id], [text.slice(noClass.length + 3)], line);
+  return ref;
+}
+
+function refWithoutClass(noClass: string): Ref {
   const quoted = /^"([^"]*)"(?:\[(.*)\])?$/.exec(noClass);
   if (quoted) {
     const alias = quoted[2];
@@ -137,6 +145,7 @@ export function parseEr(src: string, heading?: string): ErModel {
   const groups = new Map<string, Group>();
   const edges: GraphEdge[] = [];
   const ignored: string[] = [];
+  const styles = styleBook();
   const stack: Group[] = [];
   let direction: Direction = 'LR';
   let mirror: 'RL' | 'BT' | undefined;
@@ -197,7 +206,7 @@ export function parseEr(src: string, heading?: string): ErModel {
       continue;
     }
     if (/^(style|classDef|class|click|linkStyle)\b/.test(text)) {
-      ignored.push(text);
+      if (!readStyleStatement(styles, text, i + 1, { classStatement: true })) ignored.push(text);
       continue;
     }
     const sub = /^subgraph\s+(.+)$/.exec(text);
@@ -228,8 +237,8 @@ export function parseEr(src: string, heading?: string): ErModel {
       const dashed = bySymbol ? bySymbol[3] === '..' : (byWord?.[3] as string).toLowerCase().startsWith('optionally');
       const rawLabel = (bySymbol ? bySymbol[6] : byWord?.[6]) as string | undefined;
       const label = rawLabel === undefined ? '' : unquote(rawLabel);
-      const a = refOf(left);
-      const b = refOf(right);
+      const a = refOf(left, styles, i + 1);
+      const b = refOf(right, styles, i + 1);
       touch(a);
       touch(b);
       // The side of one stands before the side of many: a line written from the many side is kept from the one side.
@@ -240,7 +249,7 @@ export function parseEr(src: string, heading?: string): ErModel {
     }
     const open = BLOCK_OPEN.exec(text);
     if (open) {
-      const e = touch(refOf(open[1] as string));
+      const e = touch(refOf(open[1] as string, styles, i + 1));
       const rest = (open[2] as string).trim();
       if (rest === '') block = e;
       else if (rest.endsWith('}')) {
@@ -253,7 +262,7 @@ export function parseEr(src: string, heading?: string): ErModel {
       continue;
     }
     if (DECLARATION.test(text)) {
-      touch(refOf(text));
+      touch(refOf(text, styles, i + 1));
       continue;
     }
     throw new UrsulaError(`Cannot read "${text}".`, 'er-syntax', lineNo);
@@ -296,5 +305,6 @@ export function parseEr(src: string, heading?: string): ErModel {
     edges: edges.filter((e) => !empty.has(e.from) && !empty.has(e.to)),
   };
   const title = acc.title ?? heading;
-  return { graph, ...(title === undefined || title === '' ? {} : { title }) };
+  const drawn = styles.resolve(graph);
+  return { graph: drawn === undefined ? graph : { ...graph, styles: drawn }, ...(title === undefined || title === '' ? {} : { title }) };
 }

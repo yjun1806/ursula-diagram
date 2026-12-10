@@ -1,3 +1,5 @@
+import type { StyleBook } from '../style/book.ts';
+import { readStyleStatement, styleBook } from '../style/book.ts';
 import { createAccessibilityReader } from '../front/accessibility.ts';
 import { UrsulaError } from '../types.ts';
 
@@ -47,8 +49,10 @@ export interface RequirementModel {
   direction: 'TB' | 'BT' | 'LR' | 'RL';
   nodes: Array<RequirementNode | ElementNode>;
   relations: Relation[];
-  /** Statements that were read and left out of the drawing (`style`, `classDef`, `class`). */
+  /** Statements that were read and left out of the drawing. */
   ignored: string[];
+  /** What `style`, `classDef`, `class` and `:::` say. */
+  styles: StyleBook;
   accTitle?: string;
 }
 
@@ -74,15 +78,15 @@ const STRICT_FORWARD = new RegExp(String.raw`^(${NAME})\s+-\s+(\w+)\s+->\s+(${NA
 const STRICT_BACKWARD = new RegExp(String.raw`^(${NAME})\s+<-\s+(\w+)\s+-\s+(${NAME})$`);
 const LOOSE_FORWARD = /^(\w+)\s*-\s*(\w+)\s*->\s*(\w+)$/;
 const LOOSE_BACKWARD = /^(\w+)\s*<-\s*(\w+)\s*-\s*(\w+)$/;
-const REQUIREMENT_HEAD = /^(requirement|functionalRequirement|interfaceRequirement|performanceRequirement|physicalRequirement|designConstraint)\s+("[^"]*"|[^\s"{:]+)(?::::\w+)?\s*\{\s*$/;
-const ELEMENT_HEAD = /^element\s+("[^"]*"|[^\s"{:]+)(?::::\w+)?\s*\{\s*$/;
+const REQUIREMENT_HEAD = /^(requirement|functionalRequirement|interfaceRequirement|performanceRequirement|physicalRequirement|designConstraint)\s+("[^"]*"|[^\s"{:]+)(?::::(\w+))?\s*\{\s*$/;
+const ELEMENT_HEAD = /^element\s+("[^"]*"|[^\s"{:]+)(?::::(\w+))?\s*\{\s*$/;
 
 const isRelation = (t: string): t is RelationKind => (RELATIONS as readonly string[]).includes(t);
 
 /** Reads a requirement diagram into its requirements, elements and relations. */
 export function parseRequirement(src: string): RequirementModel {
   const acc = createAccessibilityReader();
-  const model: RequirementModel = { direction: 'TB', nodes: [], relations: [], ignored: [] };
+  const model: RequirementModel = { direction: 'TB', nodes: [], relations: [], ignored: [], styles: styleBook() };
   const known = new Map<string, number>();
   let header = false;
   const st: { open?: RequirementNode | ElementNode } = {};
@@ -135,13 +139,14 @@ export function parseRequirement(src: string): RequirementModel {
       return;
     }
     if (/^(style|classDef|class)\s/.test(text)) {
-      model.ignored.push(text);
+      if (!readStyleStatement(model.styles, text, line, { classStatement: true })) model.ignored.push(text);
       return;
     }
     const req = REQUIREMENT_HEAD.exec(text);
     if (req) {
       const node: RequirementNode = { kind: 'requirement', name: value(req[2] ?? ''), type: req[1] as RequirementKind, line };
       add(node);
+      if (req[3] !== undefined) model.styles.assign([node.name], [req[3]], line);
       st.open = node;
       return;
     }
@@ -149,9 +154,11 @@ export function parseRequirement(src: string): RequirementModel {
     if (el) {
       const node: ElementNode = { kind: 'element', name: value(el[1] ?? ''), line };
       add(node);
+      if (el[2] !== undefined) model.styles.assign([node.name], [el[2]], line);
       st.open = node;
       return;
     }
+    for (const m of text.matchAll(/("[^"]*"|[^\s"{:]+):::(\w+)/g)) model.styles.assign([value(m[1] ?? '')], [m[2] ?? ''], line);
     const cleaned = text.replace(/:::\w+/g, '');
     const forward = STRICT_FORWARD.exec(cleaned) ?? LOOSE_FORWARD.exec(cleaned);
     const backward = forward ? null : (STRICT_BACKWARD.exec(cleaned) ?? LOOSE_BACKWARD.exec(cleaned));

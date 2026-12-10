@@ -5,6 +5,7 @@ import { Canvas } from '../text/canvas.ts';
 import { cornersOf } from '../text/corners.ts';
 import { E, HEAVY, lineCell, N, S, towardBox, traceCells, W } from '../text/lines.ts';
 import { RELATION_MARKS } from '../edge-ends.ts';
+import { paintOf } from '../style/book.ts';
 import type { EdgeEnd, EdgeStyle, EndLabel, Layout, LayoutEdge, LayoutLane, LayoutNode, TextSpan, TextTone } from '../types.ts';
 
 const LIGHT: Record<number, string> = {
@@ -219,7 +220,7 @@ function compartmentTone(emphasis: string | undefined, index: number): TextTone 
 }
 
 /** The rules between the compartments, and the lines of each, of a box divided into compartments. */
-function drawCompartments(c: Canvas, n: LayoutNode, x0: number, y0: number, w: number): void {
+function drawCompartments(c: Canvas, n: LayoutNode, x0: number, y0: number, w: number, styled: boolean): void {
   const cells = n.compartments ?? [];
   const heights = compartmentHeights(cells, cellRuler());
   let y = y0 + 1;
@@ -234,7 +235,7 @@ function drawCompartments(c: Canvas, n: LayoutNode, x0: number, y0: number, w: n
     const starts = cell.columns === undefined ? [] : columnStarts(cell, cellRuler());
     cell.lines.forEach((line, k) => {
       const row = cell.columns?.[k];
-      const tone = compartmentTone(cell.lineEmphasis?.[k], i);
+      const tone = nameTone(compartmentTone(cell.lineEmphasis?.[k], i), styled);
       if (row === undefined) c.text(centred ? x0 + 1 + Math.floor((w - 2 - cellWidth(line)) / 2) : x0 + 2, y + k, line, tone);
       else row.forEach((text, col) => text !== '' && c.text(x0 + 2 + (starts[col] ?? 0), y + k, text, tone));
     });
@@ -242,7 +243,10 @@ function drawCompartments(c: Canvas, n: LayoutNode, x0: number, y0: number, w: n
   });
 }
 
-function drawNode(c: Canvas, n: LayoutNode): void {
+/** The tone of a name: bold, and in the accent of the drawing when the source styles its box. */
+const nameTone = (tone: TextTone, styled: boolean): TextTone => (styled && tone === 'bold' ? 'accent-bold' : tone);
+
+function drawNode(c: Canvas, n: LayoutNode, styled = false): void {
   const x0 = Math.round(n.x);
   const y0 = Math.round(n.y);
   const w = Math.round(n.w);
@@ -270,7 +274,7 @@ function drawNode(c: Canvas, n: LayoutNode): void {
     }
   }
   if (hasCompartments(n)) {
-    drawCompartments(c, n, x0, y0, w);
+    drawCompartments(c, n, x0, y0, w, styled);
     return;
   }
   if (solid) return;
@@ -281,7 +285,7 @@ function drawNode(c: Canvas, n: LayoutNode): void {
   const texts = [n.shape === 'actor' ? `o ${n.title}` : n.title, ...n.lines].filter((t, i) => i > 0 || t !== '' || n.lines.length === 0);
   const start = y0 + 1 + Math.floor((h - 2 - texts.length) / 2);
   texts.forEach((t, i) => {
-    c.text(x0 + 1 + Math.floor((w - 2 - cellWidth(t)) / 2), start + i, t, i === 0 && n.title !== '' ? 'bold' : 'normal');
+    c.text(x0 + 1 + Math.floor((w - 2 - cellWidth(t)) / 2), start + i, t, i === 0 && n.title !== '' ? nameTone('bold', styled) : 'normal');
   });
 }
 
@@ -324,7 +328,7 @@ export function renderTextLayout(layout: Layout, maxWidth?: number): string[] {
   return lines;
 }
 
-/** The same drawing as `renderTextLayout`, in spans: names bold; dotted lines, end labels and legend captions dim. */
+/** The same drawing as `renderTextLayout`, in spans: names bold, and in the accent when the source styles their box; dotted lines, end labels and legend captions dim. */
 export function renderTextLayoutSpans(layout: Layout, maxWidth?: number): TextSpan[][] {
   const rows = drawLayout(layout, maxWidth, true).spans();
   while (rows.length > 0 && (rows[rows.length - 1] ?? []).length === 0) rows.pop();
@@ -348,16 +352,16 @@ function drawLayout(layout: Layout, maxWidth: number | undefined, toned: boolean
   drawEdges(c, layout);
   drawLabels(c, layout);
   drawEndLabels(c, layout);
-  for (const n of layout.nodes) drawNode(c, n);
+  for (const n of layout.nodes) drawNode(c, n, paintOf(layout.styles, n.id) !== undefined);
   drawLaneNames(c, layout, maxWidth ?? c.width);
   drawLegend(c, layout);
   drawColumnRules(c, layout);
   return c;
 }
 
-const ANSI: Record<TextTone, string> = { normal: '', dim: '\u001b[2m', bold: '\u001b[1m', accent: '\u001b[36m' };
+const ANSI: Record<TextTone, string> = { normal: '', dim: '\u001b[2m', bold: '\u001b[1m', accent: '\u001b[36m', 'accent-bold': '\u001b[1;36m' };
 
-/** Maps tones to ANSI escape codes for a terminal: bold, dim and a cyan accent. */
+/** Maps tones to ANSI escape codes for a terminal: bold, dim, a cyan accent, and the accent in bold. */
 export function spansToAnsi(line: TextSpan[]): string {
   return line.map((s) => (ANSI[s.tone] === '' ? s.text : `${ANSI[s.tone]}${s.text}\u001b[0m`)).join('');
 }

@@ -23,7 +23,8 @@ const page = renderHtml(src, { title: 'Flow' });
 `render` throws an `UrsulaError` with a message for the writer when the text cannot be drawn. `renderText` returns
 the message as `{ error }`, also when the drawing does not fit the width: it never cuts a drawing off.
 
-`renderTextSpans` returns the same lines as spans with a tone (`normal`, `dim`, `bold`, `accent`), for a host that
+`renderTextSpans` returns the same lines as spans with a tone (`normal`, `dim`, `bold`, `accent`, and `accent-bold` for
+the name of a box the diagram styles), for a host that
 colours terminal text itself. `spansToSvg` draws such lines as the picture `renderTextSvg` returns, and `toAscii`
 replaces the drawing characters of lines already drawn; give it `{ countBars: true }` for the lines of an
 entity-relationship drawing, so that the bars of its counts on upright lines become `-`.

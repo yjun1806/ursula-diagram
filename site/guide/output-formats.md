@@ -12,7 +12,7 @@ description: 'Every --format of the ursula Mermaid CLI: SVG, terminal text, text
 | `html` | One file with the drawing, a light and dark switch, and saving as PNG or SVG. |
 | `png` | An image file in the colours of `--theme`, twice the size of the SVG unless `--scale` says. Needs the optional `@resvg/resvg-js`. |
 | `json` | The placement: boxes, lines and labels with their coordinates. |
-| `check` | The engine's report without the drawing: one line of counts (bends, crossings), the lines that cross and the most bent lines with their source line numbers, and sometimes questions a writer can answer by editing the text. |
+| `check` | The engine's report without the drawing: one line of counts (bends, crossings), the lines that cross and the most bent lines with their source line numbers, each style of the text that the drawing leaves out, and sometimes questions a writer can answer by editing the text. |
 | `fixed` | The text with the fixes of `--fix` made, to save in place of it. Nothing is drawn. |
 
 One command per format<WebOnly>, each in its own tab</WebOnly>. The `json` <WebOnly agent="command">tab</WebOnly> reads the text from standard input:

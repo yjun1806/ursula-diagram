@@ -160,10 +160,12 @@ describe('class diagram: reading', () => {
     expect(svg).toContain('Duck');
   });
 
-  it('reads and ignores links, callbacks and styles', () => {
+  it('ignores links and callbacks, and reads styles', () => {
     const g = parseClass(IGNORED);
     expect(g.nodes.map((n) => n.id)).toEqual(['Shape', 'Animal']);
-    expect(g.ignored).toHaveLength(6);
+    expect(g.ignored).toHaveLength(3);
+    expect(g.styles?.nodes).toEqual({ Shape: { fill: '#f9f' }, Animal: { fill: '#f96' } });
+    expect(g.styles?.notes).toEqual([]);
   });
 
   it('turns direction into a reading direction and a mirror', () => {

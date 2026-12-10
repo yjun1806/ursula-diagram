@@ -322,7 +322,8 @@ describe('state diagram: reading', () => {
     expect(g.direction).toBe('LR');
     expect(g.nodes.find((n) => n.id === 'L')?.title).toBe('Long name');
     expect(g.clusters?.[0]?.direction).toBe('TD');
-    expect(g.ignored).toEqual(['classDef a fill:white']);
+    expect(g.ignored).toBeUndefined();
+    expect(g.styles?.nodes).toEqual({ L: { fill: 'white' } });
   });
 
   it('reads accTitle', () => {

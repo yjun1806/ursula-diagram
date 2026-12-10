@@ -442,11 +442,13 @@ describe('usecase: reading', () => {
     expect(m.graph.edges.filter((e) => e.end === 'triangle-open')).toHaveLength(2);
   });
 
-  it('reads edge ids, minimum length and ignored styling (example 15)', () => {
+  it('reads edge ids, minimum length and the styles of lines (example 15)', () => {
     const m = read(15);
     expect(edge(m, 'Customer', 'Checkout')).toMatchObject({ id: 'opens', label: 'starts checkout', minLength: 2 });
     expect(edge(m, 'Checkout', 'Payment')).toMatchObject({ id: 'payment', label: '«include»' });
-    expect(m.graph.ignored).toEqual(expect.arrayContaining(['classDef', 'class', 'style']));
+    expect(m.graph.ignored).toBeUndefined();
+    // `style opens` wins over the class both lines have.
+    expect(m.graph.styles?.edges).toEqual({ 0: { stroke: '#06c', strokeWidth: 4 }, 1: { stroke: '#d33', strokeWidth: 3 } });
   });
 
   it('attaches a note to its target with a dotted line (example 16)', () => {
