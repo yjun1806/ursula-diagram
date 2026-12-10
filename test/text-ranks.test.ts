@@ -78,19 +78,19 @@ describe('a terminal drawing by ranks', () => {
 
   it('sets them one above the other beside it in a flow written from left to right', () => {
     expect(text(SERVICES)).toEqual([
-      '                                ╭────────╮',
-      '                              ┌▶│   DB   │',
-      '╭────────╮         ╭────────╮ │ ╰────────╯',
-      '│ Client │─ HTTP ─▶│  API   │─┤',
-      '╰────────╯         ╰────────╯ │ ╭────────╮',
-      '                              └▶│ Cache  │',
-      '                                ╰────────╯',
+      '                             ╭────╮',
+      '                           ┌▶│ DB │',
+      '╭────────╮         ╭─────╮ │ ╰────╯',
+      '│ Client │─ HTTP ─▶│ API │─┤',
+      '╰────────╯         ╰─────╯ │ ╭───────╮',
+      '                           └▶│ Cache │',
+      '                             ╰───────╯',
     ]);
   });
 
   it('leaves a cell of line behind the mark at the box a labelled line leaves from left to right', () => {
     const lines = text('flowchart LR\n  a[Alpha] -.->|no| c[Gamma]\n  b[Beta] <-.->|yes| c');
-    expect(lines.join('\n')).toContain('│ Beta  │◀┄ yes ┄┘');
+    expect(lines.join('\n')).toContain('│ Beta │◀┄┄ yes ┄┘');
     expect(roomViolations(lines)).toEqual(none);
   });
 
@@ -145,15 +145,15 @@ describe('a terminal drawing by ranks', () => {
   it('runs a line back to an earlier box below the drawing in a flow written from left to right', () => {
     const lines = text('graph LR; A-->B{검증}; B-->|통과|C; B-->|실패|D; D-->|재시도|A; C-->E', 100);
     expect(lines).toEqual([
-      '                              ╭──────╮   ╭──────╮',
-      '                    ┌─ 통과 ─▶│  C   │──▶│  E   │',
-      '╭──────╮   ╭──────╮ │         ╰──────╯   ╰──────╯',
-      '│  A   │──▶│ 검증 │─┤',
-      '╰──────╯   ╰──────╯ │         ╭──────╮',
-      '    ▲               └─ 실패 ─▶│  D   │',
-      '    │                         ╰──────╯',
-      '    │                             │',
-      '    └────────── 재시도 ───────────┘',
+      '                           ╭───╮   ╭───╮',
+      '                 ┌─ 통과 ─▶│ C │──▶│ E │',
+      '╭───╮   ╭──────╮ │         ╰───╯   ╰───╯',
+      '│ A │──▶│ 검증 │─┤',
+      '╰───╯   ╰──────╯ │         ╭───╮',
+      '   ▲             └─ 실패 ─▶│ D │',
+      '   │                       ╰───╯',
+      '   │                          │',
+      '   └───────── 재시도 ─────────┘',
     ]);
     expect(roomViolations(lines)).toEqual(none);
   });
@@ -189,7 +189,8 @@ describe('the choice between a drawing by ranks and the usual one', () => {
     let taken = 0;
     for (let seed = 1; seed <= 80; seed++) {
       const graph = parse(generate(seed));
-      const [chosen, usual, byRanks] = [layout(graph, cellRuler(), { maxWidth: 100 }), layout(graph, cellRuler(), { maxWidth: 100, ranked: false }), layoutRanks(graph, cellRuler(), 100)];
+      // The choice is made on boxes of one width: both drawings are asked for with them.
+      const [chosen, usual, byRanks] = [layout(graph, cellRuler(), { maxWidth: 100, ownWidths: false }), layout(graph, cellRuler(), { maxWidth: 100, ranked: false, ownWidths: false }), layoutRanks(graph, cellRuler(), 100)];
       if (byRanks === undefined) {
         expect(chosen).toEqual(usual);
         continue;
@@ -214,17 +215,17 @@ describe('the choice between a drawing by ranks and the usual one', () => {
 describe('the bands of the subgraphs of a flowchart in a terminal', () => {
   it('run alongside the flow when more lines then lead the way it is written', () => {
     expect(text('graph LR\n  subgraph a[접수]\n  A[요청] --> B[검증]\n  end\n  subgraph b[처리]\n  C[저장] --> D[알림]\n  end\n  B --> C')).toEqual([
-      '── 접수 ─────────────────────────',
+      '── 접수 ──────────────────────',
       '',
-      '╭───────╮   ╭───────╮',
-      '│ 요청  │──▶│ 검증  │',
-      '╰───────╯   ╰───────╯',
-      '                │',
-      '── 처리 ────────┼────────────────',
-      '                ▼',
-      '            ╭───────╮   ╭───────╮',
-      '            │ 저장  │──▶│ 알림  │',
-      '            ╰───────╯   ╰───────╯',
+      '╭──────╮   ╭──────╮',
+      '│ 요청 │──▶│ 검증 │',
+      '╰──────╯   ╰──────╯',
+      '              │',
+      '── 처리 ──────┼───────────────',
+      '              ▼',
+      '           ╭──────╮   ╭──────╮',
+      '           │ 저장 │──▶│ 알림 │',
+      '           ╰──────╯   ╰──────╯',
     ]);
   });
 

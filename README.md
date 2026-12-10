@@ -33,16 +33,16 @@ flowchart LR
 
 <!-- ursula-output --format text --width 80 -->
 ```
-                                         ╭────────────╮   ╭────────────╮
-                                ┌─ yes ─▶│ Pick items │──▶│    Ship    │
-╭────────────╮   ╭────────────╮ │        ╰────────────╯   ╰────────────╯
-│   Order    │──▶│   Paid?    │─┤
-│   placed   │   ╰────────────╯ │        ╭────────────╮
-╰────────────╯          ▲       └─ no ──▶│    Send    │
-                        │                │  reminder  │
-                        │                ╰────────────╯
-                        │                       │
-                        └───────────────────────┘
+                                ╭────────────╮   ╭──────╮
+                       ┌─ yes ─▶│ Pick items │──▶│ Ship │
+╭────────╮   ╭───────╮ │        ╰────────────╯   ╰──────╯
+│ Order  │──▶│ Paid? │─┤
+│ placed │   ╰───────╯ │         ╭──────────╮
+╰────────╯        ▲    └─ no ───▶│   Send   │
+                  │              │ reminder │
+                  │              ╰──────────╯
+                  │                    │
+                  └────────────────────┘
 ```
 
 The first block is the input. The picture and the text drawing are what ursula draws from it, with `--format svg`

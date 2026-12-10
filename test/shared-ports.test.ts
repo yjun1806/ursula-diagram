@@ -119,7 +119,8 @@ describe('lines without a label on the side of a terminal box', () => {
 const both = (src: string, maxWidth = 80): { shared: Layout; own: Layout; taken: Layout } => ({
   shared: layout(parse(src), cellRuler(), { maxWidth, sharePorts: true, ranked: false }),
   own: layout(parse(src), cellRuler(), { maxWidth, sharePorts: false, ranked: false }),
-  taken: layout(parse(src), cellRuler(), { maxWidth, ranked: false }),
+  // The choice between the two is made on boxes of one width: the drawing taken is asked for with them.
+  taken: layout(parse(src), cellRuler(), { maxWidth, ranked: false, ownWidths: false }),
 });
 
 /** One of two lines into a box is straight either way: with a shared port the box is shorter and nothing else changes. */

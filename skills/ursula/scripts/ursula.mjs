@@ -13585,10 +13585,8 @@ function packParts(l, limit) {
     ...l.legend ? { legend: { ...l.legend, y: l.legend.y - lift, w: Math.max(l.legend.w, width), base: { width, height: l.legend.base.height - lift }, items: l.legend.items.map((item) => ({ ...item, y: item.y - lift })) } } : {}
   };
 }
-function closeTextColumns(l) {
+function heldColumns(l, boxes = l.nodes) {
   const width = Math.ceil(l.width);
-  if (width <= 0 || l.clusters !== undefined || l.lanes.some((lane) => lane.label !== ""))
-    return l;
   const kept = new Array(width).fill(false);
   const used = new Array(width).fill(false);
   const keep = (from, to) => {
@@ -13596,7 +13594,7 @@ function closeTextColumns(l) {
       kept[x] = true;
   };
   const nodes = new Map(l.nodes.map((n) => [n.id, n]));
-  for (const n of l.nodes)
+  for (const n of boxes)
     keep(Math.round(n.x), Math.round(n.x) + Math.round(n.w) - 1);
   for (const item of l.legend?.items ?? [])
     keep(item.x, Math.ceil(item.captionX) + cellWidth(item.caption));
@@ -13631,6 +13629,13 @@ function closeTextColumns(l) {
         keep(x, x);
     });
   }
+  return { kept, used };
+}
+function closeTextColumns(l) {
+  const width = Math.ceil(l.width);
+  if (width <= 0 || l.clusters !== undefined || l.lanes.some((lane) => lane.label !== ""))
+    return l;
+  const { kept, used } = heldColumns(l);
   const gone = [];
   for (let x = 0;x < width; x++)
     if (used[x] && !kept[x])
@@ -15679,6 +15684,203 @@ function withLoopsBelow(graph, ruler, limit, back) {
   return { ...drawn, height: row, lanes: drawn.lanes.map((lane) => ({ ...lane, h: row })), edges };
 }
 
+// src/layout/text-own.ts
+var EPS17 = 0.000000001;
+var LEAST = 5;
+var BOX_GAP4 = 3;
+function sideOf3(p, n) {
+  if (Math.abs(p.x - n.x) < EPS17)
+    return "left";
+  if (Math.abs(p.x - n.x - n.w) < EPS17)
+    return "right";
+  if (Math.abs(p.y - n.y) < EPS17)
+    return "top";
+  if (Math.abs(p.y - n.y - n.h) < EPS17)
+    return "bottom";
+  return;
+}
+function textCells(n) {
+  return Math.max(0, ...[n.shape === "actor" ? `o ${n.title}` : n.title, ...n.lines].map(cellWidth));
+}
+var keepsWidth = (n) => n.shape === "start-dot" || n.shape === "end-dot" || n.shape === "bar" || n.compartments !== undefined && n.compartments.length > 0;
+function sized(l, pad, fixed) {
+  const byId = new Map(l.nodes.map((n) => [n.id, n]));
+  const ends = new Map;
+  const stuck = new Set;
+  l.edges.forEach((e, ei) => {
+    if (e.invisible === true || e.points.length < 2)
+      return;
+    for (const [id, index] of [[e.from, 0], [e.to, e.points.length - 1]]) {
+      const n = byId.get(id);
+      const p = e.points[index];
+      if (n === undefined || p === undefined)
+        continue;
+      const side = sideOf3(p, n);
+      if (side === undefined)
+        stuck.add(id);
+      else
+        ends.set(id, [...ends.get(id) ?? [], { edge: ei, index, side }]);
+    }
+  });
+  const down = l.direction === "TD" || l.direction === "BT";
+  const upright = new Set([...ends].flatMap(([id, mine]) => mine.some((m) => m.side === "top" || m.side === "bottom") ? [Math.round(byId.get(id)?.x ?? 0)] : []));
+  const starts = new Map;
+  const lasts = new Map;
+  const pointOf = (m) => l.edges[m.edge].points[m.index];
+  const nodes = l.nodes.map((n) => {
+    if (keepsWidth(n) || fixed.has(n.id) || stuck.has(n.id))
+      return n;
+    const [x, w] = [Math.round(n.x), Math.round(n.w)];
+    const text = textCells(n);
+    const mine = ends.get(n.id) ?? [];
+    const columns = mine.filter((m) => m.side === "top" || m.side === "bottom").map((m) => Math.floor(pointOf(m).x + EPS17));
+    const [lo, hi] = columns.length === 0 ? [undefined, undefined] : [Math.min(...columns), Math.max(...columns)];
+    const want = Math.max(LEAST, text + 2 * pad + 2, lo === undefined || hi === undefined ? 0 : hi - lo + 3);
+    if (want >= w)
+      return n;
+    const middle = down || upright.has(x) ? x + Math.floor((w - 1) / 2) - Math.floor((want - 1) / 2) : x;
+    const held = lo === undefined || hi === undefined ? middle : Math.max(hi + 2 - want, Math.min(lo - 1, middle));
+    const at = Math.max(x, Math.min(x + w - want, held));
+    for (const m of mine) {
+      if (m.side !== "left" && m.side !== "right")
+        continue;
+      const line = l.edges[m.edge].points;
+      const p = pointOf(m);
+      const next = line[m.index === 0 ? 1 : m.index - 1];
+      const end = { x: m.side === "left" ? at : at + want, y: p.y };
+      if (Math.abs(end.x - p.x) < EPS17)
+        continue;
+      const level = next !== undefined && Math.abs(next.y - p.y) < EPS17;
+      const turn = level ? [] : [{ x: m.side === "left" ? p.x - 1 : p.x, y: p.y }];
+      if (m.index === 0)
+        starts.set(m.edge, [end, ...turn]);
+      else
+        lasts.set(m.edge, [...turn, end]);
+    }
+    return { ...n, x: at, w: want };
+  });
+  if (nodes.every((n, i) => n === l.nodes[i]))
+    return l;
+  const edges = l.edges.map((e, ei) => {
+    const [first, last] = [starts.get(ei), lasts.get(ei)];
+    if (first === undefined && last === undefined)
+      return e;
+    return { ...e, points: [...first ?? e.points.slice(0, 1), ...e.points.slice(1, -1), ...last ?? e.points.slice(-1)] };
+  });
+  const shrunk = { ...l, nodes, edges };
+  const held = [...heldColumns(l, nodes).kept];
+  const named = l.lanes.some((lane) => lane.label !== "");
+  const columns = named && l.direction === "TD" !== (l.laneAxis === "along");
+  if (columns) {
+    for (const lane of l.lanes)
+      if (lane.label !== "")
+        for (let c = Math.max(0, Math.floor(lane.labelBox.x));c < Math.min(held.length, Math.ceil(lane.labelBox.x + lane.labelBox.w)); c++)
+          held[c] = true;
+  }
+  const freed = new Set(l.nodes.flatMap((n, i) => nodes[i] === n ? [] : Array.from({ length: Math.round(n.w) }, (_, k) => Math.round(n.x) + k)));
+  const banded = (c) => !columns || l.lanes.some((lane) => c >= Math.floor(lane.x + EPS17) && c < Math.floor(lane.x + lane.w + EPS17));
+  const leaving = new Set([...freed].filter((c) => c >= 0 && c < held.length && held[c] !== true && banded(c)));
+  const inBox = (x, y) => nodes.some((n) => x >= Math.round(n.x) && x < Math.round(n.x + n.w) && y >= Math.round(n.y) && y < Math.round(n.y + n.h));
+  if (leaving.size > 0) {
+    const drawn = columns || !named ? shrunk : { ...shrunk, lanes: shrunk.lanes.map((lane) => ({ ...lane, label: "" })) };
+    cellsOf(renderTextLayout(drawn)).forEach((row, y) => {
+      for (let a = 1;a < row.length; a++) {
+        if (row[a] !== " " || row[a - 1] === " ")
+          continue;
+        let b = a;
+        while (b + 1 < row.length && row[b + 1] === " ")
+          b++;
+        if (b + 1 >= row.length)
+          break;
+        const least = Math.min(b - a + 1, inBox(a - 1, y) && inBox(b + 1, y) ? BOX_GAP4 : 1);
+        let left = 0;
+        for (let c = a;c <= b; c++)
+          if (!leaving.has(c))
+            left++;
+        for (let c = b;c >= a && left < least; c--)
+          if (leaving.delete(c))
+            left++;
+        a = b + 1;
+      }
+    });
+  }
+  const gone = [...leaving].sort((p, q) => p - q);
+  if (gone.length === 0)
+    return relabelled(shrunk, l);
+  const at = (v) => v - gone.reduce((count, c) => count + (c < Math.floor(v + EPS17) ? 1 : 0), 0);
+  const text = (t) => ({ ...t, x: at(t.x) });
+  const span = (r) => ({ ...r, x: at(r.x), w: at(r.x + r.w) - at(r.x) });
+  const closed = {
+    ...shrunk,
+    width: Math.max(l.width - gone.length, ...named && !columns ? l.lanes.map((lane) => lane.label === "" ? 0 : Math.ceil(lane.labelBox.x) + cellWidth(lane.label)) : []),
+    nodes: nodes.map(text),
+    lanes: l.lanes.map((lane) => named && !columns ? { ...lane, w: Math.max(0, lane.w - gone.length) } : { ...span(lane), labelBox: text(lane.labelBox) }),
+    edges: edges.map((e) => ({
+      ...e,
+      points: e.points.map(text),
+      ...e.label ? { label: text(e.label) } : {},
+      ...e.startLabel ? { startLabel: text(e.startLabel) } : {},
+      ...e.endLabel ? { endLabel: text(e.endLabel) } : {}
+    }))
+  };
+  return relabelled(closed, l);
+}
+function relabelled(l, before) {
+  const nodes = new Map(l.nodes.map((n) => [n.id, n]));
+  const old = new Map(before.nodes.map((n) => [n.id, n]));
+  const corners = (e, among) => e.points.map((_, i) => lineCell(e, among, i));
+  const crossed = (self, row, from, to) => l.edges.some((e, ei) => {
+    if (ei === self || e.invisible === true)
+      return false;
+    const cells = corners(e, nodes);
+    return cells.some(([x1, y1], i) => {
+      const next = cells[i + 1];
+      if (next === undefined)
+        return false;
+      const [x2, y2] = next;
+      return Math.min(y1, y2) <= row && row <= Math.max(y1, y2) && Math.min(x1, x2) <= to && from <= Math.max(x1, x2);
+    });
+  });
+  let changed = false;
+  const edges = l.edges.map((e, ei) => {
+    const was = before.edges[ei];
+    const label = e.label;
+    if (label === undefined || e.invisible === true || was === undefined || was.points.length !== e.points.length || Math.round(label.h) !== 1)
+      return e;
+    const [cells, olds] = [corners(e, nodes), corners(was, old)];
+    const [lx, lw, ly] = [Math.round(label.x), Math.round(label.w), Math.round(label.y)];
+    for (let i = 0;i + 1 < cells.length; i++) {
+      const [[x1, y1], [x2, y2]] = [cells[i], cells[i + 1]];
+      const [a, b] = [Math.min(x1, x2), Math.max(x1, x2)];
+      if (y1 !== y2 || x1 === x2 || ly !== y1 || lx + lw - 1 < a || lx > b)
+        continue;
+      const [[o1], [o2]] = [olds[i], olds[i + 1]];
+      if (Math.abs(o2 - o1) === b - a)
+        return e;
+      const [tail, head] = [i === 0 ? startCells2(e) : 0, i + 2 === cells.length ? endCells2(e) : 0];
+      const [low, high] = x2 > x1 ? [tail, head] : [head, tail];
+      const room = b - a + 1 - (2 + low + high);
+      const first = a + low + 1 + Math.floor((room - lw) / 2);
+      if (room < lw || first === lx || crossed(ei, y1, Math.min(first, lx), Math.max(first, lx) + lw - 1))
+        return e;
+      changed = true;
+      return { ...e, label: { ...label, x: first } };
+    }
+    return e;
+  });
+  return changed ? { ...l, edges } : l;
+}
+function ownWidths(l, ruler, pad, fixed = new Set) {
+  if (l.clusters !== undefined)
+    return l;
+  const { legend, ...rest } = l;
+  if (legend === undefined)
+    return sized(l, pad, fixed);
+  const bare = { ...rest, width: legend.base.width, height: legend.base.height };
+  const own = sized(bare, pad, fixed);
+  return own === bare ? l : withLegend(own, ruler, Object.fromEntries(legend.items.map((item) => [item.style, item.caption])));
+}
+
 // src/layout/mirror.ts
 var tidy9 = (v) => {
   const r = Math.round(v * 1e6) / 1e6;
@@ -15925,7 +16127,7 @@ function drawAttached(laid, attached, ruler) {
 }
 
 // src/layout/text-cost.ts
-var EPS17 = 0.000001;
+var EPS18 = 0.000001;
 var rowsOf = new WeakMap;
 function writtenOf(l) {
   const known = rowsOf.get(l);
@@ -15935,8 +16137,8 @@ function writtenOf(l) {
   rowsOf.set(l, rows);
   return rows;
 }
-var between2 = (v, a, b) => v > Math.min(a, b) + EPS17 && v < Math.max(a, b) - EPS17;
-var upright = (a, b) => Math.abs(a.x - b.x) < EPS17;
+var between2 = (v, a, b) => v > Math.min(a, b) + EPS18 && v < Math.max(a, b) - EPS18;
+var upright = (a, b) => Math.abs(a.x - b.x) < EPS18;
 function cellsOf2(e, nodes) {
   const corners = e.points.map((_, i) => cellOf(e, nodes, i));
   const first = corners[0];
@@ -15982,7 +16184,7 @@ function textCost(l) {
       for (const [p, q] of segments[j] ?? []) {
         if (!together) {
           for (const c of a.points.slice(1, -1))
-            if (upright(p, q) ? Math.abs(c.x - p.x) < EPS17 && between2(c.y, p.y, q.y) : Math.abs(c.y - p.y) < EPS17 && between2(c.x, p.x, q.x))
+            if (upright(p, q) ? Math.abs(c.x - p.x) < EPS18 && between2(c.y, p.y, q.y) : Math.abs(c.y - p.y) < EPS18 && between2(c.x, p.x, q.x))
               touches++;
         }
         if (i > j)
@@ -16023,7 +16225,7 @@ function textCost(l) {
   };
 }
 function costsMore(a, b) {
-  return Object.keys(a).some((k) => a[k] > b[k] + EPS17);
+  return Object.keys(a).some((k) => a[k] > b[k] + EPS18);
 }
 
 // src/layout/text-intact.ts
@@ -16463,20 +16665,31 @@ function layoutWith(graph, given, opts = {}) {
     return picked;
   const labels = labelsOf(graph);
   const limit = opts.maxWidth ?? given.defaultWidth;
+  const spaced = layoutSpaced(graph, given, opts, picked, labels, limit);
+  if (opts.ownWidths === false)
+    return spaced.layout;
+  const beside = new Set(graph.nodes.flatMap((n) => n.attach === undefined ? [] : [n.id, n.attach.to]));
+  const own = ownWidths(spaced.layout, layeredRuler(given), spaced.wide ? given.nodePadX + 1 : given.nodePadX, beside);
+  if (own === spaced.layout || own.width > spaced.layout.width || textCost(own).crossings > textCost(spaced.layout).crossings)
+    return spaced.layout;
+  const [mine, theirs] = [breaksIn(own, labels, limit), breaksIn(spaced.layout, labels, limit)];
+  return Object.keys(mine).every((k) => mine[k] <= theirs[k]) ? own : spaced.layout;
+}
+function layoutSpaced(graph, given, opts, picked, labels, limit) {
   const fits = (l) => limit === undefined || !Number.isFinite(limit) || l.width <= limit && textCost(l).width <= limit;
   if (!fits(picked))
-    return picked;
+    return { layout: picked, wide: false };
   const crowded = adjacentOf(breaksIn(picked, labels, limit));
   if (crowded === 0)
-    return picked;
+    return { layout: picked, wide: false };
   for (const how of ["ports", "wide"]) {
     const spaced = layoutShared(graph, { ...given, spaced: how }, opts).opened();
     if (!fits(spaced))
-      return picked;
+      return { layout: picked, wide: false };
     if (adjacentOf(breaksIn(spaced, labels, limit)) < crowded && keeps(spaced, picked, labels, limit))
-      return spaced;
+      return { layout: spaced, wide: how === "wide" };
   }
-  return picked;
+  return { layout: picked, wide: false };
 }
 function layoutPicked(graph, given, opts) {
   const out = (drawn) => opts.room === false ? drawn.closed : drawn.opened();
@@ -16724,7 +16937,7 @@ function arrange(graph, ruler, opts) {
   }
   if (graph.mirror !== undefined)
     return layoutMirrored(graph, graph.mirror, ruler, opts);
-  const { legend, composition, refine, questions, fold, quick, quality, nested, nestedSpread, spreadProbe, squeeze: _squeeze, clip: _clip, ranked: _ranked, bare: _bare, ...rest } = opts;
+  const { legend, composition, refine, questions, fold, quick, quality, nested, nestedSpread, spreadProbe, squeeze: _squeeze, clip: _clip, ranked: _ranked, bare: _bare, ownWidths: _ownWidths, ...rest } = opts;
   return layoutLayered(graph, ruler, { ...rest, ...legend === undefined ? {} : { legend }, ...composition === undefined ? {} : { composition }, ...refine === undefined ? {} : { refine }, ...questions === undefined ? {} : { questions }, ...fold === undefined ? {} : { fold }, ...quick === undefined ? {} : { quick }, ...quality === undefined ? {} : { quality }, ...nested === undefined ? {} : { nested }, ...nestedSpread === undefined ? {} : { nestedSpread }, ...spreadProbe === undefined ? {} : { spreadProbe } });
 }
 
@@ -19868,7 +20081,7 @@ var TAG_GAP = 4;
 var TAG_PAD = 16;
 var ROW = TAG_H + TAG_GAP;
 var ZONE_PAD = 24;
-var BOX_GAP4 = 24;
+var BOX_GAP5 = 24;
 var ZONE_GAP = 8;
 var NAME_HEAD = 44;
 var PLAIN_HEAD = 24;
@@ -19912,7 +20125,7 @@ function layoutJourney(journey, ruler, opts = {}) {
     const rows = Math.max(0, ...tagRows.map((r) => r.length));
     const boxH = rows === 0 ? 48 + LINE * (titleLines - 1) : 44 + LINE * (titleLines - 1) + ROW * rows;
     const zoneW = journey.sections.map((s) => {
-      const group = s.tasks.length * boxW + Math.max(0, s.tasks.length - 1) * BOX_GAP4;
+      const group = s.tasks.length * boxW + Math.max(0, s.tasks.length - 1) * BOX_GAP5;
       const natural = s.tasks.length === 0 ? 0 : group + 2 * ZONE_PAD;
       const nameNeed = s.name === undefined ? 0 : ceilTo(nameW(s.name) + 32);
       const base = s.tasks.length === 0 ? Math.max(nameNeed, 120) : natural;
@@ -19964,10 +20177,10 @@ function layoutJourney(journey, ruler, opts = {}) {
     items.push({ kind: "box", x: zone.x, y: zone.y, w, h: zoneH, role: ["zone"] });
     if (sec.name !== undefined)
       items.push({ kind: "text", x: zone.x + 16, y: zoneTop + 24, text: sec.name, anchor: "start", role: ["zone-name"] });
-    const group = sec.tasks.length * boxW + Math.max(0, sec.tasks.length - 1) * BOX_GAP4;
+    const group = sec.tasks.length * boxW + Math.max(0, sec.tasks.length - 1) * BOX_GAP5;
     const start = cursor + (w - group) / 2;
     sec.tasks.forEach((task, ti) => {
-      const x = start + ti * (boxW + BOX_GAP4);
+      const x = start + ti * (boxW + BOX_GAP5);
       const y = zoneTop + head;
       const lines = names[index] ?? [task.name];
       const cx = x + boxW / 2;
