@@ -7,6 +7,10 @@ planned next is on the [roadmap](https://yjun1806.github.io/ursula-diagram/roadm
 
 ## Unreleased
 
+### Added
+
+- Docs build plugins inside the package: `ursula-diagram/markdown-it` (VitePress) and `ursula-diagram/remark` (Docusaurus, Astro, Next.js MDX) draw every `mermaid` code block of a site as an inline SVG at build time. A block that cannot be drawn prints a warning with the file, the line and the error and stays a code block; `onError: 'throw'` stops the build. Options: `lang`, `className`, `onError`, `maxWidth`, `legend`. [#92](https://github.com/yjun1806/ursula-diagram/pull/92)
+
 ### Fixed
 
 - A terminal drawing counts an emoji as two cells, so a box whose label has an emoji keeps its right border in line. An emoji that is a plain symbol by default (⚠, ❤) counts one cell and two with U+FE0F after it; a flag, a keycap and an emoji joined from several count two and are never cut apart. [#89](https://github.com/yjun1806/ursula-diagram/pull/89)
