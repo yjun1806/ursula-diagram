@@ -1,4 +1,5 @@
 import { createAccessibilityReader } from '../front/accessibility.ts';
+import { readStyleStatement, resolveBoxes, styleBook } from '../style/book.ts';
 import { UrsulaError } from '../types.ts';
 import type { ArrowDirection, BlockDiagram, BlockGroup, BlockLink, BlockNode, BlockShape, LinkStyle } from './model.ts';
 
@@ -191,6 +192,7 @@ export function parseBlock(src: string, heading?: string): BlockDiagram {
   const byId = new Map<string, BlockNode | BlockGroup>();
   const links: BlockLink[] = [];
   const ignored: string[] = [];
+  const book = styleBook();
   let headerSeen = false;
   let anonymous = 0;
   const current = (): BlockGroup => stack[stack.length - 1] as BlockGroup;
@@ -250,7 +252,7 @@ export function parseBlock(src: string, heading?: string): BlockDiagram {
       continue;
     }
     if (IGNORED.test(s)) {
-      ignored.push(s);
+      if (!readStyleStatement(book, s, line, { classStatement: true })) ignored.push(s);
       continue;
     }
     const open = /^block(?::([\p{L}\p{N}_]+))?(?::(\d+))?$/u.exec(s);
@@ -303,6 +305,7 @@ export function parseBlock(src: string, heading?: string): BlockDiagram {
       if (!byId.has(end)) fail(`The link names "${end}", which is not a block.`, link.line, 'link');
     }
   }
+  const styles = resolveBoxes(book, [...byId.keys()]);
   return {
     ...(heading === undefined ? {} : { title: heading }),
     ...(acc.title === undefined || acc.title === '' ? {} : { accTitle: acc.title }),
@@ -310,5 +313,6 @@ export function parseBlock(src: string, heading?: string): BlockDiagram {
     children: root.children,
     links,
     ignored,
+    ...(styles === undefined ? {} : { styles }),
   };
 }

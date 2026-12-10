@@ -1,3 +1,6 @@
+import { paintOf } from '../style/book.ts';
+import type { Paint, Styles } from '../types.ts';
+
 export interface TreeNode {
   label: string;
   /** One-based source line. */
@@ -15,13 +18,36 @@ export interface Treemap {
   roots: TreeNode[];
   /** `classDef` bodies by class name, kept as written. */
   classDefs: Record<string, string>;
+  /** What the `classDef` lines ask of the nodes that carry a class, by the source line of the node. */
+  styles?: Styles;
   /** Number format of the values (a d3-style specifier); `,` when none is given. */
   valueFormat: string;
   /** Margin around the drawing in pixels, when the settings give one. */
   diagramPadding?: number;
 }
 
+/** The name a style knows a node by: its source line, since two nodes can share a label. */
+export const styleKey = (n: TreeNode): string => String(n.line);
+
 export const isLeaf = (n: TreeNode): boolean => n.value !== undefined;
+
+/**
+ * The paint of every node a class reaches: a node takes the paint of its own class over the one of the group it
+ * stands in, so a class on a group colours the tiles under it.
+ */
+export function paintsOf(map: Treemap): Map<TreeNode, Paint> {
+  const found = new Map<TreeNode, Paint>();
+  const walk = (nodes: readonly TreeNode[], inherited: Paint | undefined): void => {
+    for (const n of nodes) {
+      const own = paintOf(map.styles, styleKey(n));
+      const paint = inherited === undefined ? own : { ...inherited, ...own };
+      if (paint !== undefined) found.set(n, paint);
+      walk(n.children, paint);
+    }
+  };
+  walk(map.roots, undefined);
+  return found;
+}
 
 /** Sum of the leaf values under (or at) a node. */
 export function total(n: TreeNode): number {

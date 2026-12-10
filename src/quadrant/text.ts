@@ -12,7 +12,7 @@ export function quadrantTextSpans(chart: QuadrantChart, maxWidth: number | undef
   const rows = chart.points.map((p) => {
     const q = quadrantOf(p.x, p.y);
     const named = chart.quadrants[q - 1] ?? '';
-    return { name: p.name, x: p.xText, y: p.yText, quadrant: named === '' ? `quadrant-${q}` : named };
+    return { styled: p.paint !== undefined, name: p.name, x: p.xText, y: p.yText, quadrant: named === '' ? `quadrant-${q}` : named };
   });
   const xW = Math.max(0, ...rows.map((r) => cellWidth(r.x)));
   const yW = Math.max(0, ...rows.map((r) => cellWidth(r.y)));
@@ -35,7 +35,7 @@ export function quadrantTextSpans(chart: QuadrantChart, maxWidth: number | undef
   const gap = ' '.repeat(GAP);
   for (const r of rows) {
     const name = cut(r.name, nameW);
-    lines.push(trimEndSpans(spansOf([name, 'bold'], padEnd('', nameW - cellWidth(name)), gap, padStart(r.x, xW), gap, padStart(r.y, yW), gap, [cut(r.quadrant, quadW), 'dim'])));
+    lines.push(trimEndSpans(spansOf([name, r.styled ? 'accent-bold' : 'bold'], padEnd('', nameW - cellWidth(name)), gap, padStart(r.x, xW), gap, padStart(r.y, yW), gap, [cut(r.quadrant, quadW), 'dim'])));
   }
   return lines;
 }

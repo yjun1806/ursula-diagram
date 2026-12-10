@@ -477,6 +477,8 @@ export class UrsulaError extends Error {
 
 export interface SceneBox {
   kind: 'box';
+  /** What a style line of the source asks of this item; written on the element as an inline style. */
+  paint?: Paint;
   x: number;
   y: number;
   w: number;
@@ -490,6 +492,8 @@ export interface SceneBox {
 
 export interface SceneText {
   kind: 'text';
+  /** What a style line of the source asks of this item; written on the element as an inline style. */
+  paint?: Paint;
   /** Anchor position; `y` is the vertical centre of the line, or its baseline when `baseline` is `alphabetic`. */
   x: number;
   y: number;
@@ -522,6 +526,8 @@ export interface SceneTextSpan {
 
 export interface SceneLine {
   kind: 'line';
+  /** What a style line of the source asks of this item; written on the element as an inline style. */
+  paint?: Paint;
   points: Point[];
   /** Roles of the renderer, each naming a class `ursula-<role>`; a line without any is drawn as `edge`. */
   role?: string[];
@@ -533,6 +539,8 @@ export interface SceneLine {
 /** Free-form path (arc, band, polygon, curve); `d` is SVG path data. */
 export interface ScenePath {
   kind: 'path';
+  /** What a style line of the source asks of this item; written on the element as an inline style. */
+  paint?: Paint;
   d: string;
   role: string[];
   data?: Record<string, string>;
@@ -540,6 +548,8 @@ export interface ScenePath {
 
 export interface SceneCircle {
   kind: 'circle';
+  /** What a style line of the source asks of this item; written on the element as an inline style. */
+  paint?: Paint;
   cx: number;
   cy: number;
   r: number;

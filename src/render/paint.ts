@@ -1,4 +1,4 @@
-import { readColour, readableOn } from '../style/colour.ts';
+import { readColour, readableOn, readsOnBand } from '../style/colour.ts';
 import type { Paint } from '../types.ts';
 import { escapeXml } from './svg.ts';
 
@@ -35,11 +35,40 @@ export function textOn(paint: Paint): string | undefined {
   return fill === undefined ? undefined : readableOn(fill);
 }
 
+/** The colour of the source for a text on a band of the box: the band is not the fill, so the colour is taken only where it reads on the band. */
+function onBand(paint: Paint): string | undefined {
+  const colour = paint.color === undefined ? undefined : readColour(paint.color);
+  return colour !== undefined && readsOnBand(colour) ? paint.color : undefined;
+}
+
 /** A text in the colour and the weight of a paint; `onFill` is false for a text that stands on a band of the box, not on its fill. */
 function textCss(paint: Paint, onFill: boolean): string {
-  const colour = onFill ? textOn(paint) : paint.color;
+  const colour = onFill ? textOn(paint) : onBand(paint);
   return join([colour === undefined ? undefined : `fill:${colour};fill-opacity:1`, paint.bold === undefined ? undefined : `font-weight:${paint.bold ? 700 : 400}`]);
 }
+
+/** The paint of a text that stands on the face `paint` colours: its colour reads on the fill, its weight is the one asked for. */
+export function textPaint(paint: Paint): Paint {
+  const color = textOn(paint);
+  return { ...(color === undefined ? {} : { color }), ...(paint.bold === undefined ? {} : { bold: paint.bold }) };
+}
+
+/** A face in a paint, as the inline style of the element: the fill and the stroke. */
+export function faceStyle(paint: Paint | undefined): string {
+  return attr(paint === undefined ? '' : join([paint.fill === undefined ? undefined : `fill:${paint.fill}`, ...strokeCss(paint)]));
+}
+
+/** A line in a paint, as the inline style of the element: the stroke only. */
+export function lineStyle(paint: Paint | undefined): string {
+  return attr(paint === undefined ? '' : join(strokeCss(paint)));
+}
+
+/** A text in a paint, as the inline style of the element: its colour, when the paint gives one, and its weight. */
+export function textStyle(paint: Paint | undefined): string {
+  return attr(paint === undefined ? '' : join([paint.color === undefined ? undefined : `fill:${paint.color};fill-opacity:1`, paint.bold === undefined ? undefined : `font-weight:${paint.bold ? 700 : 400}`]));
+}
+
+const attr = (css: string): string => (css === '' ? '' : ` style="${escapeXml(css)}"`);
 
 /** The mark a renderer puts on a text that stands on a band of its box. */
 export const ON_BAND = ' data-on="band"';

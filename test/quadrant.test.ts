@@ -95,12 +95,20 @@ describe('quadrant chart reading', () => {
     expect(c.ignored).toContain('config themeVariables');
   });
 
-  it('takes the radius from the point, then from its class, and notes the colours it leaves out', () => {
+  it('takes the radius, the colour and the outline from the point, then from its class', () => {
     const c = parseQuadrant(STYLING);
     expect(c.points.map((p) => p.radius)).toEqual([12, 10, 25, 15, 10, 10]);
     expect(c.points[1]?.name).toBe('Campaign B');
-    expect(c.ignored).toEqual(expect.arrayContaining(['point stroke-color', 'point stroke-width', 'classDef stroke-color', 'classDef stroke-width']));
-    expect(c.ignored).not.toContain('point color');
+    expect(c.ignored).toEqual([]);
+    expect(c.styles).toEqual({ nodes: {}, edges: {}, notes: [] });
+    expect(c.points.map((p) => p.paint)).toEqual([
+      undefined,
+      { fill: '#ff3300' },
+      { fill: '#00ff33', stroke: '#10f0f0' },
+      { stroke: '#00ff0f', strokeWidth: 5, fill: '#ff33f0' },
+      { fill: '#908342', stroke: '#310085', strokeWidth: 10 },
+      { fill: '#0000ff' },
+    ]);
     expect(c.points.map((p) => p.color)).toEqual([undefined, '#ff3300', '#00ff33', '#ff33f0', '#908342', '#0000ff']);
   });
 

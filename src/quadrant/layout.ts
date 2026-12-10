@@ -3,7 +3,7 @@ import { nearestSeries } from '../chart/series-color.ts';
 import type { Ruler } from '../metrics.ts';
 import { SCENE_THEME } from '../render/scene-theme.ts';
 import { wrapWords } from '../text/wrap.ts';
-import type { Scene, SceneItem } from '../types.ts';
+import type { Scene, SceneItem, Styles } from '../types.ts';
 import { quadrantOf } from './parse.ts';
 import type { QuadrantChart } from './parse.ts';
 
@@ -52,8 +52,10 @@ export interface QuadrantLayout {
   plot: Rect;
   zones: PlacedZone[];
   points: PlacedPoint[];
-  /** Style and configuration entries read and not drawn. */
+  /** Configuration entries read and not drawn. */
   ignored: string[];
+  /** What was not applied of the styles of the source. */
+  styles?: Styles;
 }
 
 function intersects(a: Rect, b: Rect): boolean {
@@ -144,7 +146,8 @@ export function layoutQuadrant(chart: QuadrantChart, ruler: Ruler): QuadrantLayo
   const dots = chart.points.map((p) => ({
     cx: plotX + p.x * plotW,
     cy: bottom - p.y * plotH,
-    r: p.radius ?? SCENE_THEME.dotRadius,
+    // An outline the source made wide reaches half its width past the dot.
+    r: (p.radius ?? SCENE_THEME.dotRadius) + (p.paint?.strokeWidth ?? 0) / 2,
   }));
   const obstacles: Rect[] = [
     { x: plotX + zw, y: top, w: ZONE_GAP, h: plotH },
@@ -183,7 +186,7 @@ export function layoutQuadrant(chart: QuadrantChart, ruler: Ruler): QuadrantLayo
       y: p.y,
       cx: d.cx,
       cy: d.cy,
-      r: d.r,
+      r: p.radius ?? SCENE_THEME.dotRadius,
       quadrant: quadrantOf(p.x, p.y),
       label: { ...rect, side, text: p.name },
       crowded: chosen === undefined,
@@ -191,9 +194,11 @@ export function layoutQuadrant(chart: QuadrantChart, ruler: Ruler): QuadrantLayo
   });
 
   for (const q of placed) {
-    const color = chart.points[placed.indexOf(q)]?.color;
+    const point = chart.points[placed.indexOf(q)];
+    const color = point?.color;
+    // The class keeps the outline of a coloured dot; the colour itself is written on the dot as the source gave it.
     const role = color === undefined ? ['mark-dot'] : [`series-${nearestSeries(color, { skipFirst: true })}--dot`];
-    items.push({ kind: 'circle', cx: q.cx, cy: q.cy, r: q.r, role, data: { name: q.name } });
+    items.push({ kind: 'circle', cx: q.cx, cy: q.cy, r: q.r, role, data: { name: q.name }, ...(point?.paint === undefined ? {} : { paint: point.paint }) });
   }
   for (const q of placed) {
     const l = q.label;
@@ -205,5 +210,5 @@ export function layoutQuadrant(chart: QuadrantChart, ruler: Ruler): QuadrantLayo
 
   items.unshift({ kind: 'box', x: 16, y: 16, w: width - 32, h: height - 32, role: ['panel'] });
   const scene: Scene = { width, height, title: chart.accTitle ?? chart.title ?? 'Quadrant chart', items };
-  return { scene, plot, zones, points: placed, ignored: chart.ignored };
+  return { scene, plot, zones, points: placed, ignored: chart.ignored, ...(chart.styles === undefined ? {} : { styles: chart.styles }) };
 }

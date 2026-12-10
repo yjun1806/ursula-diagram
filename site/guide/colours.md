@@ -70,7 +70,8 @@ many series needs its legend or labels to tell them apart.
 ## Colours written in the diagram
 
 Mermaid's style lines colour single boxes and lines: `classDef` with `class` or `:::`, `style`, and `linkStyle` in a
-flowchart. ursula applies them in flowchart, swimlane, state, class, ER, requirement and use case diagrams.
+flowchart. ursula applies them in flowchart, swimlane, state, class, ER, requirement and use case diagrams, and in
+block, treemap, quadrant chart and venn diagrams as [listed below](#in-the-other-diagrams).
 
 ```mermaid
 flowchart LR
@@ -103,10 +104,45 @@ A colour written in the diagram is written on the element itself, so it is the s
 scheme; everything else keeps following the variables above. A box with a `fill` and no `color` gets a text colour that
 reads on that fill: the light or the dark text colour of the drawing, whichever has the higher contrast, and black or
 white on the few fills where neither reaches 4.5:1. The head band of a class, an entity or a requirement keeps its own
-colour, and the name on it keeps the colour that reads on the band.
+colour. The name on it stands on the band, not on the fill, so it takes a `color` of the diagram only when that colour
+reaches 4.5:1 on the band in the light and in the dark scheme; otherwise it keeps the text colour of the band.
 
 In a terminal, the name of a styled box is bold and, with `--color`, in the accent colour. The characters of the
 drawing do not change.
+
+### In the other diagrams
+
+A diagram that is not made of boxes and lines takes the same six properties where it has something to colour.
+
+| Diagram | What a style colours |
+| --- | --- |
+| block | `style`, `classDef` and `class` colour a block or a group of blocks |
+| treemap | `classDef` with `:::` colours a tile; a class on a group colours the tiles under it |
+| quadrant chart | `color`, `stroke-color` and `stroke-width` of a point, or of its class, colour its dot |
+| venn | `style` colours the circle of a set; an overlap (`style A,B`) and a text take the `color` and `font-weight` of their words |
+| mindmap, tree view | neither can define a class: `:::highlight` of a tree view is drawn, and the check names every other class |
+
+```mermaid
+block
+  columns 3
+  Frontend space Backend
+  Frontend --> Backend
+  classDef front fill:#dcefdc,stroke:#437746
+  class Frontend front
+  style Backend fill:#102040,stroke-width:3px
+```
+
+```drawing
+block
+  columns 3
+  Frontend space Backend
+  Frontend --> Backend
+  classDef front fill:#dcefdc,stroke:#437746
+  class Frontend front
+  style Backend fill:#102040,stroke-width:3px
+```
+
+The circle of a venn set is drawn thin so that the overlaps show; a `fill` gives it the colour, at the same thinness.
 
 The check names what the drawing left out, each with its line. This text asks for an `opacity` that is not applied:
 

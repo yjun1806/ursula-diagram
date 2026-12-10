@@ -1,6 +1,10 @@
 import { ceilTo } from '../chart/grid.ts';
 import type { Ruler } from '../metrics.ts';
-import type { Scene, SceneItem } from '../types.ts';
+import { SCENE_THEME } from '../render/scene-theme.ts';
+import { textPaint } from '../render/paint.ts';
+import { paintOf } from '../style/book.ts';
+import { readColour } from '../style/colour.ts';
+import type { Paint, Scene, SceneItem, Styles } from '../types.ts';
 import type { Venn } from './model.ts';
 
 const MARGIN = 40;
@@ -49,6 +53,8 @@ export interface VennLayout {
   /** True when the circles only approximate the sizes (four or more sets). */
   approximate: boolean;
   notes: string[];
+  /** The styles of the source and what was not applied of them. */
+  styles?: Styles;
 }
 
 interface Circle {
@@ -303,6 +309,8 @@ interface Row {
   text: string;
   role: string[];
   font: 'title' | 'line';
+  /** The colour and the weight a style line gives the text. */
+  paint?: Paint;
 }
 
 interface Block {
@@ -385,26 +393,42 @@ function placeBlock(block: Block, ruler: Ruler, notes: string[]): { rows: Placed
   return { rows: placed, label: { key: block.key, x: Math.round(x), y: Math.round(y), w, h, lines: rows.map((r) => r.text), fits } };
 }
 
+/**
+ * The paint of the words in a set whose circle `paint` colours. A circle lets the page show through, so its fill
+ * is judged as thin as it is drawn.
+ */
+function wordsOn(paint: Paint | undefined): Paint | undefined {
+  if (paint === undefined) return undefined;
+  const fill = paint.fill === undefined || paint.fill === 'none' ? undefined : readColour(paint.fill);
+  if (fill === undefined) return textPaint(paint);
+  const thin = { ...fill, a: fill.a * Number(SCENE_THEME.metrics['overlap']) };
+  return textPaint({ ...paint, fill: `rgba(${thin.r},${thin.g},${thin.b},${thin.a})` });
+}
+
 /** Places a Venn diagram: circles by sizes and overlaps, labels at the middle of their regions. */
 export function layoutVenn(venn: Venn, ruler: Ruler): VennLayout {
   const geo = arrange(venn);
   const { circles } = geo;
-  const notes = [...geo.notes, ...venn.ignored.map((i) => `Ignored: ${i}`)];
+  const notes = [...geo.notes];
+  const painted = (paint: Paint | undefined): { paint?: Paint } => (paint === undefined || Object.keys(paint).length === 0 ? {} : { paint });
+  const textOf = (id: string, around: Paint | undefined): { paint?: Paint } => painted({ ...around, ...paintOf(venn.styles, `text:${id}`) });
   const circleOf = (id: string): Circle => circles[venn.sets.findIndex((s) => s.id === id)] as Circle;
 
   const blocks: Block[] = [];
   for (const set of venn.sets) {
     const me = circleOf(set.id);
+    const onSet = wordsOn(paintOf(venn.styles, `set:${set.id}`));
     const rows: Row[] = [
-      { text: set.label, role: ['name'], font: 'title' },
-      ...set.texts.map((t): Row => ({ text: t.label, role: ['sub'], font: 'line' })),
+      { text: set.label, role: ['name'], font: 'title', ...painted(onSet) },
+      ...set.texts.map((t): Row => ({ text: t.label, role: ['sub'], font: 'line', ...textOf(t.id, onSet) })),
     ];
     blocks.push({ key: `set:${set.id}`, rows, region: { inside: [me], outside: venn.sets.filter((s) => s.id !== set.id).map((s) => circleOf(s.id)) }, home: me });
   }
   for (const union of venn.unions) {
+    const onUnion = paintOf(venn.styles, `union:${union.ids.join(',')}`);
     const rows: Row[] = [
-      ...(union.label === undefined ? [] : [{ text: union.label, role: ['body', 'middle'], font: 'line' as const }]),
-      ...union.texts.map((t): Row => ({ text: t.label, role: ['sub'], font: 'line' })),
+      ...(union.label === undefined ? [] : [{ text: union.label, role: ['body', 'middle'], font: 'line' as const, ...painted(onUnion) }]),
+      ...union.texts.map((t): Row => ({ text: t.label, role: ['sub'], font: 'line', ...textOf(t.id, onUnion) })),
     ];
     if (rows.length === 0) continue;
     const inside = union.ids.map(circleOf);
@@ -450,7 +474,7 @@ export function layoutVenn(venn: Venn, ruler: Ruler): VennLayout {
   const placedCircles: PlacedCircle[] = venn.sets.map((s, i) => {
     const c = circles[i] as Circle;
     const out = { id: s.id, label: s.label, cx: c.cx + ox, cy: c.cy + oy, r: c.r };
-    items.push({ kind: 'circle', cx: out.cx, cy: out.cy, r: out.r, role: [`series-${(i % SERIES) + 1}--overlap`], data: { set: s.id } });
+    items.push({ kind: 'circle', cx: out.cx, cy: out.cy, r: out.r, role: [`series-${(i % SERIES) + 1}--overlap`], data: { set: s.id }, ...painted(paintOf(venn.styles, `set:${s.id}`)) });
     return out;
   });
   const labels: PlacedLabel[] = [];
@@ -458,10 +482,10 @@ export function layoutVenn(venn: Venn, ruler: Ruler): VennLayout {
     const label = { ...p.label, x: p.label.x + ox, y: p.label.y + oy };
     labels.push(label);
     for (const r of p.rows) {
-      items.push({ kind: 'text', x: r.x + ox, y: r.y + oy, text: r.row.text, anchor: 'middle', role: r.row.role, data: { region: p.label.key } });
+      items.push({ kind: 'text', x: r.x + ox, y: r.y + oy, text: r.row.text, anchor: 'middle', role: r.row.role, data: { region: p.label.key }, ...(r.row.paint === undefined ? {} : { paint: r.row.paint }) });
     }
   }
 
   const name = venn.accTitle ?? (venn.title === undefined ? `Venn diagram: ${venn.sets.length} sets` : `Venn diagram: ${venn.title}`);
-  return { scene: { width, height, title: name, items }, circles: placedCircles, labels, approximate: geo.approximate, notes };
+  return { scene: { width, height, title: name, items }, circles: placedCircles, labels, approximate: geo.approximate, notes, ...(venn.styles === undefined ? {} : { styles: venn.styles }) };
 }

@@ -1,3 +1,5 @@
+import { markPaint, textPaint } from '../render/paint.ts';
+import { paintOf } from '../style/book.ts';
 import type { Ruler } from '../metrics.ts';
 import { trimToOutline } from '../render/shapes.ts';
 import type { NodeShape, Point, Scene, SceneItem, SceneLine } from '../types.ts';
@@ -219,7 +221,7 @@ export function layoutBlock(model: BlockDiagram, ruler: Ruler, compact = false):
   const fit = u.terminal ? { dx: 0, dy: 0, width, height } : keepMargin(links, width, height, u);
   const shifted = fit.dx === 0 && fit.dy === 0 ? { blocks: placed, links } : shift(placed, links, fit.dx, fit.dy);
   const scene: Scene = { width: fit.width, height: fit.height, title: label, items: u.terminal ? [] : sceneItems(shifted.blocks, shifted.links, model, u) };
-  return { scene, width: fit.width, height: fit.height, blocks: shifted.blocks, links: shifted.links };
+  return { scene, width: fit.width, height: fit.height, blocks: shifted.blocks, links: shifted.links, ...(model.styles === undefined ? {} : { styles: model.styles }) };
 }
 
 /**
@@ -261,7 +263,8 @@ function sceneItems(blocks: readonly PlacedBlock[], links: readonly PlacedLink[]
   const depthOf = new Map(blocks.filter((g) => g.kind === 'group').map((g) => [g.id, g.depth] as const));
   if (model.title !== undefined) items.push({ kind: 'text', x: u.margin, y: u.margin + 9, text: model.title, anchor: 'start', role: ['title'] });
   for (const b of blocks.filter((g) => g.kind === 'group')) {
-    items.push({ kind: 'box', x: b.x, y: b.y, w: b.w, h: b.h, role: b.depth % 2 === 1 ? ['zone'] : ['zone', 'zone--plain'], data: { block: b.id } });
+    const paint = paintOf(model.styles, b.id);
+    items.push({ kind: 'box', x: b.x, y: b.y, w: b.w, h: b.h, role: b.depth % 2 === 1 ? ['zone'] : ['zone', 'zone--plain'], data: { block: b.id }, ...(paint === undefined ? {} : { paint }) });
   }
   for (const link of links) {
     if (link.invisible || link.points.length < 2) continue;
@@ -273,12 +276,18 @@ function sceneItems(blocks: readonly PlacedBlock[], links: readonly PlacedLink[]
     // A box in a filled zone turns white; one in a plain (white) zone keeps the box fill so it still shows.
     const inZone = b.parent !== undefined && (depthOf.get(b.parent) ?? 1) % 2 === 1;
     const role = ['box', ...(b.shape === 'round' ? ['box--round'] : []), ...(b.shape === 'diamond' ? ['box--decision'] : b.start ? ['box--start'] : []), ...(inZone ? ['box--in-zone'] : [])];
-    for (const item of shapeItems(b, role)) items.push({ ...item, data: { block: b.id, shape: b.shape } });
+    const paint = paintOf(model.styles, b.id);
+    // The first item is the outline, which takes the fill; the marks on it follow the colour of its stroke.
+    shapeItems(b, role).forEach((item, i) => {
+      const own = i === 0 ? paint : markPaint(paint);
+      items.push({ ...item, data: { block: b.id, shape: b.shape }, ...(own === undefined ? {} : { paint: own }) });
+    });
+    const onFace = paint === undefined ? {} : { paint: textPaint(paint) };
     const nameRole = ['name', ...(b.shape === 'diamond' ? ['on-decision'] : b.start ? ['on-start'] : [])];
     const centre = b.shape === 'arrow' ? arrowBody(b, b.heads ?? ['right']) : { x: b.x + b.w / 2, y: b.y + b.h / 2 + (b.shape === 'cylinder' ? 4 : 0) };
     b.lines.forEach((text, i) => {
       if (text === '') return;
-      items.push({ kind: 'text', x: centre.x, y: centre.y + (i - (b.lines.length - 1) / 2) * u.lineHeight, text, role: nameRole, data: { block: b.id } });
+      items.push({ kind: 'text', x: centre.x, y: centre.y + (i - (b.lines.length - 1) / 2) * u.lineHeight, text, role: nameRole, data: { block: b.id }, ...onFace });
     });
   }
   for (const link of links) {

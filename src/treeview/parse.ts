@@ -1,3 +1,4 @@
+import type { StyleNote, Styles } from '../types.ts';
 import { cellWidth } from '../metrics.ts';
 import { fail } from '../errors/fail.ts';
 
@@ -21,6 +22,8 @@ export interface TreeItem {
 
 export interface TreeView {
   items: TreeItem[];
+  /** The classes the source names besides `highlight`, each noted as not applied. */
+  styles?: Styles;
   /** Indent per level from `config.treeView.rowIndent`; set by the front-end, not by the parser. */
   rowIndent?: number;
   /** Icon settings of `config.treeView`; set by the front-end, not by the parser. */
@@ -192,5 +195,7 @@ export function parseTreeView(src: string): TreeView {
       line: row.no,
     });
   }
-  return { items };
+  // `highlight` is the one class a tree view knows; it has no way to define another.
+  const notes: StyleNote[] = items.flatMap((item) => item.classes.filter((name) => name !== 'highlight').map((name) => ({ line: item.line, text: `class '${name}' is not defined` })));
+  return { items, ...(notes.length === 0 ? {} : { styles: { nodes: {}, edges: {}, notes } }) };
 }

@@ -1666,6 +1666,9 @@ function readableOn(fill) {
   const own = best([COLORS["fg"]?.[0] ?? "#000000", COLORS["fg"]?.[1] ?? "#ffffff"]);
   return least(readColour(own)) >= READABLE ? own : best(["#000000", "#ffffff"]);
 }
+function readsOnBand(colour) {
+  return pair("lane").every((band) => contrast(over(colour, band), band) >= READABLE);
+}
 
 // src/render/paint.ts
 var FACES = new Set(["ursula-node-box", "ursula-note", "ursula-zone", "ursula-lane"]);
@@ -1688,10 +1691,28 @@ function textOn(paint) {
   const fill = paint.fill === undefined || paint.fill === "none" ? undefined : readColour(paint.fill);
   return fill === undefined ? undefined : readableOn(fill);
 }
+function onBand(paint) {
+  const colour = paint.color === undefined ? undefined : readColour(paint.color);
+  return colour !== undefined && readsOnBand(colour) ? paint.color : undefined;
+}
 function textCss(paint, onFill) {
-  const colour = onFill ? textOn(paint) : paint.color;
+  const colour = onFill ? textOn(paint) : onBand(paint);
   return join([colour === undefined ? undefined : `fill:${colour};fill-opacity:1`, paint.bold === undefined ? undefined : `font-weight:${paint.bold ? 700 : 400}`]);
 }
+function textPaint(paint) {
+  const color = textOn(paint);
+  return { ...color === undefined ? {} : { color }, ...paint.bold === undefined ? {} : { bold: paint.bold } };
+}
+function faceStyle(paint) {
+  return attr(paint === undefined ? "" : join([paint.fill === undefined ? undefined : `fill:${paint.fill}`, ...strokeCss(paint)]));
+}
+function lineStyle(paint) {
+  return attr(paint === undefined ? "" : join(strokeCss(paint)));
+}
+function textStyle(paint) {
+  return attr(paint === undefined ? "" : join([paint.color === undefined ? undefined : `fill:${paint.color};fill-opacity:1`, paint.bold === undefined ? undefined : `font-weight:${paint.bold ? 700 : 400}`]));
+}
+var attr = (css) => css === "" ? "" : ` style="${escapeXml(css)}"`;
 var ON_BAND = ' data-on="band"';
 function painted(svg, paint) {
   if (paint === undefined)
@@ -1930,6 +1951,17 @@ function readStyleStatement(book, statement, line, opts = {}) {
   else
     book.note(line, `${quote(text)} is not applied: it names no style`);
   return true;
+}
+function resolveBoxes(book, ids) {
+  return book.resolve({ direction: "TD", lanes: [], nodes: ids.map((id) => ({ id, title: "", lines: [], shape: "rect", lane: "" })), edges: [] });
+}
+var CSS_NAME = { fill: "fill", stroke: "stroke", strokeWidth: "stroke-width", dash: "stroke-dasharray" };
+function textOnly(paint, what) {
+  const dropped = Object.keys(CSS_NAME).filter((key) => paint[key] !== undefined).map((key) => `${quote(CSS_NAME[key])} is not applied to ${what}`);
+  return { paint: { ...paint.color === undefined ? {} : { color: paint.color }, ...paint.bold === undefined ? {} : { bold: paint.bold } }, dropped };
+}
+function orderedNotes(notes) {
+  return notes.filter((n, i) => notes.findIndex((o) => o.line === n.line && o.text === n.text) === i).sort((a, b) => a.line - b.line);
 }
 
 // src/layered/clearance.ts
@@ -17980,7 +18012,7 @@ ${row}`;
       return;
     }
     const text = stripComment(row);
-    if (quotes(text) % 2 === 1)
+    if (quotes(text) % 2 === 1 && !/^\s*(?:style|classDef|class|linkStyle)\s/.test(text))
       open = { text, line: n + 1 };
     else
       out.push({ text, line: n + 1 });
@@ -20390,7 +20422,7 @@ function boxSvg2(item) {
   const roles = item.role ?? ["box"];
   const rx = item.radius ?? rectRadius(roles);
   const round = rx === undefined ? "" : ` rx="${num(rx)}"`;
-  return `<rect class="${classOf(roles)}" x="${num(item.x)}" y="${num(item.y)}" width="${num(item.w)}" height="${num(item.h)}"${round}${dataAttrs(item.data)}/>`;
+  return `<rect class="${classOf(roles)}"${faceStyle(item.paint)} x="${num(item.x)}" y="${num(item.y)}" width="${num(item.w)}" height="${num(item.h)}"${round}${dataAttrs(item.data)}/>`;
 }
 function spanSvg(span) {
   const weight = span.weight === undefined ? "" : ` font-weight="${span.weight}"`;
@@ -20405,7 +20437,7 @@ function textSvg(item) {
   const turn = item.rotate === undefined ? "" : ` transform="rotate(${num(item.rotate)} ${num(item.x)} ${num(item.y)})"`;
   const body = item.spans === undefined ? escapeXml(item.text) : item.spans.map(spanSvg).join("");
   const centred = item.baseline === "alphabetic" ? "" : ' dominant-baseline="central"';
-  return `<text class="${classOf(roles, anchor)}" x="${num(item.x)}" y="${num(item.y)}"${centred}` + `${turn}${dataAttrs(item.data)}>${body}</text>`;
+  return `<text class="${classOf(roles, anchor)}"${textStyle(item.paint)} x="${num(item.x)}" y="${num(item.y)}"${centred}` + `${turn}${dataAttrs(item.data)}>${body}</text>`;
 }
 function arrowsOf(roles) {
   const variant = roles.includes("edge--accent") ? "accent" : roles.includes("edge--msg") ? "msg" : "edge";
@@ -20418,14 +20450,14 @@ function lineSvg(item) {
   const points = start ? trimStart(item.points, head) : item.points;
   const d = pathData(points, item.radius ?? SCENE_THEME.bend, end ? head : 0);
   const markers = `${start ? ` marker-start="url(#${markerId2(variant, "start")})"` : ""}${end ? ` marker-end="url(#${markerId2(variant, "end")})"` : ""}`;
-  return `<path class="${classOf(roles)}" d="${d}"${markers}${dataAttrs(item.data)}/>`;
+  return `<path class="${classOf(roles)}"${lineStyle(item.paint)} d="${d}"${markers}${dataAttrs(item.data)}/>`;
 }
 function pathSvg(item) {
-  return `<path class="${classOf(item.role)}" d="${item.d}"${dataAttrs(item.data)}/>`;
+  return `<path class="${classOf(item.role)}"${faceStyle(item.paint)} d="${item.d}"${dataAttrs(item.data)}/>`;
 }
 function circleSvg(item) {
   const r = item.role?.includes("port") === true ? num(SCENE_THEME.portRadius) : num(item.r);
-  return `<circle class="${classOf(item.role)}" cx="${num(item.cx)}" cy="${num(item.cy)}" r="${r}"${dataAttrs(item.data)}/>`;
+  return `<circle class="${classOf(item.role)}"${faceStyle(item.paint)} cx="${num(item.cx)}" cy="${num(item.cy)}" r="${r}"${dataAttrs(item.data)}/>`;
 }
 function itemSvg(item) {
   switch (item.kind) {
@@ -25559,6 +25591,7 @@ function readNode2(content, line) {
 function parseMindmap(src) {
   const rows = src.split(/\r?\n/);
   let root;
+  const notes = [];
   let headerSeen = false;
   const acc = createAccessibilityReader();
   const stack = [];
@@ -25578,6 +25611,11 @@ function parseMindmap(src) {
     }
     if (acc.read(s))
       continue;
+    if (s.startsWith(":::")) {
+      for (const name of s.slice(3).split(/\s+/u))
+        if (name !== "")
+          notes.push({ line: lineNo, text: `class '${name}' is not defined` });
+    }
     if (s.startsWith("::icon(") || s.startsWith(":::"))
       continue;
     let content = raw;
@@ -25595,6 +25633,9 @@ ${(rows[m] ?? "").trim()}`;
       n = m;
     }
     const indent = raw.length - raw.trimStart().length;
+    for (const name of /\s*:::([^\]})"`]*)$/u.exec(content.trim())?.[1]?.split(/\s+/u) ?? [])
+      if (name !== "")
+        notes.push({ line: lineNo, text: `class '${name}' is not defined` });
     const read = readNode2(content, lineNo);
     const node = { ...read, line: lineNo, children: [] };
     while (stack.length > 0 && (stack[stack.length - 1]?.indent ?? -1) >= indent)
@@ -25613,7 +25654,7 @@ ${(rows[m] ?? "").trim()}`;
     fail2('A mindmap starts with "mindmap".', 1, "header");
   if (root === undefined)
     fail2("A mindmap needs a root node.", rows.length, "empty");
-  return { root, ...acc.title === undefined ? {} : { accTitle: acc.title } };
+  return { root, ...acc.title === undefined ? {} : { accTitle: acc.title }, ...notes.length === 0 ? {} : { styles: { nodes: {}, edges: {}, notes } } };
 }
 
 // src/mindmap/text.ts
@@ -25658,7 +25699,7 @@ var mindmapFrontEnd = {
   },
   json(src, mode, opts) {
     const { map, layout } = layoutOf(src, opts, mode);
-    return { mindmap: map, ...layout };
+    return { mindmap: map, ...layout, ...map.styles === undefined ? {} : { styles: map.styles } };
   }
 };
 registerFrontEnd(mindmapFrontEnd);
@@ -25711,8 +25752,9 @@ function stripComment3(line) {
   const at = line.indexOf("%%");
   return at < 0 ? line : line.slice(0, at);
 }
+var PAINT_KEY = { color: "fill", "stroke-color": "stroke", "stroke-width": "stroke-width" };
 function parseStyle(text, line) {
-  const out = { ignoredKeys: [] };
+  const out = { paint: {}, dropped: [] };
   for (const part of text.split(",")) {
     const piece = part.trim();
     if (piece === "")
@@ -25729,10 +25771,13 @@ function parseStyle(text, line) {
       if (m === null)
         fail2(`radius must be a number, got "${value}".`, line);
       out.radius = Number(m[1]);
-    } else if (key === "color" && /^#[0-9a-f]{3}(?:[0-9a-f]{3})?$/iu.test(value)) {
-      out.color = value;
     } else {
-      out.ignoredKeys.push(key);
+      if (key === "color" && /^#[0-9a-f]{3}(?:[0-9a-f]{3})?$/iu.test(value))
+        out.color = value;
+      const read = readDeclarations(`${PAINT_KEY[key]}:${value}`);
+      out.paint = { ...out.paint, ...read.paint };
+      for (const text of read.dropped)
+        out.dropped.push(text.replace(`'${PAINT_KEY[key]}:`, `'${key}:`));
     }
   }
   return out;
@@ -25762,6 +25807,9 @@ function parseQuadrant(src, opts = {}) {
   const chart = { quadrants: ["", "", "", ""], points: [], ignored: [] };
   const classRadius = new Map;
   const classColor = new Map;
+  const classPaint = new Map;
+  const notes = [];
+  let styled = false;
   const pointClass = [];
   let n = 0;
   if (opts.heading !== undefined)
@@ -25823,23 +25871,29 @@ function parseQuadrant(src, opts = {}) {
       chart.quadrants[Number(m[1]) - 1] = unquote4(m[2] ?? "");
     } else if ((m = /^classDef\s+([A-Za-z_][\w-]*)\s+(.+)$/u.exec(s)) !== null) {
       const style = parseStyle(m[2] ?? "", lineNo);
-      for (const k of style.ignoredKeys)
-        ignored.add(`classDef ${k}`);
+      for (const text of style.dropped)
+        notes.push({ line: lineNo, text });
+      styled = true;
       classRadius.set(m[1] ?? "", style.radius);
       classColor.set(m[1] ?? "", style.color);
+      classPaint.set(m[1] ?? "", style.paint);
     } else if ((m = POINT.exec(s)) !== null) {
       const x = Number(m[3]);
       const y = Number(m[4]);
       if (x < 0 || x > 1 || y < 0 || y > 1)
         fail2(`Coordinates must be between 0 and 1, got [${m[3]}, ${m[4]}].`, lineNo);
       const style = parseStyle(m[5] ?? "", lineNo);
-      for (const k of style.ignoredKeys)
-        ignored.add(`point ${k}`);
+      for (const text of style.dropped)
+        notes.push({ line: lineNo, text });
+      if ((m[5] ?? "").trim() !== "" || m[2] !== undefined)
+        styled = true;
       const point = { name: unquote4(m[1] ?? ""), x, y, xText: m[3] ?? "", yText: m[4] ?? "", line: lineNo };
       if (style.radius !== undefined)
         point.radius = style.radius;
       if (style.color !== undefined)
         point.color = style.color;
+      if (Object.keys(style.paint).length > 0)
+        point.paint = style.paint;
       chart.points.push(point);
       pointClass.push(m[2]);
     } else {
@@ -25855,13 +25909,20 @@ function parseQuadrant(src, opts = {}) {
       if (r !== undefined)
         p.radius = r;
     }
-    if (p.color === undefined && cls !== undefined) {
+    if (p.color === undefined && p.paint?.fill === undefined && cls !== undefined) {
       const c = classColor.get(cls);
       if (c !== undefined)
         p.color = c;
     }
+    if (cls !== undefined && !classRadius.has(cls))
+      notes.push({ line: p.line, text: `class '${cls}' is not defined` });
+    const paint = { ...cls === undefined ? undefined : classPaint.get(cls), ...p.paint };
+    if (Object.keys(paint).length > 0)
+      p.paint = paint;
   });
   chart.ignored = [...ignored];
+  if (styled)
+    chart.styles = { nodes: {}, edges: {}, notes: orderedNotes(notes) };
   return chart;
 }
 function quadrantOf(x, y) {
@@ -25956,7 +26017,7 @@ function layoutQuadrant(chart, ruler) {
   const dots = chart.points.map((p) => ({
     cx: plotX + p.x * plotW,
     cy: bottom - p.y * plotH,
-    r: p.radius ?? SCENE_THEME.dotRadius
+    r: (p.radius ?? SCENE_THEME.dotRadius) + (p.paint?.strokeWidth ?? 0) / 2
   }));
   const obstacles = [
     { x: plotX + zw, y: top, w: ZONE_GAP3, h: plotH },
@@ -25990,16 +26051,17 @@ function layoutQuadrant(chart, ruler) {
       y: p.y,
       cx: d.cx,
       cy: d.cy,
-      r: d.r,
+      r: p.radius ?? SCENE_THEME.dotRadius,
       quadrant: quadrantOf(p.x, p.y),
       label: { ...rect, side, text: p.name },
       crowded: chosen === undefined
     });
   });
   for (const q of placed) {
-    const color = chart.points[placed.indexOf(q)]?.color;
+    const point = chart.points[placed.indexOf(q)];
+    const color = point?.color;
     const role = color === undefined ? ["mark-dot"] : [`series-${nearestSeries(color, { skipFirst: true })}--dot`];
-    items.push({ kind: "circle", cx: q.cx, cy: q.cy, r: q.r, role, data: { name: q.name } });
+    items.push({ kind: "circle", cx: q.cx, cy: q.cy, r: q.r, role, data: { name: q.name }, ...point?.paint === undefined ? {} : { paint: point.paint } });
   }
   for (const q of placed) {
     const l = q.label;
@@ -26010,7 +26072,7 @@ function layoutQuadrant(chart, ruler) {
   }
   items.unshift({ kind: "box", x: 16, y: 16, w: width - 32, h: height - 32, role: ["panel"] });
   const scene = { width, height, title: chart.accTitle ?? chart.title ?? "Quadrant chart", items };
-  return { scene, plot, zones, points: placed, ignored: chart.ignored };
+  return { scene, plot, zones, points: placed, ignored: chart.ignored, ...chart.styles === undefined ? {} : { styles: chart.styles } };
 }
 
 // src/quadrant/text.ts
@@ -26020,7 +26082,7 @@ function quadrantTextSpans(chart, maxWidth) {
   const rows = chart.points.map((p) => {
     const q = quadrantOf(p.x, p.y);
     const named = chart.quadrants[q - 1] ?? "";
-    return { name: p.name, x: p.xText, y: p.yText, quadrant: named === "" ? `quadrant-${q}` : named };
+    return { styled: p.paint !== undefined, name: p.name, x: p.xText, y: p.yText, quadrant: named === "" ? `quadrant-${q}` : named };
   });
   const xW = Math.max(0, ...rows.map((r) => cellWidth(r.x)));
   const yW = Math.max(0, ...rows.map((r) => cellWidth(r.y)));
@@ -26043,7 +26105,7 @@ function quadrantTextSpans(chart, maxWidth) {
   const gap = " ".repeat(GAP);
   for (const r of rows) {
     const name = cut2(r.name, nameW);
-    lines.push(trimEndSpans(spansOf([name, "bold"], padEnd("", nameW - cellWidth(name)), gap, padStart(r.x, xW), gap, padStart(r.y, yW), gap, [cut2(r.quadrant, quadW), "dim"])));
+    lines.push(trimEndSpans(spansOf([name, r.styled ? "accent-bold" : "bold"], padEnd("", nameW - cellWidth(name)), gap, padStart(r.x, xW), gap, padStart(r.y, yW), gap, [cut2(r.quadrant, quadW), "dim"])));
   }
   return lines;
 }
@@ -27607,7 +27669,7 @@ function layoutBlock(model, ruler, compact = false) {
   const fit = u.terminal ? { dx: 0, dy: 0, width, height } : keepMargin(links, width, height, u);
   const shifted = fit.dx === 0 && fit.dy === 0 ? { blocks: placed, links } : shift3(placed, links, fit.dx, fit.dy);
   const scene = { width: fit.width, height: fit.height, title: label, items: u.terminal ? [] : sceneItems(shifted.blocks, shifted.links, model, u) };
-  return { scene, width: fit.width, height: fit.height, blocks: shifted.blocks, links: shifted.links };
+  return { scene, width: fit.width, height: fit.height, blocks: shifted.blocks, links: shifted.links, ...model.styles === undefined ? {} : { styles: model.styles } };
 }
 function keepMargin(links, width, height, u) {
   const xs = [];
@@ -27644,7 +27706,8 @@ function sceneItems(blocks, links, model, u) {
   if (model.title !== undefined)
     items.push({ kind: "text", x: u.margin, y: u.margin + 9, text: model.title, anchor: "start", role: ["title"] });
   for (const b of blocks.filter((g) => g.kind === "group")) {
-    items.push({ kind: "box", x: b.x, y: b.y, w: b.w, h: b.h, role: b.depth % 2 === 1 ? ["zone"] : ["zone", "zone--plain"], data: { block: b.id } });
+    const paint = paintOf(model.styles, b.id);
+    items.push({ kind: "box", x: b.x, y: b.y, w: b.w, h: b.h, role: b.depth % 2 === 1 ? ["zone"] : ["zone", "zone--plain"], data: { block: b.id }, ...paint === undefined ? {} : { paint } });
   }
   for (const link of links) {
     if (link.invisible || link.points.length < 2)
@@ -27656,14 +27719,18 @@ function sceneItems(blocks, links, model, u) {
   for (const b of blocks.filter((g) => g.kind === "node")) {
     const inZone = b.parent !== undefined && (depthOf.get(b.parent) ?? 1) % 2 === 1;
     const role = ["box", ...b.shape === "round" ? ["box--round"] : [], ...b.shape === "diamond" ? ["box--decision"] : b.start ? ["box--start"] : [], ...inZone ? ["box--in-zone"] : []];
-    for (const item of shapeItems(b, role))
-      items.push({ ...item, data: { block: b.id, shape: b.shape } });
+    const paint = paintOf(model.styles, b.id);
+    shapeItems(b, role).forEach((item, i) => {
+      const own = i === 0 ? paint : markPaint(paint);
+      items.push({ ...item, data: { block: b.id, shape: b.shape }, ...own === undefined ? {} : { paint: own } });
+    });
+    const onFace = paint === undefined ? {} : { paint: textPaint(paint) };
     const nameRole = ["name", ...b.shape === "diamond" ? ["on-decision"] : b.start ? ["on-start"] : []];
     const centre = b.shape === "arrow" ? arrowBody(b, b.heads ?? ["right"]) : { x: b.x + b.w / 2, y: b.y + b.h / 2 + (b.shape === "cylinder" ? 4 : 0) };
     b.lines.forEach((text, i) => {
       if (text === "")
         return;
-      items.push({ kind: "text", x: centre.x, y: centre.y + (i - (b.lines.length - 1) / 2) * u.lineHeight, text, role: nameRole, data: { block: b.id } });
+      items.push({ kind: "text", x: centre.x, y: centre.y + (i - (b.lines.length - 1) / 2) * u.lineHeight, text, role: nameRole, data: { block: b.id }, ...onFace });
     });
   }
   for (const link of links) {
@@ -27841,6 +27908,7 @@ function parseBlock(src, heading) {
   const byId = new Map;
   const links = [];
   const ignored = [];
+  const book = styleBook();
   let headerSeen = false;
   let anonymous = 0;
   const current = () => stack[stack.length - 1];
@@ -27906,7 +27974,8 @@ function parseBlock(src, heading) {
       continue;
     }
     if (IGNORED3.test(s)) {
-      ignored.push(s);
+      if (!readStyleStatement(book, s, line, { classStatement: true }))
+        ignored.push(s);
       continue;
     }
     const open = /^block(?::([\p{L}\p{N}_]+))?(?::(\d+))?$/u.exec(s);
@@ -27965,13 +28034,15 @@ function parseBlock(src, heading) {
         fail4(`The link names "${end}", which is not a block.`, link.line, "link");
     }
   }
+  const styles = resolveBoxes(book, [...byId.keys()]);
   return {
     ...heading === undefined ? {} : { title: heading },
     ...acc.title === undefined || acc.title === "" ? {} : { accTitle: acc.title },
     ...root.columns === undefined ? {} : { columns: root.columns },
     children: root.children,
     links,
-    ignored
+    ignored,
+    ...styles === undefined ? {} : { styles }
   };
 }
 
@@ -28097,7 +28168,7 @@ function drawMarks(c, b) {
     default:
   }
 }
-function drawBlock(c, b) {
+function drawBlock(c, b, styled) {
   drawFrame(c, b, glyphsOf(b), false);
   drawMarks(c, b);
   const first = b.y + 1 + (b.shape === "cylinder" ? 1 : 0);
@@ -28106,7 +28177,7 @@ function drawBlock(c, b) {
     if (line === "")
       return;
     const w = cellWidth(line);
-    c.text(b.x + 1 + Math.max(0, Math.floor((room - w) / 2)), first + i, line, "bold");
+    c.text(b.x + 1 + Math.max(0, Math.floor((room - w) / 2)), first + i, line, styled ? "accent-bold" : "bold");
   });
 }
 function cellOf2(p, block, isEnd) {
@@ -28185,7 +28256,7 @@ function render(layout) {
     drawFrame(c, g, glyphsOf(g), true);
   drawLinks(c, layout.links, byId);
   for (const b of layout.blocks.filter((n) => n.kind === "node"))
-    drawBlock(c, b);
+    drawBlock(c, b, paintOf(layout.styles, b.id) !== undefined);
   drawChips(c, layout.links);
   return c.trimmed();
 }
@@ -28210,7 +28281,8 @@ function outline2(model, maxWidth) {
   const lines = [];
   if (model.title !== undefined)
     lines.push(spansOf([model.title, "bold"]), []);
-  const label = (item) => item.kind === "space" ? spansOf(["·".repeat(Math.min(item.span, 3)), "dim"]) : item.kind === "group" ? spansOf(["[", "dim"], [item.id, "bold"], ["]", "dim"]) : spansOf([item.lines.join(" "), "bold"], [item.span > 1 ? ` x${item.span}` : "", "dim"]);
+  const name = (id) => paintOf(model.styles, id) === undefined ? "bold" : "accent-bold";
+  const label = (item) => item.kind === "space" ? spansOf(["·".repeat(Math.min(item.span, 3)), "dim"]) : item.kind === "group" ? spansOf(["[", "dim"], [item.id, name(item.id)], ["]", "dim"]) : spansOf([item.lines.join(" "), name(item.id)], [item.span > 1 ? ` x${item.span}` : "", "dim"]);
   const walk = (children, columns, depth) => {
     const perRow = [[]];
     let used = 0;
@@ -34195,7 +34267,8 @@ function parseTreeView(src) {
       line: row.no
     });
   }
-  return { items };
+  const notes = items.flatMap((item) => item.classes.filter((name) => name !== "highlight").map((name) => ({ line: item.line, text: `class '${name}' is not defined` })));
+  return { items, ...notes.length === 0 ? {} : { styles: { nodes: {}, edges: {}, notes } } };
 }
 
 // src/treeview/text.ts
@@ -34274,7 +34347,7 @@ var treeViewFrontEnd = {
   },
   json(src, mode, opts) {
     const tree = read3(src, opts.config);
-    return { tree, ...layoutTreeView(tree, mode === "text" ? cellRuler() : pixelRuler()) };
+    return { tree, ...layoutTreeView(tree, mode === "text" ? cellRuler() : pixelRuler()), ...tree.styles === undefined ? {} : { styles: tree.styles } };
   }
 };
 registerFrontEnd(treeViewFrontEnd);
@@ -35303,7 +35376,22 @@ function besideUseCases(column) {
 }
 
 // src/treemap/model.ts
+var styleKey = (n) => String(n.line);
 var isLeaf = (n) => n.value !== undefined;
+function paintsOf(map) {
+  const found = new Map;
+  const walk = (nodes, inherited) => {
+    for (const n of nodes) {
+      const own = paintOf(map.styles, styleKey(n));
+      const paint = inherited === undefined ? own : { ...inherited, ...own };
+      if (paint !== undefined)
+        found.set(n, paint);
+      walk(n.children, paint);
+    }
+  };
+  walk(map.roots, undefined);
+  return found;
+}
 function total2(n) {
   return n.value ?? n.children.reduce((sum, c) => sum + total2(c), 0);
 }
@@ -35446,12 +35534,13 @@ function layoutTreemap(map, ruler) {
     cx += w + GROUP_GAP2;
   });
   const areaError = Math.max(0, ...raw.tiles.map((t) => Math.abs(t.w * t.h / (k * valueOf(t.node)) - 1)));
+  const paints = paintsOf(map);
   const tiles = raw.tiles.map((t) => {
     const value = valueOf(t.node);
     const valueText = fmt(value);
     const label = t.node.node.label;
     const room = t.w - 2 * TILE_PAD;
-    const base = { x: t.x, y: t.y, w: t.w, h: t.h, label, value, valueText, series: t.node.series, ...t.node.node.cls === undefined ? {} : { cls: t.node.node.cls } };
+    const base = { x: t.x, y: t.y, w: t.w, h: t.h, label, value, valueText, series: t.node.series, ...t.node.node.cls === undefined ? {} : { cls: t.node.node.cls }, ...paints.has(t.node.node) ? { paint: paints.get(t.node.node) } : {} };
     const both = t.h >= 2 * TILE_PAD + NAME_H + VALUE_H2 && nameW(label) <= room && valueW(valueText) <= room;
     if (both)
       return { ...base, nameShown: label, valueShown: valueText };
@@ -35486,17 +35575,19 @@ function layoutTreemap(map, ruler) {
       w: t.w,
       h: t.h,
       role: ["tile", `series-${t.series}--tint`],
-      data: { label: t.label, value: t.valueText, ...t.cls === undefined ? {} : { class: t.cls } }
+      data: { label: t.label, value: t.valueText, ...t.cls === undefined ? {} : { class: t.cls } },
+      ...t.paint === undefined ? {} : { paint: t.paint }
     });
+    const onTile = t.paint === undefined ? {} : { paint: textPaint(t.paint) };
     if (t.nameShown !== undefined) {
-      items.push({ kind: "text", x: t.x + TILE_PAD, y: t.y + NAME_BASE, text: t.nameShown, anchor: "start", role: ["name"], baseline: "alphabetic" });
+      items.push({ kind: "text", x: t.x + TILE_PAD, y: t.y + NAME_BASE, text: t.nameShown, anchor: "start", role: ["name"], baseline: "alphabetic", ...onTile });
     }
     if (t.valueShown !== undefined) {
-      items.push({ kind: "text", x: t.x + TILE_PAD, y: t.y + NAME_BASE + VALUE_STEP, text: t.valueShown, anchor: "start", role: ["value", "value--plain"], baseline: "alphabetic" });
+      items.push({ kind: "text", x: t.x + TILE_PAD, y: t.y + NAME_BASE + VALUE_STEP, text: t.valueShown, anchor: "start", role: ["value", "value--plain"], baseline: "alphabetic", ...onTile });
     }
   }
   const label = map.accTitle ?? (map.title !== undefined ? `Treemap: ${map.title}` : root !== undefined ? `Treemap: ${root.label}` : `Treemap: ${tiles.length} leaves`);
-  return { scene: { width, height, title: label, items }, tiles, groups, areaError };
+  return { scene: { width, height, title: label, items }, tiles, groups, areaError, ...map.styles === undefined ? {} : { styles: map.styles } };
 }
 
 // src/treemap/parse.ts
@@ -35531,6 +35622,8 @@ function parseTreemap(src, heading, config) {
   const rows = src.split(/\r?\n/).map((r) => r.replace(/\t/gu, "    "));
   const roots = [];
   const classDefs = {};
+  const book = styleBook();
+  const lines = [];
   const stack = [];
   let headerSeen = false;
   let title;
@@ -35580,6 +35673,7 @@ function parseTreemap(src, heading, config) {
     const def = CLASS_DEF2.exec(s);
     if (def !== null) {
       classDefs[def[1] ?? ""] = def[2] ?? "";
+      book.define(def[1] ?? "", def[2] ?? "", lineNo);
       continue;
     }
     const m = NODE.exec(s);
@@ -35597,8 +35691,11 @@ function parseTreemap(src, heading, config) {
         fail2(`"${label}" has the value ${m[3]}; values must be greater than zero.`, lineNo, "value");
       node.value = value;
     }
-    if (m[4] !== undefined)
+    if (m[4] !== undefined) {
       node.cls = m[4];
+      book.assign([styleKey(node)], [m[4]], lineNo);
+    }
+    lines.push(styleKey(node));
     const indent = raw.length - raw.trimStart().length;
     while (stack.length > 0 && (stack[stack.length - 1]?.indent ?? -1) >= indent)
       stack.pop();
@@ -35624,6 +35721,7 @@ function parseTreemap(src, heading, config) {
   check(roots);
   if (roots.length === 0)
     fail2("A treemap needs at least one node.", rows.length, "empty");
+  const styles = resolveBoxes(book, lines);
   const settings = { ...readTreemapConfig(config), ...init };
   const shownTitle = title ?? (heading !== undefined && heading !== "" ? heading : undefined);
   return {
@@ -35631,6 +35729,7 @@ function parseTreemap(src, heading, config) {
     ...acc.title === undefined ? {} : { accTitle: acc.title },
     roots,
     classDefs,
+    ...styles === undefined ? {} : { styles },
     valueFormat: settings.valueFormat ?? ",",
     ...settings.diagramPadding === undefined ? {} : { diagramPadding: settings.diagramPadding }
   };
@@ -35640,11 +35739,12 @@ function parseTreemap(src, heading, config) {
 function treemapTextSpans(map, maxWidth) {
   const fmt = makeFormatter(map.valueFormat);
   const rows = [];
+  const paints = paintsOf(map);
   const walk = (nodes, lead, top) => {
     nodes.forEach((n, i) => {
       const last = i === nodes.length - 1;
       const prefix = top ? "" : `${lead}${last ? "└── " : "├── "}`;
-      rows.push({ prefix, label: n.label, value: fmt(total2(n)), group: n.children.length > 0 });
+      rows.push({ prefix, label: n.label, value: fmt(total2(n)), group: n.children.length > 0, styled: paints.has(n) });
       walk(n.children, top ? "" : `${lead}${last ? "    " : "│   "}`, false);
     });
   };
@@ -35654,7 +35754,7 @@ function treemapTextSpans(map, maxWidth) {
   const cap = maxWidth === undefined ? natural : Math.max(1, Math.min(natural, maxWidth - 2 - valueW));
   const lines = rows.map((r) => {
     const label = cut2(r.label, Math.max(1, cap - cellWidth(r.prefix)));
-    return spansOf([r.prefix, "dim"], [label, r.group ? "bold" : "normal"], `${padEnd("", cap - cellWidth(r.prefix + label))}  ${padStart(r.value, valueW)}`);
+    return spansOf([r.prefix, "dim"], [label, r.styled ? "accent-bold" : r.group ? "bold" : "normal"], `${padEnd("", cap - cellWidth(r.prefix + label))}  ${padStart(r.value, valueW)}`);
   });
   const head = map.title === undefined ? [] : [spansOf([maxWidth === undefined ? map.title : cut2(map.title, maxWidth), "bold"])];
   return [...head, ...lines];
@@ -36001,24 +36101,37 @@ function placeBlock(block, ruler, notes) {
   const w = Math.max(...placed.map((p) => p.w));
   return { rows: placed, label: { key: block.key, x: Math.round(x), y: Math.round(y), w, h, lines: rows.map((r) => r.text), fits } };
 }
+function wordsOn(paint) {
+  if (paint === undefined)
+    return;
+  const fill = paint.fill === undefined || paint.fill === "none" ? undefined : readColour(paint.fill);
+  if (fill === undefined)
+    return textPaint(paint);
+  const thin = { ...fill, a: fill.a * Number(SCENE_THEME.metrics["overlap"]) };
+  return textPaint({ ...paint, fill: `rgba(${thin.r},${thin.g},${thin.b},${thin.a})` });
+}
 function layoutVenn(venn, ruler) {
   const geo = arrange2(venn);
   const { circles } = geo;
-  const notes = [...geo.notes, ...venn.ignored.map((i) => `Ignored: ${i}`)];
+  const notes = [...geo.notes];
+  const painted = (paint) => paint === undefined || Object.keys(paint).length === 0 ? {} : { paint };
+  const textOf = (id, around) => painted({ ...around, ...paintOf(venn.styles, `text:${id}`) });
   const circleOf = (id) => circles[venn.sets.findIndex((s) => s.id === id)];
   const blocks = [];
   for (const set of venn.sets) {
     const me = circleOf(set.id);
+    const onSet = wordsOn(paintOf(venn.styles, `set:${set.id}`));
     const rows = [
-      { text: set.label, role: ["name"], font: "title" },
-      ...set.texts.map((t) => ({ text: t.label, role: ["sub"], font: "line" }))
+      { text: set.label, role: ["name"], font: "title", ...painted(onSet) },
+      ...set.texts.map((t) => ({ text: t.label, role: ["sub"], font: "line", ...textOf(t.id, onSet) }))
     ];
     blocks.push({ key: `set:${set.id}`, rows, region: { inside: [me], outside: venn.sets.filter((s) => s.id !== set.id).map((s) => circleOf(s.id)) }, home: me });
   }
   for (const union of venn.unions) {
+    const onUnion = paintOf(venn.styles, `union:${union.ids.join(",")}`);
     const rows = [
-      ...union.label === undefined ? [] : [{ text: union.label, role: ["body", "middle"], font: "line" }],
-      ...union.texts.map((t) => ({ text: t.label, role: ["sub"], font: "line" }))
+      ...union.label === undefined ? [] : [{ text: union.label, role: ["body", "middle"], font: "line", ...painted(onUnion) }],
+      ...union.texts.map((t) => ({ text: t.label, role: ["sub"], font: "line", ...textOf(t.id, onUnion) }))
     ];
     if (rows.length === 0)
       continue;
@@ -36060,7 +36173,7 @@ function layoutVenn(venn, ruler) {
   const placedCircles = venn.sets.map((s, i) => {
     const c = circles[i];
     const out = { id: s.id, label: s.label, cx: c.cx + ox, cy: c.cy + oy, r: c.r };
-    items.push({ kind: "circle", cx: out.cx, cy: out.cy, r: out.r, role: [`series-${i % SERIES8 + 1}--overlap`], data: { set: s.id } });
+    items.push({ kind: "circle", cx: out.cx, cy: out.cy, r: out.r, role: [`series-${i % SERIES8 + 1}--overlap`], data: { set: s.id }, ...painted(paintOf(venn.styles, `set:${s.id}`)) });
     return out;
   });
   const labels = [];
@@ -36068,11 +36181,11 @@ function layoutVenn(venn, ruler) {
     const label = { ...p.label, x: p.label.x + ox, y: p.label.y + oy };
     labels.push(label);
     for (const r of p.rows) {
-      items.push({ kind: "text", x: r.x + ox, y: r.y + oy, text: r.row.text, anchor: "middle", role: r.row.role, data: { region: p.label.key } });
+      items.push({ kind: "text", x: r.x + ox, y: r.y + oy, text: r.row.text, anchor: "middle", role: r.row.role, data: { region: p.label.key }, ...r.row.paint === undefined ? {} : { paint: r.row.paint } });
     }
   }
   const name = venn.accTitle ?? (venn.title === undefined ? `Venn diagram: ${venn.sets.length} sets` : `Venn diagram: ${venn.title}`);
-  return { scene: { width, height, title: name, items }, circles: placedCircles, labels, approximate: geo.approximate, notes };
+  return { scene: { width, height, title: name, items }, circles: placedCircles, labels, approximate: geo.approximate, notes, ...venn.styles === undefined ? {} : { styles: venn.styles } };
 }
 
 // src/venn/parse.ts
@@ -36180,33 +36293,49 @@ function parseVenn(src, heading) {
     fail2('A Venn diagram starts with "venn-beta".', 1, "header");
   if (sets.length === 0)
     fail2("A Venn diagram needs at least one set.", rows.length, "empty");
-  const ignored = [];
+  const painted = {};
+  const notes = [];
   for (const { ids, props, line } of styleLines) {
     for (const id of ids) {
       if (!sets.some((x) => x.id === id) && !texts.has(id) && ids.length === 1)
         fail2(`The style names "${id}", which is no set, union or text node.`, line, "reference");
     }
-    ignored.push(`style ${ids.join(",")} ${props.trim()}`);
+    const read = readDeclarations(props.replace(/;\s*$/u, ""));
+    for (const text of read.dropped)
+      notes.push({ line, text });
+    const only = ids[0];
+    const union = ids.length === 1 ? undefined : unions.find((u) => u.ids.length === ids.length && ids.every((id) => u.ids.includes(id)));
+    const key = ids.length > 1 ? union === undefined ? undefined : `union:${union.ids.join(",")}` : sets.some((x) => x.id === only) ? `set:${only}` : `text:${only}`;
+    if (key === undefined) {
+      notes.push({ line, text: `nothing named '${ids.join(",")}' to style` });
+      continue;
+    }
+    const taken = key.startsWith("set:") ? { paint: read.paint, dropped: [] } : textOnly(read.paint, key.startsWith("union:") ? "an overlap" : "a text");
+    for (const text of taken.dropped)
+      notes.push({ line, text });
+    painted[key] = { ...painted[key] ?? {}, ...taken.paint };
   }
+  const styles = styleLines.length === 0 ? undefined : { nodes: Object.fromEntries(Object.entries(painted).filter(([, p]) => Object.keys(p).length > 0)), edges: {}, notes: orderedNotes(notes) };
   const finalTitle = title ?? (heading !== undefined && heading !== "" ? heading : undefined);
-  return { ...finalTitle === undefined ? {} : { title: finalTitle }, ...acc.title === undefined || acc.title === "" ? {} : { accTitle: acc.title }, sets, unions, ignored };
+  return { ...finalTitle === undefined ? {} : { title: finalTitle }, ...acc.title === undefined || acc.title === "" ? {} : { accTitle: acc.title }, sets, unions, ...styles === undefined ? {} : { styles } };
 }
 
 // src/venn/text.ts
 function vennTextSpans(venn, maxWidth) {
   const nameOf = (id) => venn.sets.find((s) => s.id === id)?.label ?? id;
   const rows = [];
+  const styled = (key) => paintOf(venn.styles, key) !== undefined;
   const texts = (list) => {
     for (const t of list)
-      rows.push([spansOf(["  " + t.label, "dim"]), ""]);
+      rows.push([spansOf(["  " + t.label, styled(`text:${t.id}`) ? "accent-bold" : "dim"]), ""]);
   };
   for (const set of venn.sets) {
-    rows.push([spansOf([set.label, "bold"]), set.sizeText ?? ""]);
+    rows.push([spansOf([set.label, styled(`set:${set.id}`) ? "accent-bold" : "bold"]), set.sizeText ?? ""]);
     texts(set.texts);
   }
   for (const u of venn.unions) {
     const sets = u.ids.map(nameOf).join(" ∩ ");
-    rows.push([spansOf(sets, u.label === undefined ? "" : ` : ${u.label}`), u.sizeText ?? ""]);
+    rows.push([spansOf(sets, u.label === undefined ? "" : " : ", [u.label ?? "", styled(`union:${u.ids.join(",")}`) ? "accent-bold" : "normal"]), u.sizeText ?? ""]);
     texts(u.texts);
   }
   const text = (row) => row.map((s) => s.text).join("");

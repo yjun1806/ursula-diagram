@@ -2,6 +2,8 @@ import type { FrontValue } from '../front-matter.ts';
 import { createAccessibilityReader } from '../front/accessibility.ts';
 import { configSection } from '../front/options.ts';
 import { fail } from '../errors/fail.ts';
+import { resolveBoxes, styleBook } from '../style/book.ts';
+import { styleKey } from './model.ts';
 import type { TreeNode, Treemap } from './model.ts';
 
 const HEADERS = new Set(['treemap-beta', 'treemap']);
@@ -50,6 +52,8 @@ export function parseTreemap(src: string, heading?: string, config?: Record<stri
   const rows = src.split(/\r?\n/).map((r) => r.replace(/\t/gu, '    '));
   const roots: TreeNode[] = [];
   const classDefs: Record<string, string> = {};
+  const book = styleBook();
+  const lines: string[] = [];
   const stack: Open[] = [];
   let headerSeen = false;
   let title: string | undefined;
@@ -97,6 +101,7 @@ export function parseTreemap(src: string, heading?: string, config?: Record<stri
     const def = CLASS_DEF.exec(s);
     if (def !== null) {
       classDefs[def[1] ?? ''] = def[2] ?? '';
+      book.define(def[1] ?? '', def[2] ?? '', lineNo);
       continue;
     }
 
@@ -113,7 +118,11 @@ export function parseTreemap(src: string, heading?: string, config?: Record<stri
       if (value <= 0) fail(`"${label}" has the value ${m[3]}; values must be greater than zero.`, lineNo, 'value');
       node.value = value;
     }
-    if (m[4] !== undefined) node.cls = m[4];
+    if (m[4] !== undefined) {
+      node.cls = m[4];
+      book.assign([styleKey(node)], [m[4]], lineNo);
+    }
+    lines.push(styleKey(node));
 
     const indent = raw.length - raw.trimStart().length;
     while (stack.length > 0 && (stack[stack.length - 1]?.indent ?? -1) >= indent) stack.pop();
@@ -136,6 +145,7 @@ export function parseTreemap(src: string, heading?: string, config?: Record<stri
   check(roots);
   if (roots.length === 0) fail('A treemap needs at least one node.', rows.length, 'empty');
 
+  const styles = resolveBoxes(book, lines);
   const settings = { ...readTreemapConfig(config), ...init };
   const shownTitle = title ?? (heading !== undefined && heading !== '' ? heading : undefined);
   return {
@@ -143,6 +153,7 @@ export function parseTreemap(src: string, heading?: string, config?: Record<stri
     ...(acc.title === undefined ? {} : { accTitle: acc.title }),
     roots,
     classDefs,
+    ...(styles === undefined ? {} : { styles }),
     valueFormat: settings.valueFormat ?? ',',
     ...(settings.diagramPadding === undefined ? {} : { diagramPadding: settings.diagramPadding }),
   };

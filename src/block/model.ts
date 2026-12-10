@@ -1,4 +1,4 @@
-import type { Point, Scene } from '../types.ts';
+import type { Point, Scene, Styles } from '../types.ts';
 
 /** The look of a block: the bracket pair of the source decides it. */
 export type BlockShape =
@@ -79,8 +79,10 @@ export interface BlockDiagram {
   columns?: number;
   children: BlockItem[];
   links: BlockLink[];
-  /** Statements that were read and left out of the drawing (`style`, `classDef`, `class`). */
+  /** Statements that were read and left out of the drawing (`linkStyle`, `click`). */
   ignored: string[];
+  /** What the `style`, `classDef` and `class` lines ask of the blocks, and what was not applied of them. */
+  styles?: Styles;
 }
 
 /** The box a block takes in a drawing. */
@@ -124,5 +126,7 @@ export interface BlockLayout {
   height: number;
   blocks: PlacedBlock[];
   links: PlacedLink[];
+  /** The styles of the source and what was not applied of them. */
+  styles?: Styles;
 }
 

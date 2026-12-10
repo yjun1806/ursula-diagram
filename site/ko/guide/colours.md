@@ -68,6 +68,7 @@ const css = presetCss('blueprint');
 
 Mermaid의 스타일 줄은 상자와 선 하나하나에 색을 입힙니다. `classDef`와 `class` 또는 `:::`, `style`, 그리고 flowchart의
 `linkStyle`입니다. ursula는 flowchart, swimlane, state, class, ER, requirement, use case 다이어그램에서 이 줄을 적용합니다.
+block, treemap, quadrant chart, venn 다이어그램에는 [아래 표](#다른-다이어그램에서)대로 적용합니다.
 
 ```mermaid
 flowchart LR
@@ -99,9 +100,45 @@ flowchart LR
 다이어그램에 적은 색은 요소에 직접 적습니다. 그래서 밝은 화면과 어두운 화면에서 같은 색으로 보입니다. 적지 않은 곳은
 위의 변수를 그대로 따릅니다. `fill`만 있고 `color`가 없는 상자에는 그 면 위에서 읽히는 글자색을 엔진이 고릅니다. 그림의
 밝은 글자색과 어두운 글자색 중 대비가 큰 쪽을 쓰고, 둘 다 4.5:1에 못 미치는 일부 면에서는 검정이나 흰색을 씁니다.
-class, 엔티티, requirement 상자의 머리 띠는 제 색을 유지하고, 띠 위의 이름도 띠 위에서 읽히는 색을 유지합니다.
+class, 엔티티, requirement 상자의 머리 띠는 제 색을 유지합니다. 띠 위의 이름은 면이 아니라 띠 위에 놓입니다. 그래서
+다이어그램에 적은 `color`가 밝은 화면과 어두운 화면의 띠 모두에서 4.5:1에 닿을 때만 그 색을 쓰고, 아니면 띠의 글자색을
+유지합니다.
 
 터미널에서는 스타일을 준 상자의 이름을 굵게 그리고, `--color`를 주면 강조색으로 그립니다. 그림의 글자는 바뀌지 않습니다.
+
+### 다른 다이어그램에서
+
+상자와 선으로 그리지 않는 다이어그램은 색을 입힐 곳에 같은 속성 여섯 가지를 적용합니다.
+
+| 다이어그램 | 스타일이 색을 입히는 곳 |
+| --- | --- |
+| block | `style`, `classDef`, `class`가 블록 하나나 블록 묶음에 색을 입힙니다 |
+| treemap | `classDef`와 `:::`가 타일에 색을 입힙니다. 묶음에 준 class는 그 아래 타일에 적용합니다 |
+| quadrant chart | 점이나 점의 class에 적은 `color`, `stroke-color`, `stroke-width`가 점에 적용됩니다 |
+| venn | `style`이 집합의 원에 색을 입힙니다. 겹친 영역(`style A,B`)과 text는 글자의 `color`와 `font-weight`만 받습니다 |
+| mindmap, tree view | class를 정의할 방법이 없습니다. tree view의 `:::highlight`는 그리고, 그 밖의 class는 점검 결과에 적습니다 |
+
+```mermaid
+block
+  columns 3
+  Frontend space Backend
+  Frontend --> Backend
+  classDef front fill:#dcefdc,stroke:#437746
+  class Frontend front
+  style Backend fill:#102040,stroke-width:3px
+```
+
+```drawing
+block
+  columns 3
+  Frontend space Backend
+  Frontend --> Backend
+  classDef front fill:#dcefdc,stroke:#437746
+  class Frontend front
+  style Backend fill:#102040,stroke-width:3px
+```
+
+venn 집합의 원은 겹친 영역이 보이도록 옅게 그립니다. `fill`을 적으면 그 색을 같은 옅기로 칠합니다.
 
 점검 결과는 그림에 넣지 않은 스타일을 줄 번호와 함께 알려 줍니다. 아래 글은 적용하지 않는 `opacity`를 적었습니다.
 

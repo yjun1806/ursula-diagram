@@ -12,6 +12,7 @@
 - 문서 빌드 플러그인이 패키지에 들어갑니다. `ursula-diagram/markdown-it`(VitePress)과 `ursula-diagram/remark`(Docusaurus, Astro, Next.js MDX)가 사이트의 `mermaid` 코드 블록을 빌드할 때 인라인 SVG로 그립니다. 그리지 못한 블록은 파일, 줄, 오류를 담은 경고를 출력하고 코드 블록으로 남으며, `onError: 'throw'`를 주면 빌드를 멈춥니다. 옵션은 `lang`, `className`, `onError`, `maxWidth`, `legend`입니다. [#92](https://github.com/yjun1806/ursula-diagram/pull/92)
 - 색 프리셋 `monochrome`(회색만)과 `blueprint`(파란 바탕에 밝은 선)를 더합니다. 둘 다 밝은 값과 어두운 값을 갖습니다. 명령은 `--preset <이름>`, 라이브러리는 `render`, `renderHtml`, `renderPng`, `renderTextSvg`의 `preset`, MCP `render` 도구는 `preset`으로 고릅니다. 프리셋은 색만 바꾸고 `svg`, `text-svg`, `html`, `png`에 적용되며 터미널 글자 그림은 그대로입니다. 라이브러리는 표를 `PRESETS`로 내보내고, `presetCss(name)`이 프리셋 하나를 복사해 고칠 CSS 글로 씁니다. [#93](https://github.com/yjun1806/ursula-diagram/pull/93)
 - Mermaid의 스타일 줄을 flowchart, swimlane, state, class, ER, requirement, use case 다이어그램에서 그립니다. `classDef`, `class`, `:::`, `style`, 그리고 flowchart의 `linkStyle`이 `fill`, `stroke`, `color`, `stroke-width`, `stroke-dasharray`, `font-weight`를 SVG에 적용하고, 밝은 화면과 어두운 화면에서 같은 색으로 보입니다. 면을 칠하고 글자색을 적지 않은 상자에는 그 면 위에서 읽히는 글자색(대비 4.5:1 이상)을 고릅니다. 터미널에서는 스타일을 준 상자의 이름을 굵게 그리고 `--color`를 주면 강조색으로 그립니다(새 조각 톤 `accent-bold`). 그림의 글자는 바뀌지 않습니다. `--format check`와 `--check`는 그림에 넣지 않은 스타일을 `style: line 3: 'opacity' is not applied`처럼 줄 번호와 함께 알려 줍니다. 지금까지는 이 줄들을 읽기만 하고 무시했습니다. [#97](https://github.com/yjun1806/ursula-diagram/pull/97)
+- Mermaid의 스타일 줄을 block, treemap, quadrant chart, venn 다이어그램에서도 그립니다. 블록과 블록 묶음은 `style`, `classDef`, `class`를 받습니다. treemap 타일은 `:::` class를 받고, 묶음에 준 class는 그 아래 타일에 적용합니다. quadrant 점은 `color`, `stroke-color`, `stroke-width`를 적은 값 그대로 받습니다(지금까지는 팔레트에서 가장 가까운 색을 썼고 테두리는 넣지 않았습니다). venn 집합은 `style`을 원에 받고, 겹친 영역과 text는 글자에 받습니다. mindmap과 tree view는 class를 정의할 수 없어서 그리지 않는 class를 점검 결과가 하나씩 알려 줍니다. 이 다이어그램들에서 넣지 않은 스타일도 점검 결과에 나옵니다. [#PRNUM](https://github.com/yjun1806/ursula-diagram/pull/PRNUM)
 
 ### Changed
 
@@ -23,6 +24,7 @@
 
 - class 그림이 `class Registry~K, V~`처럼 타입 목록에 빈칸이 있는 제네릭 class를 읽습니다. [#95](https://github.com/yjun1806/ursula-diagram/pull/95)
 - 터미널 그림이 이모지를 두 칸으로 셉니다. 라벨에 이모지가 든 상자의 오른쪽 테두리가 어긋나지 않습니다. ⚠, ❤처럼 기본이 글자 모양인 이모지는 한 칸으로 세고 뒤에 U+FE0F가 붙으면 두 칸으로 셉니다. 국기, 키캡, 여러 글자를 이어 만든 이모지는 두 칸이며 중간에서 자르지 않습니다. [#89](https://github.com/yjun1806/ursula-diagram/pull/89)
+- 스타일을 준 class, 엔티티, requirement 상자에서 머리 띠 위의 이름은 다이어그램에 적은 `color`가 밝은 화면과 어두운 화면의 띠 모두에서 4.5:1에 닿을 때만 그 색을 쓰고, 아니면 띠의 글자색을 유지합니다. 밝은 띠 위의 흰 글자는 읽을 수 없었습니다. 닫지 않은 큰따옴표가 있는 스타일 줄은 그 줄에서 끝나고, 아래 줄을 값으로 삼키지 않습니다. [#PRNUM](https://github.com/yjun1806/ursula-diagram/pull/PRNUM)
 
 ## 0.2.4 (2026-11-27)
 

@@ -1,3 +1,4 @@
+import { faceStyle, lineStyle, textStyle } from './paint.ts';
 import { TITLE_CENTRE, TITLE_ROW, widthWithTitle } from '../front/title.ts';
 import { fillColors } from './colors.ts';
 import { SCENE_THEME } from './scene-theme.ts';
@@ -207,7 +208,7 @@ function boxSvg(item: SceneBox): string {
   const roles = item.role ?? ['box'];
   const rx = item.radius ?? rectRadius(roles);
   const round = rx === undefined ? '' : ` rx="${num(rx)}"`;
-  return `<rect class="${classOf(roles)}" x="${num(item.x)}" y="${num(item.y)}" width="${num(item.w)}" height="${num(item.h)}"${round}${dataAttrs(item.data)}/>`;
+  return `<rect class="${classOf(roles)}"${faceStyle(item.paint)} x="${num(item.x)}" y="${num(item.y)}" width="${num(item.w)}" height="${num(item.h)}"${round}${dataAttrs(item.data)}/>`;
 }
 
 function spanSvg(span: SceneTextSpan): string {
@@ -225,7 +226,7 @@ function textSvg(item: SceneText): string {
   const body = item.spans === undefined ? escapeXml(item.text) : item.spans.map(spanSvg).join('');
   const centred = item.baseline === 'alphabetic' ? '' : ' dominant-baseline="central"';
   return (
-    `<text class="${classOf(roles, anchor)}" x="${num(item.x)}" y="${num(item.y)}"${centred}` +
+    `<text class="${classOf(roles, anchor)}"${textStyle(item.paint)} x="${num(item.x)}" y="${num(item.y)}"${centred}` +
     `${turn}${dataAttrs(item.data)}>${body}</text>`
   );
 }
@@ -243,17 +244,17 @@ function lineSvg(item: SceneLine): string {
   const points = start ? trimStart(item.points, head) : item.points;
   const d = pathData(points, item.radius ?? SCENE_THEME.bend, end ? head : 0);
   const markers = `${start ? ` marker-start="url(#${markerId(variant, 'start')})"` : ''}${end ? ` marker-end="url(#${markerId(variant, 'end')})"` : ''}`;
-  return `<path class="${classOf(roles)}" d="${d}"${markers}${dataAttrs(item.data)}/>`;
+  return `<path class="${classOf(roles)}"${lineStyle(item.paint)} d="${d}"${markers}${dataAttrs(item.data)}/>`;
 }
 
 function pathSvg(item: ScenePath): string {
-  return `<path class="${classOf(item.role)}" d="${item.d}"${dataAttrs(item.data)}/>`;
+  return `<path class="${classOf(item.role)}"${faceStyle(item.paint)} d="${item.d}"${dataAttrs(item.data)}/>`;
 }
 
 function circleSvg(item: SceneCircle): string {
   // The ring at the start of a line has one size in every drawing.
   const r = item.role?.includes('port') === true ? num(SCENE_THEME.portRadius) : num(item.r);
-  return `<circle class="${classOf(item.role)}" cx="${num(item.cx)}" cy="${num(item.cy)}" r="${r}"${dataAttrs(item.data)}/>`;
+  return `<circle class="${classOf(item.role)}"${faceStyle(item.paint)} cx="${num(item.cx)}" cy="${num(item.cy)}" r="${r}"${dataAttrs(item.data)}/>`;
 }
 
 function itemSvg(item: SceneItem): string {
