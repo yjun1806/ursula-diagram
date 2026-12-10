@@ -1,5 +1,5 @@
 ---
-description: 'A GitHub Action that draws the Mermaid blocks of Markdown files with ursula-diagram: errors on the file and line, a pull request comment with the drawings, and SVG files committed for a README.'
+description: 'A GitHub Action that draws the Mermaid of a pull request with ursula-diagram: errors on the file and line, a comment with the drawings, SVG files for a README.'
 ---
 
 # GitHub Action
