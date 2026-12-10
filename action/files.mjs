@@ -49,12 +49,33 @@ export function svgPath(markdown, index, dir = '') {
 }
 
 /**
- * The SVG files to write: one per drawn block, left out when the file already holds the same bytes. `read` returns
- * the current content of a path, or null. A second run over unchanged Markdown therefore writes nothing.
+ * Which block owns which SVG path. Two Markdown files can ask for one path: `docs/a.md` and `docs/a.mdx` both give
+ * `docs/a.1.svg`, and so do files in two folders with an `svg-dir` that leads out of both. The first block that asks
+ * for a path keeps it, drawn or not, so the SVG it had is never replaced by the drawing of another file. Returns
+ * { kept, collisions }: `kept` are the drawn blocks with their `path`, `collisions` the drawn blocks whose path
+ * belongs to a block of the file `first`.
+ */
+export function svgTargets(drawn, dir) {
+  const owners = new Map();
+  const placed = drawn.map((d) => {
+    const path = svgPath(d.file, d.block.index, dir);
+    if (!owners.has(path)) owners.set(path, d.file);
+    return { ...d, path, first: owners.get(path) };
+  });
+  const mine = (d) => d.first === d.file;
+  return {
+    kept: placed.filter((d) => d.svg !== null && mine(d)),
+    collisions: placed.filter((d) => d.svg !== null && !mine(d)),
+  };
+}
+
+/**
+ * The SVG files to write: one per drawn block that owns its path, left out when the file already holds the same
+ * bytes. `read` returns the current content of a path, or null. A second run over unchanged Markdown therefore
+ * writes nothing.
  */
 export function svgWrites(drawn, dir, read) {
-  return drawn
-    .filter((d) => d.svg !== null)
-    .map((d) => ({ path: svgPath(d.file, d.block.index, dir), content: d.svg }))
+  return svgTargets(drawn, dir)
+    .kept.map((d) => ({ path: d.path, content: d.svg }))
     .filter((w) => read(w.path) !== w.content);
 }
