@@ -1,3 +1,5 @@
+import { cellClusters } from '../metrics.ts';
+
 export interface WrapOptions {
   /** `'space'` splits at single spaces; `'whitespace'` (the default) splits at any run of whitespace. */
   split?: 'space' | 'whitespace';
@@ -31,7 +33,7 @@ export function wrapWords(text: string, limit: number, width: (s: string) => num
       cur = word;
       continue;
     }
-    for (const ch of word) {
+    for (const ch of cellClusters(word)) {
       if (cur !== '' && width(cur + ch) > limit) {
         lines.push(cur);
         cur = '';

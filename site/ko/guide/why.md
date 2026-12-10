@@ -104,8 +104,8 @@ gzip으로 ursula 330kB, Mermaid.js 1.58MB입니다.
 ## 글자 그림 도구와는
 
 termaid, mmdflux, mermaid-ascii도 Mermaid를 터미널 글자 그림으로 그립니다. mmdflux와 mermaid-ascii는 실행 파일 하나라
-명령 한 번이 9~11ms로 ursula보다 약 10배 빠릅니다. 셋 다 이모지가 든 라벨도 어긋나지 않게 그립니다. 한글 같은 넓은
-글자는 termaid와 mermaid-ascii도 ursula처럼 맞춥니다.
+명령 한 번이 9~11ms로 ursula보다 약 10배 빠릅니다. 한글 같은 넓은 글자는 termaid와 mermaid-ascii도 ursula처럼 맞추고,
+이모지가 든 라벨은 셋 다 ursula처럼 어긋나지 않게 그립니다.
 
 차이는 그리는 유형의 수입니다. Mermaid 문서의 예시 531개 가운데 termaid는 366개(18가지 유형), mmdflux는 206개(4가지),
 mermaid-ascii는 160개(3가지)를 그립니다. ursula는 531개(35가지)를 그립니다. termaid와 mermaid-ascii는 SVG를 내지 않습니다.
@@ -118,8 +118,6 @@ mermaid-ascii는 160개(3가지)를 그립니다. ursula는 531개(35가지)를 
   mermaid-cli는 PNG를 바로 씁니다. 대신 한 장에 630ms가 걸리고 Chromium이 필요합니다.
 - **그림마다 새 프로세스를 띄울 때.** mmdflux와 mermaid-ascii는 9~11ms, ursula는 103ms가 걸립니다. 그중 59ms는 빈 Node
   스크립트를 실행해도 드는 시간입니다.
-- **터미널로 보낼 그림의 라벨에 이모지가 있을 때.** ursula는 이모지를 한 칸으로 셉니다. 그래서 이모지가 든 그림에서 끊긴
-  선 끝이 18개 늘었습니다. mmdflux, mermaid-ascii, termaid는 0개였습니다.
 
 ## 써 보기
 

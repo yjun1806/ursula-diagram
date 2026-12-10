@@ -89,8 +89,6 @@ and Pele drew them in headless Chrome. One row per example, one column per tool<
   59 ms of which an empty Node script already takes.
 - **You call a library many times in one program.** Pele (0.015 ms) and beautiful-mermaid's text output (0.009 ms)
   draw a flowchart faster than ursula (0.6 ms).
-- **Your labels have emoji and the drawing goes to a terminal.** ursula counts an emoji as one cell, which left 18
-  extra breaks in the emoji drawing; mmdflux, mermaid-ascii and termaid left none.
 
 ## Run it yourself
 

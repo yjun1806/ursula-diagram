@@ -1,4 +1,4 @@
-import { cellWidth } from '../metrics.ts';
+import { cellClusters, cellWidth } from '../metrics.ts';
 import { span } from '../text/terminal.ts';
 import { UrsulaError } from '../types.ts';
 import type { TextSpan, TextTone } from '../types.ts';
@@ -22,7 +22,7 @@ const pad = (row: Row, width: number): Row => {
 function chop(text: string, limit: number): string[] {
   const pieces: string[] = [];
   let current = '';
-  for (const ch of text) {
+  for (const ch of cellClusters(text)) {
     if (current !== '' && cellWidth(current + ch) > limit) {
       pieces.push(current);
       current = '';

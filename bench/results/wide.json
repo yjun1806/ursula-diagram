@@ -22,7 +22,7 @@
     "12-er-attr": 0,
     "13-flow-long": 0,
     "14-flow-cjkmix": 0,
-    "15-flow-emoji": 18
+    "15-flow-emoji": 0
    }
   },
   "beautiful-mermaid": {
@@ -197,7 +197,7 @@
   },
   "ursula|ko|15-flow-emoji": {
    "drawn": true,
-   "dangling": 18
+   "dangling": 0
   },
   "ursula|en|01-flow-td": {
    "drawn": true,
