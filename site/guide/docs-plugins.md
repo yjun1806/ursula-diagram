@@ -32,6 +32,9 @@ flowchart LR
   Build -->|error| Warn[Warning, block stays code]
 ```
 
+A page can hold any number of drawings. The plugin scopes the style sheet and the ids of each drawing to it, so
+several drawings on a page do not affect each other.
+
 ## VitePress
 
 ```js [.vitepress/config.mjs]
