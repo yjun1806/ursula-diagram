@@ -136,7 +136,7 @@ describe('fixSource repeats and stops', () => {
     expect(draws(src)).toBe(false);
     const out = fixSource(src);
     expect(out.fixes).toHaveLength(7);
-    expect(out.fixes[0]).toEqual({ line: 3, column: 5, from: 't0[Task 0]', to: 't0[Task 0]@{ assigned: "A0", priority: "High" }', reason: 'the metadata on line 4 stood on a line of its own; it belongs to the line above it', emptied: 4 });
+    expect(out.fixes[0]).toEqual({ line: 3, column: 5, from: 't0[Task 0]', to: 't0[Task 0]@{ assigned: "A0", priority: "High" }', reason: 'the metadata on line 4 stood on a line of its own; it belongs to the card above it', emptied: 4 });
     expect(draws(out.source)).toBe(true);
     const rows = out.source.split('\n');
     expect(rows.length).toBe(src.split('\n').length);
@@ -148,6 +148,61 @@ describe('fixSource repeats and stops', () => {
     for (const src of ['kanban\n  @{ assigned: "x" }\n  todo[To do]', 'kanban\n  todo[To do]\n    t1[A]@{ priority: "Low" }\n      @{ assigned: "x" }']) {
       expect(fixSource(src)).toEqual({ source: src, fixes: [] });
     }
+  });
+
+  /** The error drawing `src` gives: its code and its line. */
+  const errorOf = (src: string): { code: string; line: number | undefined } | undefined => {
+    try {
+      render(src);
+      return undefined;
+    } catch (err) {
+      if (err instanceof UrsulaError) return { code: err.code, line: err.line };
+      throw err;
+    }
+  };
+
+  it.each([
+    // Under a column: the parser would take it, a column shows no metadata, and "High" would be gone without a word.
+    ['under a column, at its indentation', 'kanban\n  todo[To do]\n  @{ priority: "High" }\n    t1[A]', 3],
+    ['under a column, indented as its cards', 'kanban\n  todo[To do]\n    @{ priority: "High" }\n    t1[A]', 3],
+    ['under the only column, with no card', 'kanban\n  todo[To do]\n    @{ priority: "High" }', 3],
+    // Between two cards at their indentation: it may belong to the card above or to the one below.
+    ['between two cards, at their indentation', 'kanban\n  todo[To do]\n    t1[A]\n    @{ assigned: "B-owner" }\n    t2[B]', 4],
+    ['below the last card, at its indentation', 'kanban\n  todo[To do]\n    t1[A]\n    @{ assigned: "x" }', 4],
+    ['below a card, indented less than it', 'kanban\n  todo[To do]\n    t1[A]\n  @{ assigned: "x" }\n  done[Done]', 4],
+    ['below a card, a tab against its eight spaces', 'kanban\n    todo[To do]\n        t1[A]\n\t\t@{ assigned: "x" }', 4],
+  ])('leaves kanban metadata %s where it is, and the error names its line', (_, src, line) => {
+    expect(fixSource(src)).toEqual({ source: src, fixes: [] });
+    expect(errorOf(src)).toEqual({ code: 'kanban-metadata-alone', line });
+    const out = run(['--format', 'text', '--fix'], src);
+    expect(out.code).toBe(1);
+    expect(out.stderr).not.toContain('fixed:');
+    expect(out.stderr).toContain(`line ${line}`);
+  });
+
+  it.each([
+    ['with spaces', 'kanban\n  todo[To do]\n    t1[A]\n      @{ assigned: "x" }\n    t2[B]', 'kanban\n  todo[To do]\n    t1[A]@{ assigned: "x" }\n\n    t2[B]'],
+    ['with tabs', 'kanban\n\ttodo[To do]\n\t\tt1[A]\n\t\t\t@{ assigned: "x" }\n\t\tt2[B]', 'kanban\n\ttodo[To do]\n\t\tt1[A]@{ assigned: "x" }\n\n\t\tt2[B]'],
+    ['with a tab under spaces', 'kanban\n  todo[To do]\n    t1[A]\n\t\t@{ assigned: "x" }', 'kanban\n  todo[To do]\n    t1[A]@{ assigned: "x" }\n'],
+    ['with CRLF line ends', 'kanban\r\n  todo[To do]\r\n    t1[A]\r\n      @{ assigned: "x" }\r\n    t2[B]\r\n', 'kanban\r\n  todo[To do]\r\n    t1[A]@{ assigned: "x" }\r\n\r\n    t2[B]\r\n'],
+    ['with a comment and an empty line between', 'kanban\n  todo[To do]\n    t1[A]\n    %% who\n\n      @{ assigned: "x" }', 'kanban\n  todo[To do]\n    t1[A]@{ assigned: "x" }\n    %% who\n\n'],
+    ['with front matter above', '---\ntitle: Board\n---\nkanban\n  todo[To do]\n    t1[A]\n      @{ assigned: "x" }', '---\ntitle: Board\n---\nkanban\n  todo[To do]\n    t1[A]@{ assigned: "x" }\n'],
+  ])('moves kanban metadata indented under its card to that card, %s', (_, src, fixed) => {
+    expect(draws(src)).toBe(false);
+    const out = fixSource(src);
+    expect(out.source).toBe(fixed);
+    expect(out.fixes).toHaveLength(1);
+    expect(draws(out.source)).toBe(true);
+    expect(selectFrontEnd(out.source).textLines(out.source, 200, {}).join('\n')).toContain('[x]');
+    expect(fixSource(out.source).fixes).toEqual([]);
+  });
+
+  it('fixes the kanban metadata under a card and leaves the one under a column in the same text', () => {
+    const src = 'kanban\n  todo[To do]\n    t1[A]\n      @{ assigned: "x" }\n  done[Done]\n  @{ priority: "High" }\n    t2[B]';
+    const out = fixSource(src);
+    expect(out.source).toBe('kanban\n  todo[To do]\n    t1[A]@{ assigned: "x" }\n\n  done[Done]\n  @{ priority: "High" }\n    t2[B]');
+    expect(out.fixes).toHaveLength(1);
+    expect(errorOf(out.source)).toEqual({ code: 'kanban-metadata-alone', line: 6 });
   });
 
   it('gives the same answer every time', () => {
