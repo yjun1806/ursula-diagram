@@ -11,8 +11,7 @@ All open roadmap items: [issues labelled `roadmap`](https://github.com/yjun1806/
 
 ## Planned
 
-- Tidier terminal drawings. [#30](https://github.com/yjun1806/ursula-diagram/issues/30)
-  - A blank row between two level lines that run in neighbouring rows, as under the actors of a use case diagram.
+Nothing at the moment.
 
 ## In progress
 

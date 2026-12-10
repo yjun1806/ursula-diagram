@@ -12,8 +12,7 @@ ursula가 앞으로 지원할 계획입니다. 항목마다 GitHub 이슈가 하
 
 ## 계획
 
-- 터미널 그림을 다듬습니다. [#30](https://github.com/yjun1806/ursula-diagram/issues/30)
-  - use case의 행위자 아래처럼 이웃한 두 행을 나란히 달리는 가로선 사이에 빈 행을 둡니다.
+지금은 없습니다.
 
 ## 진행 중
 
