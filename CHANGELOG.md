@@ -11,6 +11,10 @@ planned next is on the [roadmap](https://yjun1806.github.io/ursula-diagram/roadm
 
 - A GitHub Action (`uses: yjun1806/ursula-diagram@v0`) draws the Mermaid blocks of the Markdown files a pull request changed: it reports a text error on the file and line, can show the terminal drawings in one pull request comment, and can commit one SVG per block. [#90](https://github.com/yjun1806/ursula-diagram/pull/90)
 
+### Fixed
+
+- A terminal drawing counts an emoji as two cells, so a box whose label has an emoji keeps its right border in line. An emoji that is a plain symbol by default (⚠, ❤) counts one cell and two with U+FE0F after it; a flag, a keycap and an emoji joined from several count two and are never cut apart. [#89](https://github.com/yjun1806/ursula-diagram/pull/89)
+
 ## 0.2.4 (2026-11-27)
 
 ### Fixed

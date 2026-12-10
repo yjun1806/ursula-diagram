@@ -111,8 +111,8 @@ gzipped for ursula and 1.58 MB for Mermaid.js.
 ## Text-drawing tools
 
 termaid, mmdflux and mermaid-ascii also draw Mermaid as terminal text. mmdflux and mermaid-ascii are single native
-binaries: 9–11 ms per run, about 10 times faster than ursula. All three keep labels with emoji in line. termaid and
-mermaid-ascii line up wide characters such as Korean as ursula does.
+binaries: 9–11 ms per run, about 10 times faster than ursula. termaid and mermaid-ascii line up wide
+characters such as Korean as ursula does, and all three keep labels with emoji in line, as ursula does.
 
 The difference is how many types they draw. Of the 531 examples in the Mermaid documentation, termaid draws 366 (18
 types), mmdflux 206 (4 types) and mermaid-ascii 160 (3 types); ursula draws 531 (35 types). termaid and
@@ -126,8 +126,6 @@ mermaid-ascii do not write SVG.
   (about 4 MB) is installed. mermaid-cli writes one as it comes, at 630 ms and a Chromium per drawing.
 - **You start a new process for every drawing.** mmdflux and mermaid-ascii take 9–11 ms, ursula 103 ms, of which
   59 ms is what an empty Node script takes.
-- **Labels in a terminal drawing contain emoji.** ursula counts an emoji as one cell, so the drawings with emoji had
-  18 more broken line ends. mmdflux, mermaid-ascii and termaid had none.
 
 ## Try it
 

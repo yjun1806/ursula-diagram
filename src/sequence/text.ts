@@ -1,4 +1,4 @@
-import { cellWidth, cellWidthOf } from '../metrics.ts';
+import { cellClusters, cellWidth, clusterWidth } from '../metrics.ts';
 import type { Ruler, SequenceTextMetrics } from '../metrics.ts';
 import { wrapWords } from '../text/wrap.ts';
 import { UrsulaError } from '../types.ts';
@@ -26,8 +26,10 @@ class Grid {
 
   put(x: number, y: number, ch: string, tone: TextTone): void {
     if (x < 0 || y < 0) return;
+    const cells = clusterWidth(ch);
+    if (cells === 0) return;
     const row = this.rowAt(y);
-    const wide = cellWidthOf(ch.codePointAt(0) ?? 0) === 2;
+    const wide = cells === 2;
     if (row[x]?.ch === '' && x > 0) row[x - 1] = { ch: ' ', tone: row[x - 1]?.tone ?? 'normal' };
     if (row[x + 1]?.ch === '' && !wide) row[x + 1] = { ch: ' ', tone };
     if (wide) {
@@ -39,9 +41,9 @@ class Grid {
 
   text(x: number, y: number, s: string, tone: TextTone): number {
     let cx = x;
-    for (const ch of s) {
+    for (const ch of cellClusters(s)) {
       this.put(cx, y, ch, tone);
-      cx += cellWidthOf(ch.codePointAt(0) ?? 0);
+      cx += clusterWidth(ch);
     }
     return cx - x;
   }

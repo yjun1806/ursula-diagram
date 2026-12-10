@@ -10,6 +10,10 @@
 
 - GitHub Action(`uses: yjun1806/ursula-diagram@v0`)이 풀 리퀘스트가 바꾼 Markdown 파일의 Mermaid 블록을 그립니다. 글 오류를 파일과 줄에 표시하고, 풀 리퀘스트 댓글 하나에 터미널 그림을 싣고, 블록마다 SVG 파일 하나를 커밋할 수 있습니다. [#90](https://github.com/yjun1806/ursula-diagram/pull/90)
 
+### Fixed
+
+- 터미널 그림이 이모지를 두 칸으로 셉니다. 라벨에 이모지가 든 상자의 오른쪽 테두리가 어긋나지 않습니다. ⚠, ❤처럼 기본이 글자 모양인 이모지는 한 칸으로 세고 뒤에 U+FE0F가 붙으면 두 칸으로 셉니다. 국기, 키캡, 여러 글자를 이어 만든 이모지는 두 칸이며 중간에서 자르지 않습니다. [#89](https://github.com/yjun1806/ursula-diagram/pull/89)
+
 ## 0.2.4 (2026-11-27)
 
 ### Fixed

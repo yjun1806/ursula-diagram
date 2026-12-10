@@ -73,7 +73,7 @@ export async function run({ env, cwd, api, git, draw, print }) {
   const errors = drawn.filter((d) => d.error);
   for (const file of files) {
     const blocks = drawn.filter((d) => d.file === file);
-    print(`${file}: ${plural(blocks.length, 'Mermaid block')}, ${plural(blocks.filter((d) => d.error).length, 'error')}`);
+    if (blocks.length > 0) print(`${file}: ${plural(blocks.length, 'Mermaid block')}, ${plural(blocks.filter((d) => d.error).length, 'error')}`);
   }
   for (const d of errors) print(annotation('error', { file: d.file, line: d.error.line, title: TITLE }, d.error.message));
   for (const d of drawn.filter((d) => d.svg === null && !d.error)) {
