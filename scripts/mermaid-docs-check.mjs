@@ -193,7 +193,8 @@ export function issueBody(result, sha) {
     size += middle.join('\n').length;
     let rows = 0;
     for (const f of failures) {
-      const row = `| ${where(sha, f)} | \`${f.type}\` | ${f.error.replace(/\|/g, '\\|').replace(/`/g, "'")} |`;
+      // The error quotes the docs text: as code, an `@name` in it notifies no one.
+      const row = `| ${where(sha, f)} | \`${f.type}\` | \`${f.error.replace(/\|/g, '\\|').replace(/`/g, "'")}\` |`;
       // Keep room for the example texts of the first few failures.
       if (rows >= 100 || !fits(row)) break;
       middle.push(row);

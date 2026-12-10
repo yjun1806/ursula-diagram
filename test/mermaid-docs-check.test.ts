@@ -148,7 +148,7 @@ describe('issueBody', () => {
     expect(body).toContain('2 examples');
     expect(body).toContain('1 do not draw');
     expect(body).toContain('## Examples that do not draw (1)');
-    expect(body).toMatch(/\| \[flowchart\.md:\d+\]\(https:\/\/github\.com\/mermaid-js\/mermaid\/blob\/93a4d05b[0-9a-f]+\/.+#L\d+\) \| `flowchart` \| error: line 1: expected a header \|/);
+    expect(body).toMatch(/\| \[flowchart\.md:\d+\]\(https:\/\/github\.com\/mermaid-js\/mermaid\/blob\/93a4d05b[0-9a-f]+\/.+#L\d+\) \| `flowchart` \| `error: line 1: expected a header` \|/);
     expect(body).toContain('BAD --> B');
     expect(body).not.toContain('more detail');
   });
