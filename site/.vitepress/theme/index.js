@@ -15,6 +15,7 @@ import ExampleJump from './examples/ExampleJump.vue';
 import ExampleTypes from './examples/ExampleTypes.vue';
 import ExampleView from './examples/ExampleView.vue';
 import ColourTable from './colours/ColourTable.vue';
+import PresetDrawings from './colours/PresetDrawings.vue';
 import ZoomLayer from './zoom/ZoomLayer.vue';
 import ArtifactDemo from './use-cases/ArtifactDemo.vue';
 import WebOnly from './web-only/WebOnly.vue';
@@ -46,6 +47,7 @@ export default {
     app.component('ExampleTypes', ExampleTypes);
     app.component('ExampleView', ExampleView);
     app.component('ColourTable', ColourTable);
+    app.component('PresetDrawings', PresetDrawings);
     app.component('ArtifactDemo', ArtifactDemo);
     app.component('WebOnly', WebOnly);
     if (inBrowser) {

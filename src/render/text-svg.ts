@@ -1,5 +1,7 @@
 import { cellWidthOf } from '../metrics.ts';
 import type { TextSpan, TextTone } from '../types.ts';
+import { withPreset } from './colors.ts';
+import type { PresetName } from './colors.ts';
 import { escapeXml, num, styleSheet } from './svg.ts';
 
 /** Size of one terminal cell in the picture, the size of its text and the margin around the drawing. */
@@ -187,7 +189,7 @@ function rules(): string[] {
  * A terminal drawing as a picture. Lines, arrowheads and marks are drawn as shapes on the grid of cells, and every
  * word is set at the cell it starts in with the width of its cells, so no font moves a column out of line.
  */
-export function renderTextSvg(lines: readonly (readonly TextSpan[])[]): string {
+export function renderTextSvg(lines: readonly (readonly TextSpan[])[], opts: { preset?: PresetName } = {}): string {
   const cells = grid(lines);
   const columns = Math.max(0, ...cells.map((row) => row.length));
   const width = columns * CW + 2 * PAD;
@@ -266,12 +268,15 @@ export function renderTextSvg(lines: readonly (readonly TextSpan[])[]): string {
     ...[...outlines].map(([tone, d]) => `<path class="ursula-tl ursula-tl--round${toneClass('ursula-tl', tone)}" d="${d}"/>`),
     ...[...fills].map(([tone, d]) => `<path class="ursula-ts${toneClass('ursula-ts', tone)}" d="${d}"/>`),
   ];
-  return [
-    `<svg xmlns="http://www.w3.org/2000/svg" class="ursula ursula-text" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img">`,
-    `<title>Text drawing: ${cells.length} rows, ${columns} columns</title>`,
-    `<style>${styleSheet(rules())}</style>`,
-    ...paths,
-    `<g class="ursula-tt">${texts.join('')}</g>`,
-    '</svg>',
-  ].join('');
+  return withPreset(
+    [
+      `<svg xmlns="http://www.w3.org/2000/svg" class="ursula ursula-text" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img">`,
+      `<title>Text drawing: ${cells.length} rows, ${columns} columns</title>`,
+      `<style>${styleSheet(rules())}</style>`,
+      ...paths,
+      `<g class="ursula-tt">${texts.join('')}</g>`,
+      '</svg>',
+    ].join(''),
+    opts.preset,
+  );
 }

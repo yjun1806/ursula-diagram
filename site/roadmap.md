@@ -22,7 +22,6 @@ All open roadmap items: [issues labelled `roadmap`](https://github.com/yjun1806/
   - Boxes sized to their own text.
   - Emoji counted as two cells.
   - No side-by-side arrowheads in the C4 examples at 80 columns or the actor column of use case diagrams.
-- Theme presets as CSS-variable sets, such as `monochrome` and `blueprint`. [#31](https://github.com/yjun1806/ursula-diagram/issues/31)
 
 ## In progress
 

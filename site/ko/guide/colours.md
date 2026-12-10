@@ -1,5 +1,5 @@
 ---
-description: 'ursula가 그린 Mermaid SVG의 색을 바꿉니다. 모든 색이 밝은 값과 어두운 값을 가진 CSS 변수여서 그림이 들어간 페이지의 색을 따릅니다.'
+description: 'ursula가 그린 Mermaid SVG의 색을 바꿉니다. 모든 색이 밝은 값과 어두운 값을 가진 CSS 변수여서 그림이 들어간 페이지의 색을 따릅니다. 프리셋 monochrome과 blueprint를 이름으로 고를 수 있습니다.'
 ---
 
 # 색 바꾸기
@@ -16,3 +16,51 @@ SVG 그림은 모든 색을 CSS 변수에서 읽고 기본값도 함께 담습�
 
 <ColourTable />
 
+## 프리셋 {#presets}
+
+프리셋은 이름으로 고르는 색 변수 묶음입니다. 색만 바꿉니다. 그림의 모양, 모서리 반지름, 머리 띠, 포트 고리, 선 굵기는
+그대로입니다. 프리셋을 주면 그림에 박히는 각 변수의 대체값이 프리셋의 값이 되고, CSS로 변수를 정하면 그 값이 여전히
+먼저입니다.
+
+| 프리셋 | 모습 |
+| --- | --- |
+| `monochrome` | 색조 없이 회색만 씁니다. 강조는 밝은 바탕에서 검정, 어두운 바탕에서 흰색입니다. |
+| `blueprint` | 밝은 모드는 옅은 파랑 도면에 남색 선, 어두운 모드는 짙은 파랑 바탕에 밝은 선입니다. |
+
+명령은 `--preset`, 라이브러리와 MCP `render` 도구는 `preset`으로 고릅니다. `svg`, `text-svg`, `html`, `png`에 적용되고
+터미널 `text`는 제 색조를 그대로 둡니다. `html`과 `png`의 밝은·어두운 모드는 여전히 `--theme`이 정합니다.
+
+```bash
+ursula-diagram flow.mmd --preset blueprint > flow-blueprint.svg
+```
+
+모르는 이름을 주면 종료 코드 2와 사용법 줄이 나오고, 라이브러리는 프리셋 이름을 나열한 `UrsulaError`를 던집니다.
+
+아래 프리셋마다 명령이 지금 그린 그림을 밝은 모드와 어두운 모드로 보이고, 그 프리셋에 해당하는 CSS 글을 붙입니다. CSS에는
+프리셋이 바꾸는 색만 들어 있고, `html`과 `png`이 그림 뒤에 칠하는 바탕색 `--ursula-paper`가 함께 있습니다. 스타일 시트에
+복사해 값을 고치면 나만의 프리셋이 됩니다.
+
+### monochrome {#preset-monochrome}
+
+<PresetDrawings name="monochrome" />
+
+```ursula-preset monochrome
+```
+
+### blueprint {#preset-blueprint}
+
+<PresetDrawings name="blueprint" />
+
+```ursula-preset blueprint
+```
+
+프리셋 표는 라이브러리에 `PRESETS`로 있고, `presetCss(name)`이 위의 CSS 글로 씁니다.
+
+```ts
+import { PRESETS, presetCss } from 'ursula-diagram';
+
+const css = presetCss('blueprint');
+```
+
+두 프리셋 모두 글자는 놓인 면과 4.5:1 이상, 선과 테두리는 3:1 이상을 밝은 모드와 어두운 모드에서 지키고, 시험이 이를
+지킵니다. `monochrome`의 차트 계열 여덟은 밝기만 다르므로, 계열이 많은 차트는 범례나 라벨로 구분해야 합니다.

@@ -4,6 +4,7 @@ import { drawCommand } from '../command/draw.ts';
 import { fixReport } from '../command/report.ts';
 import { syntaxCommand } from '../command/syntax.ts';
 import { fixSource } from '../index.ts';
+import { PRESET_NAMES } from '../render/colors.ts';
 
 type Content = { type: 'text'; text: string } | { type: 'image'; data: string; mimeType: 'image/png' };
 
@@ -35,6 +36,7 @@ export const TOOLS = [
         source: { type: 'string', description: 'The Mermaid text, header first (for example "flowchart LR").' },
         format: { type: 'string', enum: ['text', 'text-svg', 'svg', 'html', 'png'], description: 'What to draw; text by default.' },
         theme: { type: 'string', enum: ['light', 'dark'], description: 'The colours of png; light by default.' },
+        preset: { type: 'string', enum: [...PRESET_NAMES], description: 'A colour preset of svg, text-svg, html and png: monochrome (greys only) or blueprint (blue ground, pale lines). The plain colours by default; the terminal text keeps its tones.' },
         width: { type: 'integer', minimum: 1, description: 'Columns for text and text-svg; 100 by default.' },
         charset: { type: 'string', enum: ['unicode', 'ascii'], description: 'Box-drawing characters (unicode, the default) or ascii only.' },
         check: { type: 'boolean', description: "Also return the engine's check report (counts, crossing lines, questions) as a second text. The report counts the svg layout; a text drawing routes its lines on its own grid, so its crossings can differ." },
@@ -95,6 +97,7 @@ function render(args: Record<string, unknown>, host: Host): ToolResult {
   const { src, note } = fixedSource(args);
   const format = oneOf(args, 'format', ['text', 'text-svg', 'svg', 'html', 'png'] as const) ?? 'text';
   const theme = oneOf(args, 'theme', ['light', 'dark'] as const);
+  const preset = oneOf(args, 'preset', PRESET_NAMES);
   const charset = oneOf(args, 'charset', ['unicode', 'ascii'] as const);
   const width = args['width'];
   if (width !== undefined && (typeof width !== 'number' || !Number.isInteger(width) || width < 1)) throw new ArgumentError('"width" must be a whole number of columns, 1 or more');
@@ -107,6 +110,7 @@ function render(args: Record<string, unknown>, host: Host): ToolResult {
     ...(terminal ? { width: width ?? 100 } : {}),
     ...(charset === undefined ? {} : { charset }),
     ...(theme === undefined ? {} : { theme }),
+    ...(preset === undefined ? {} : { preset }),
     check: check === true,
   };
   const out = drawCommand(src, req, host);

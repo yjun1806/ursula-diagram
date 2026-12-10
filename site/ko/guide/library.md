@@ -55,8 +55,11 @@ const png = await renderPng(src, { onWarning: (message) => console.warn(message)
 
 `renderText`, `renderTextSpans`, `renderTextSvg`는 셋째 인자로 명령의 옵션을 받습니다. `charset`(`'unicode'` 또는
 `'ascii'`), `detail`, `quality`, `engine`, `composition`, 그리고 `legend`, `questions`, `elbows`입니다. 뒤의 셋은
-`false`를 주면 `--no-` 옵션과 같습니다. `render`는 `title`, `legend`, `maxWidth`를, `renderHtml`은 `title`, `theme`,
-`maxWidth`를 받습니다.
+`false`를 주면 `--no-` 옵션과 같습니다. `render`는 `title`, `legend`, `maxWidth`, `preset`을, `renderHtml`은 `title`, `theme`,
+`maxWidth`, `preset`을 받습니다. `renderPng`도 `preset`을 받고, `renderTextSvg`는 명령의 옵션과 함께 `preset`을 받습니다.
+`preset`은 `'monochrome'` 또는 `'blueprint'`이고 색만 바꿉니다. 다른 이름을 주면 프리셋 이름을 알리는 `UrsulaError`가
+납니다. 패키지는 프리셋 표를 `PRESETS`, 이름을 `PRESET_NAMES`로 내보내고, 프리셋 하나를 복사해 고칠 CSS 글로 쓰는
+`presetCss(name)`도 내보냅니다([색 바꾸기](/ko/guide/colours#presets)).
 
 ## 오류와 고침
 

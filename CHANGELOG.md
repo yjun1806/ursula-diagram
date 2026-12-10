@@ -7,6 +7,10 @@ planned next is on the [roadmap](https://yjun1806.github.io/ursula-diagram/roadm
 
 ## Unreleased
 
+### Added
+
+- Colour presets `monochrome` (greys only) and `blueprint` (a blue ground with pale lines), each with a light and a dark value: `--preset <name>` on the command, `preset` on `render`, `renderHtml`, `renderPng` and `renderTextSvg`, and `preset` of the MCP `render` tool. A preset changes colours only and applies to `svg`, `text-svg`, `html` and `png`; the terminal text is unchanged. The library exports the tables as `PRESETS` and `presetCss(name)` writes one as CSS to copy and edit. [#PR](https://github.com/yjun1806/ursula-diagram/pull/PR)
+
 ## 0.2.4 (2026-11-27)
 
 ### Fixed

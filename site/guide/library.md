@@ -57,8 +57,11 @@ const png = await renderPng(src, { onWarning: (message) => console.warn(message)
 
 `renderText`, `renderTextSpans` and `renderTextSvg` take the options of the command as a third argument: `charset`
 (`'unicode'` or `'ascii'`), `detail`, `quality`, `engine`, `composition`, and `legend`, `questions` and `elbows` (each
-`false` for the `--no-` option). `render` takes `title`, `legend` and `maxWidth`; `renderHtml` takes `title`, `theme`
-and `maxWidth`.
+`false` for the `--no-` option). `render` takes `title`, `legend`, `maxWidth` and `preset`; `renderHtml` takes `title`,
+`theme`, `maxWidth` and `preset`; `renderPng` takes `preset` too; `renderTextSvg` takes `preset` with the options of
+the command. A `preset` is `'monochrome'` or `'blueprint'` and changes colours only; any other name throws a
+`UrsulaError` that lists the presets. The package exports the preset tables as `PRESETS`, their names as
+`PRESET_NAMES`, and `presetCss(name)`, which writes one as CSS to copy and edit ([Colours](/guide/colours#presets)).
 
 ## Errors and fixes
 
