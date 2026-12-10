@@ -31,6 +31,9 @@ registerFrontEnd({
   textSpans(src, maxWidth, opts) {
     return titledSpans(renderTextLayoutSpans(drawn(src, cellRuler(), { ...opts, ...(maxWidth === undefined ? {} : { maxWidth }) }).layout), opts.heading, maxWidth);
   },
+  textLayout(src, maxWidth, opts) {
+    return drawn(src, cellRuler(), { ...opts, ...(maxWidth === undefined ? {} : { maxWidth }) }).layout;
+  },
   json(src, mode, opts) {
     return drawn(src, mode === 'text' ? cellRuler() : pixelRuler(), opts).layout;
   },

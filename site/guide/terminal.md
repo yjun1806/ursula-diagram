@@ -52,9 +52,10 @@ The home page's flowchart at `--width 20`:
 ```
 
 `--check` with any drawing format adds the engine's report on standard error; `--format check` prints the report
-alone. It holds the counts, the lines that cross with their source line numbers, and sometimes questions. The report
-counts the svg layout; a terminal drawing routes its lines on its own grid, so its crossings can differ. The report on
-the home page's flowchart:
+alone. It holds the counts, the lines that cross with their source line numbers, and sometimes questions. Beside
+`text` and `text-svg` the report counts the terminal drawing itself, at the width it was drawn in; beside the other
+formats, and with `--format check`, it counts the svg layout. A terminal drawing routes its lines on a grid of its
+own, so the two can differ. The report on the home page's flowchart:
 
 ```ursula-output input=home --format check
 ```
@@ -68,7 +69,9 @@ when the npm registry cannot be reached. Every option is on the [Output formats]
 # When the columns do not line up
 
 A text drawing keeps its columns only where every character is as wide as the engine counts it: one cell for a line
-or an arrowhead, two for a Korean, Chinese or Japanese character. A real terminal does that. A chat window, a web
+or an arrowhead, two for a Korean, Chinese or Japanese character and for an emoji. An emoji that is a plain symbol
+by default, such as ⚠ or ❤, counts one cell, and two when the text gives it its picture form (U+FE0F after it); a
+flag and an emoji joined from several count two. A real terminal does that. A chat window, a web
 page or a code block in a document often does not, and the boxes come apart. GitHub's code block is one such
 place: in Chrome on a Mac it draws a Korean character 1.44 cells wide (measured; it depends on the system and the
 font), which is why every text drawing in the README uses Latin letters only.

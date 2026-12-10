@@ -39,7 +39,7 @@ export const TOOLS = [
         preset: { type: 'string', enum: [...PRESET_NAMES], description: 'A colour preset of svg, text-svg, html and png: monochrome (greys only) or blueprint (blue ground, pale lines). The plain colours by default; the terminal text keeps its tones.' },
         width: { type: 'integer', minimum: 1, description: 'Columns for text and text-svg; 100 by default.' },
         charset: { type: 'string', enum: ['unicode', 'ascii'], description: 'Box-drawing characters (unicode, the default) or ascii only.' },
-        check: { type: 'boolean', description: "Also return the engine's check report (counts, crossing lines, questions) as a second text. The report counts the svg layout; a text drawing routes its lines on its own grid, so its crossings can differ." },
+        check: { type: 'boolean', description: "Also return the engine's check report (counts, crossing lines, questions) as a second text. Beside text and text-svg the report counts the terminal drawing itself; beside the other formats it counts the svg layout." },
         fix: FIX,
       },
       required: ['source'],

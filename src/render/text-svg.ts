@@ -1,4 +1,4 @@
-import { cellWidthOf } from '../metrics.ts';
+import { cellClusters, clusterWidth } from '../metrics.ts';
 import type { TextSpan, TextTone } from '../types.ts';
 import { withPreset } from './colors.ts';
 import type { PresetName } from './colors.ts';
@@ -54,8 +54,8 @@ interface Cell {
 function grid(lines: readonly (readonly TextSpan[])[]): (Cell | undefined)[][] {
   return lines.map((line) =>
     line.flatMap((span) =>
-      [...span.text].flatMap((ch): (Cell | undefined)[] => {
-        const wide = cellWidthOf(ch.codePointAt(0) ?? 0) === 2;
+      [...cellClusters(span.text)].flatMap((ch): (Cell | undefined)[] => {
+        const wide = clusterWidth(ch) === 2;
         return wide ? [{ ch, tone: span.tone, span: 2 }, undefined] : [{ ch, tone: span.tone, span: 1 }];
       }),
     ),

@@ -322,6 +322,410 @@ function withLegend(layout, ruler, option) {
   };
 }
 
+// src/text/emoji-ranges.ts
+var EMOJI_WIDE = [
+  8986,
+  8987,
+  9193,
+  9196,
+  9200,
+  9200,
+  9203,
+  9203,
+  9725,
+  9726,
+  9748,
+  9749,
+  9800,
+  9811,
+  9855,
+  9855,
+  9875,
+  9875,
+  9889,
+  9889,
+  9898,
+  9899,
+  9917,
+  9918,
+  9924,
+  9925,
+  9934,
+  9934,
+  9940,
+  9940,
+  9962,
+  9962,
+  9970,
+  9971,
+  9973,
+  9973,
+  9978,
+  9978,
+  9981,
+  9981,
+  9989,
+  9989,
+  9994,
+  9995,
+  10024,
+  10024,
+  10060,
+  10060,
+  10062,
+  10062,
+  10067,
+  10069,
+  10071,
+  10071,
+  10133,
+  10135,
+  10160,
+  10160,
+  10175,
+  10175,
+  11035,
+  11036,
+  11088,
+  11088,
+  11093,
+  11093,
+  126980,
+  126980,
+  127183,
+  127183,
+  127374,
+  127374,
+  127377,
+  127386,
+  127489,
+  127489,
+  127514,
+  127514,
+  127535,
+  127535,
+  127538,
+  127542,
+  127544,
+  127546,
+  127568,
+  127569,
+  127744,
+  127776,
+  127789,
+  127797,
+  127799,
+  127868,
+  127870,
+  127891,
+  127904,
+  127946,
+  127951,
+  127955,
+  127968,
+  127984,
+  127988,
+  127988,
+  127992,
+  128062,
+  128064,
+  128064,
+  128066,
+  128252,
+  128255,
+  128317,
+  128331,
+  128334,
+  128336,
+  128359,
+  128378,
+  128378,
+  128405,
+  128406,
+  128420,
+  128420,
+  128507,
+  128591,
+  128640,
+  128709,
+  128716,
+  128716,
+  128720,
+  128722,
+  128725,
+  128728,
+  128732,
+  128735,
+  128747,
+  128748,
+  128756,
+  128764,
+  128992,
+  129003,
+  129008,
+  129008,
+  129292,
+  129338,
+  129340,
+  129349,
+  129351,
+  129535,
+  129648,
+  129660,
+  129664,
+  129674,
+  129678,
+  129734,
+  129736,
+  129736,
+  129741,
+  129756,
+  129759,
+  129770,
+  129775,
+  129784
+];
+var EMOJI_TEXT = [
+  35,
+  35,
+  42,
+  42,
+  48,
+  57,
+  169,
+  169,
+  174,
+  174,
+  8252,
+  8252,
+  8265,
+  8265,
+  8482,
+  8482,
+  8505,
+  8505,
+  8596,
+  8601,
+  8617,
+  8618,
+  9000,
+  9000,
+  9167,
+  9167,
+  9197,
+  9199,
+  9201,
+  9202,
+  9208,
+  9210,
+  9410,
+  9410,
+  9642,
+  9643,
+  9654,
+  9654,
+  9664,
+  9664,
+  9723,
+  9724,
+  9728,
+  9732,
+  9742,
+  9742,
+  9745,
+  9745,
+  9752,
+  9752,
+  9757,
+  9757,
+  9760,
+  9760,
+  9762,
+  9763,
+  9766,
+  9766,
+  9770,
+  9770,
+  9774,
+  9775,
+  9784,
+  9786,
+  9792,
+  9792,
+  9794,
+  9794,
+  9823,
+  9824,
+  9827,
+  9827,
+  9829,
+  9830,
+  9832,
+  9832,
+  9851,
+  9851,
+  9854,
+  9854,
+  9874,
+  9874,
+  9876,
+  9879,
+  9881,
+  9881,
+  9883,
+  9884,
+  9888,
+  9888,
+  9895,
+  9895,
+  9904,
+  9905,
+  9928,
+  9928,
+  9935,
+  9935,
+  9937,
+  9937,
+  9939,
+  9939,
+  9961,
+  9961,
+  9968,
+  9969,
+  9972,
+  9972,
+  9975,
+  9977,
+  9986,
+  9986,
+  9992,
+  9993,
+  9996,
+  9997,
+  9999,
+  9999,
+  10002,
+  10002,
+  10004,
+  10004,
+  10006,
+  10006,
+  10013,
+  10013,
+  10017,
+  10017,
+  10035,
+  10036,
+  10052,
+  10052,
+  10055,
+  10055,
+  10083,
+  10084,
+  10145,
+  10145,
+  10548,
+  10549,
+  11013,
+  11015,
+  12336,
+  12336,
+  12349,
+  12349,
+  12951,
+  12951,
+  12953,
+  12953,
+  127344,
+  127345,
+  127358,
+  127359,
+  127490,
+  127490,
+  127543,
+  127543,
+  127777,
+  127777,
+  127780,
+  127788,
+  127798,
+  127798,
+  127869,
+  127869,
+  127894,
+  127895,
+  127897,
+  127899,
+  127902,
+  127903,
+  127947,
+  127950,
+  127956,
+  127967,
+  127987,
+  127987,
+  127989,
+  127989,
+  127991,
+  127991,
+  128063,
+  128063,
+  128065,
+  128065,
+  128253,
+  128253,
+  128329,
+  128330,
+  128367,
+  128368,
+  128371,
+  128377,
+  128391,
+  128391,
+  128394,
+  128397,
+  128400,
+  128400,
+  128421,
+  128421,
+  128424,
+  128424,
+  128433,
+  128434,
+  128444,
+  128444,
+  128450,
+  128452,
+  128465,
+  128467,
+  128476,
+  128478,
+  128481,
+  128481,
+  128483,
+  128483,
+  128488,
+  128488,
+  128495,
+  128495,
+  128499,
+  128499,
+  128506,
+  128506,
+  128715,
+  128715,
+  128717,
+  128719,
+  128736,
+  128741,
+  128745,
+  128745,
+  128752,
+  128752,
+  128755,
+  128755
+];
+
 // src/metrics.ts
 var WIDE_RANGES = [
   [4352, 4447],
@@ -340,18 +744,89 @@ function isWide(cp) {
       return true;
   return false;
 }
-function cellWidthOf(cp) {
-  return isWide(cp) ? 2 : 1;
+function inRanges(table, cp) {
+  let lo = 0;
+  let hi = table.length / 2 - 1;
+  while (lo <= hi) {
+    const mid = lo + hi >> 1;
+    if (cp < table[mid * 2])
+      hi = mid - 1;
+    else if (cp > table[mid * 2 + 1])
+      lo = mid + 1;
+    else
+      return true;
+  }
+  return false;
+}
+var TEXT_STYLE = 65038;
+var EMOJI_STYLE = 65039;
+var JOINER = 8205;
+var KEYCAP = 8419;
+var isRegional = (cp) => cp >= 127462 && cp <= 127487;
+var isSkinTone = (cp) => cp >= 127995 && cp <= 127999;
+var isTag = (cp) => cp >= 917536 && cp <= 917631;
+var isMark = (cp) => cp === TEXT_STYLE || cp === EMOJI_STYLE || cp === JOINER || cp === KEYCAP || isTag(cp);
+var isEmoji = (cp) => cp >= FIRST_WIDE && (inRanges(EMOJI_WIDE, cp) || inRanges(EMOJI_TEXT, cp) || isRegional(cp));
+var takesEmojiStyle = (cp) => cp >= 128 && (inRanges(EMOJI_TEXT, cp) || inRanges(EMOJI_WIDE, cp));
+function allNarrow(text) {
+  for (let i = 0;i < text.length; i++)
+    if (text.charCodeAt(i) >= FIRST_WIDE)
+      return false;
+  return true;
+}
+function cellClusters(text) {
+  if (allNarrow(text))
+    return text;
+  const chars = Array.from(text);
+  const out = [];
+  for (let i = 0;i < chars.length; ) {
+    let cluster = chars[i++];
+    const base = cluster.codePointAt(0) ?? 0;
+    const next = () => chars[i]?.codePointAt(0) ?? -1;
+    if (isRegional(base)) {
+      if (isRegional(next()))
+        cluster += chars[i++];
+    } else if (!isMark(base)) {
+      for (;; ) {
+        const cp = next();
+        if (isMark(cp) && cp !== JOINER)
+          cluster += chars[i++];
+        else if (isSkinTone(cp) && isEmoji(base))
+          cluster += chars[i++];
+        else if (cp === JOINER && isEmoji(base) && isEmoji(chars[i + 1]?.codePointAt(0) ?? -1))
+          cluster += `${chars[i++]}${chars[i++]}`;
+        else
+          break;
+      }
+    }
+    out.push(cluster);
+  }
+  return out;
+}
+function clusterWidth(cluster) {
+  const cp = cluster.codePointAt(0) ?? 0;
+  if (cp < FIRST_WIDE && cluster.length === 1)
+    return 1;
+  const single = cluster.length === (cp > 65535 ? 2 : 1);
+  const base = isWide(cp) || inRanges(EMOJI_WIDE, cp) ? 2 : 1;
+  if (single)
+    return isMark(cp) ? 0 : base;
+  if (isRegional(cp))
+    return 2;
+  if (cluster.includes("︎"))
+    return isWide(cp) ? 2 : 1;
+  if (cluster.includes("‍"))
+    return 2;
+  if (cluster.includes("️"))
+    return takesEmojiStyle(cp) || cluster.includes("⃣") ? 2 : base;
+  return base;
 }
 function cellWidth(text) {
-  let narrow = true;
-  for (let i = 0;narrow && i < text.length; i++)
-    narrow = text.charCodeAt(i) < FIRST_WIDE;
-  if (narrow)
+  if (allNarrow(text))
     return text.length;
   let total = 0;
-  for (const ch of text)
-    total += cellWidthOf(ch.codePointAt(0) ?? 0);
+  for (const cluster of cellClusters(text))
+    total += clusterWidth(cluster);
   return total;
 }
 var EM = {
@@ -980,7 +1455,7 @@ function clip(text, limit, width = cellWidth) {
   if (width(text) <= limit)
     return text;
   let out = "";
-  for (const ch of text) {
+  for (const ch of cellClusters(text)) {
     if (width(`${out}${ch}…`) > limit)
       break;
     out += ch;
@@ -990,7 +1465,7 @@ function clip(text, limit, width = cellWidth) {
 function shrinkToFit(text, room, width) {
   if (width(text) <= room)
     return text;
-  const chars = [...text];
+  const chars = [...cellClusters(text)];
   while (chars.length > 0) {
     chars.pop();
     const cut = `${chars.join("").trimEnd()}…`;
@@ -10653,7 +11128,7 @@ var OPTIONS = [
     apply: (req, v) => v.trim() !== "" && Number.isFinite(Number(v)) ? { ...req, width: Number(v) } : undefined
   },
   { name: "--fix", help: "fix a misspelt header or keyword and a flowchart ->, draw, and name each fix on stderr", apply: (req) => ({ ...req, fix: true }) },
-  { name: "--check", help: "with a drawing format: the drawing to stdout, the check report to stderr (the report counts the svg layout)", apply: (req) => ({ ...req, check: true }) },
+  { name: "--check", help: "with a drawing format: the drawing to stdout, the check report to stderr (beside text or text-svg it counts the terminal drawing, else the svg layout)", apply: (req) => ({ ...req, check: true }) },
   { name: "--charset", value: "C", choices: ["unicode", "ascii"], help: "text in box-drawing characters (unicode, the default) or ascii only", apply: choice("charset", ["unicode", "ascii"]) },
   { name: "--color", help: "text with ANSI colours", apply: (req) => ({ ...req, color: true }) },
   { name: "--title", value: "TEXT", help: "the page title of html", apply: (req, v) => ({ ...req, title: v }) },
@@ -10735,7 +11210,7 @@ function wrapWords(text, limit, width, opts = {}) {
       cur = word;
       continue;
     }
-    for (const ch of word) {
+    for (const ch of cellClusters(word)) {
       if (cur !== "" && width(cur + ch) > limit) {
         lines.push(cur);
         cur = "";
@@ -12878,8 +13353,8 @@ function cut(text, cells) {
     return text;
   let out = "";
   let w = 0;
-  for (const ch of text) {
-    const cw = cellWidthOf(ch.codePointAt(0) ?? 0);
+  for (const ch of cellClusters(text)) {
+    const cw = clusterWidth(ch);
     if (w + cw > cells - 1)
       break;
     out += ch;
@@ -14206,7 +14681,10 @@ class Canvas {
     const row = this.rows[y];
     if (!row || x < 0 || x >= this.width)
       return;
-    const wide = cellWidthOf(ch.codePointAt(0) ?? 0) === 2;
+    const cells = clusterWidth(ch);
+    if (cells === 0)
+      return;
+    const wide = cells === 2;
     if (wide && x + 1 >= this.width)
       return;
     if (row[x] === "" && x > 0)
@@ -14230,9 +14708,9 @@ class Canvas {
   }
   text(x, y, s, tone = this.tone) {
     let cx = x;
-    for (const ch of s) {
+    for (const ch of cellClusters(s)) {
       this.put(cx, y, ch, tone);
-      cx += cellWidthOf(ch.codePointAt(0) ?? 0);
+      cx += clusterWidth(ch);
     }
   }
   lines() {
@@ -14739,9 +15217,9 @@ var LEGEND = /^(──|━━|┄┄) .+ {3}(──|━━|┄┄) /;
 function cellsOf(lines) {
   return lines.map((line) => {
     const row = [];
-    for (const ch of line) {
+    for (const ch of cellClusters(line)) {
       row.push(ch);
-      if (cellWidthOf(ch.codePointAt(0) ?? 0) === 2)
+      if (clusterWidth(ch) === 2)
         row.push("");
     }
     return row;
@@ -17173,7 +17651,7 @@ function indexAt(row, column) {
       return i;
     if (at > column)
       return -1;
-    at += cellWidthOf(row[i]?.codePointAt(0) ?? 0);
+    at += clusterWidth(row[i] ?? "");
   }
   return -1;
 }
@@ -17212,20 +17690,20 @@ function asciiRows(rows, countBars, roundAsPlus) {
         bar(r + 1, indexAt(rows[r + 1], column), "-");
       else if (countBars && ch === "┼" && (atBox(r, column) || lone(r, column) && (atBox(r - 1, column) || atBox(r + 1, column))))
         bar(r, i, "-");
-      column += cellWidthOf(ch.codePointAt(0) ?? 0);
+      column += clusterWidth(ch);
     });
   });
   return out;
 }
 function toAscii(lines, opts = {}) {
-  return asciiRows(lines.map((line) => [...line]), opts.countBars === true, opts.roundAsPlus === true).map((row) => row.join(""));
+  return asciiRows(lines.map((line) => [...cellClusters(line)]), opts.countBars === true, opts.roundAsPlus === true).map((row) => row.join(""));
 }
 function spansToAscii(lines, opts = {}) {
-  const rows = asciiRows(lines.map((line) => line.flatMap((span) => [...span.text])), opts.countBars === true, opts.roundAsPlus === true);
+  const rows = asciiRows(lines.map((line) => line.flatMap((span) => [...cellClusters(span.text)])), opts.countBars === true, opts.roundAsPlus === true);
   return lines.map((line, r) => {
     let at = 0;
     return line.map((span) => {
-      const length = [...span.text].length;
+      const length = [...cellClusters(span.text)].length;
       const text = (rows[r] ?? []).slice(at, at + length).join("");
       at += length;
       return { ...span, text };
@@ -18175,6 +18653,7 @@ function selectFrontEnd(src) {
     }
   };
   const spans = found.textSpans;
+  const layoutOf = found.textLayout?.bind(found);
   const ascii = { countBars: found.name === "er", roundAsPlus: !ROUND_BENDS.has(found.name) };
   const head = (s, o) => {
     const front = readFrontMatter(s);
@@ -18200,6 +18679,7 @@ function selectFrontEnd(src) {
       return o.charset === "ascii" ? toAscii(lines, ascii) : lines;
     }),
     json: guard((s, m, o) => found.json(blankFrontMatter(s), m, head(s, o))),
+    ...layoutOf ? { textLayout: guard((s, w, o) => layoutOf(blankFrontMatter(s), w, head(s, o))) } : {},
     ...spans ? {
       textSpans: guard((s, w, o) => {
         const lines = spans.call(found, blankFrontMatter(s), w, head(s, o));
@@ -18400,6 +18880,9 @@ registerFrontEnd({
   textSpans(src, maxWidth, opts) {
     const drawn = drawText(src, maxWidth, opts);
     return titledSpans(layoutSpans(drawn.layout, drawn.lines), opts.heading, maxWidth);
+  },
+  textLayout(src, maxWidth, opts) {
+    return drawText(src, maxWidth, opts).layout;
   },
   json(src, mode, opts) {
     return layout(parse(src), mode === "text" ? cellRuler() : pixelRuler(), layoutOptionsOf(opts));
@@ -18785,6 +19268,9 @@ registerFrontEnd({
   textSpans(src, maxWidth, opts) {
     return titledSpans(renderTextLayoutSpans(terminal(src, maxWidth, opts.config).layout), opts.heading, maxWidth);
   },
+  textLayout(src, maxWidth, opts) {
+    return terminal(src, maxWidth, opts.config).layout;
+  },
   json(src, mode, opts) {
     return layout(read(src, opts.config), mode === "text" ? cellRuler() : pixelRuler(), { ...layoutOptionsOf(opts), legend: false });
   }
@@ -19087,6 +19573,9 @@ registerFrontEnd({
   },
   textSpans(src, maxWidth, opts) {
     return titledSpans(renderTextLayoutSpans(terminal2(src, maxWidth, opts).layout), opts.heading, maxWidth);
+  },
+  textLayout(src, maxWidth, opts) {
+    return terminal2(src, maxWidth, opts).layout;
   },
   json(src, mode, opts) {
     const model = parseEr(src, opts.heading);
@@ -21128,8 +21617,10 @@ function layoutGanttText(model, maxWidth) {
   const blank = (n) => Array.from({ length: n }, () => ({ ch: " ", tone: "normal" }));
   const put = (cells, at, text, tone) => {
     let col = at;
-    for (const ch of text) {
-      const w = cellWidth(ch);
+    for (const ch of cellClusters(text)) {
+      const w = clusterWidth(ch);
+      if (w === 0)
+        continue;
       if (col + w > cells.length)
         return;
       cells[col] = { ch, tone };
@@ -23910,7 +24401,7 @@ var pad2 = (row, width) => {
 function chop(text, limit) {
   const pieces = [];
   let current = "";
-  for (const ch of text) {
+  for (const ch of cellClusters(text)) {
     if (current !== "" && cellWidth(current + ch) > limit) {
       pieces.push(current);
       current = "";
@@ -28675,6 +29166,10 @@ var requirementFrontEnd = {
     const laid = layout(requirementGraph(parseRequirement(src), ruler), ruler, layoutOptionsOf({ maxWidth, quality: opts.quality }));
     return titledSpans(renderTextLayoutSpans(laid), opts.heading, maxWidth);
   },
+  textLayout(src, maxWidth, opts) {
+    const ruler = cellRuler();
+    return layout(requirementGraph(parseRequirement(src), ruler), ruler, layoutOptionsOf({ maxWidth, quality: opts.quality }));
+  },
   json(src, mode, opts) {
     const ruler = mode === "text" ? cellRuler() : pixelRuler();
     return layout(requirementGraph(parseRequirement(src), ruler), ruler, layoutOptionsOf({ maxWidth: opts.maxWidth, quality: opts.quality }));
@@ -31048,8 +31543,11 @@ class Grid {
   put(x, y, ch, tone) {
     if (x < 0 || y < 0)
       return;
+    const cells = clusterWidth(ch);
+    if (cells === 0)
+      return;
     const row = this.rowAt(y);
-    const wide = cellWidthOf(ch.codePointAt(0) ?? 0) === 2;
+    const wide = cells === 2;
     if (row[x]?.ch === "" && x > 0)
       row[x - 1] = { ch: " ", tone: row[x - 1]?.tone ?? "normal" };
     if (row[x + 1]?.ch === "" && !wide)
@@ -31063,9 +31561,9 @@ class Grid {
   }
   text(x, y, s, tone) {
     let cx = x;
-    for (const ch of s) {
+    for (const ch of cellClusters(s)) {
       this.put(cx, y, ch, tone);
-      cx += cellWidthOf(ch.codePointAt(0) ?? 0);
+      cx += clusterWidth(ch);
     }
     return cx - x;
   }
@@ -32351,6 +32849,9 @@ registerFrontEnd({
   },
   textSpans(src, maxWidth, opts) {
     return titledSpans(renderTextLayoutSpans(drawn3(src, cellRuler(), { ...opts, ...maxWidth === undefined ? {} : { maxWidth } }).layout), opts.heading, maxWidth);
+  },
+  textLayout(src, maxWidth, opts) {
+    return drawn3(src, cellRuler(), { ...opts, ...maxWidth === undefined ? {} : { maxWidth } }).layout;
   },
   json(src, mode, opts) {
     return drawn3(src, mode === "text" ? cellRuler() : pixelRuler(), opts).layout;
@@ -35437,6 +35938,9 @@ registerFrontEnd({
     const { layout: laid, shown } = draw(src, "text", maxWidth);
     return titledSpans(renderTextLayoutSpans(laid), shown === undefined || shown === "" ? opts.heading : shown, maxWidth);
   },
+  textLayout(src, maxWidth) {
+    return draw(src, "text", maxWidth).layout;
+  },
   json(src, mode, opts) {
     return draw(src, mode, opts.maxWidth).layout;
   }
@@ -37510,8 +38014,8 @@ var LINES = {
 };
 var SHAPES4 = new Set("▶◀▼▲▷◁▽△◆◇●○◉⊕⊗█▏╱╲");
 function grid(lines) {
-  return lines.map((line) => line.flatMap((span) => [...span.text].flatMap((ch) => {
-    const wide = cellWidthOf(ch.codePointAt(0) ?? 0) === 2;
+  return lines.map((line) => line.flatMap((span) => [...cellClusters(span.text)].flatMap((ch) => {
+    const wide = clusterWidth(ch) === 2;
     return wide ? [{ ch, tone: span.tone, span: 2 }, undefined] : [{ ch, tone: span.tone, span: 1 }];
   })));
 }
@@ -38041,14 +38545,19 @@ function layoutOptions4(req) {
 function colourOptions(req) {
   return req.preset === undefined ? {} : { preset: req.preset };
 }
-var TERMINAL_NOTE = "note: this check reads the svg layout; the terminal drawing routes its lines on a grid of its own, so its crossings and bends can differ";
-function graphReport(laid, src, terminal) {
-  const details = checkDetails(laid, src);
-  return [...checkLines(laid), ...details, ...terminal && details.length > 0 ? [TERMINAL_NOTE] : []];
+function graphReport(laid, src) {
+  return [...checkLines(laid), ...checkDetails(laid, src)];
+}
+function terminalLayout(src, req) {
+  const laid = selectFrontEnd(src).textLayout?.(src, req.width, layoutOptions4(req));
+  if (laid === undefined)
+    return;
+  const shown = laid.edges.filter((e) => e.invisible !== true);
+  return { ...laid, diagnostics: [...laid.diagnostics.filter((d) => d.kind !== "crossing"), ...crossings2(shown)] };
 }
 function checkReport(src, req, terminal = false) {
-  const laid = selectFrontEnd(src).json(src, "svg", layoutOptions4(req));
-  const lines = "edges" in laid && "diagnostics" in laid ? graphReport(laid, src, terminal) : ("messages" in laid) ? sequenceCheckLines(laid) : ["no checks for this kind of diagram"];
+  const laid = (terminal ? terminalLayout(src, req) : undefined) ?? selectFrontEnd(src).json(src, "svg", layoutOptions4(req));
+  const lines = "edges" in laid && "diagnostics" in laid ? graphReport(laid, src) : ("messages" in laid) ? sequenceCheckLines(laid) : ["no checks for this kind of diagram"];
   const notes = "notes" in laid && Array.isArray(laid.notes) ? laid.notes.filter((n) => typeof n === "string").map((n) => `note: ${n}`) : [];
   return `${[...lines, ...notes].join(`
 `)}
@@ -38091,8 +38600,10 @@ ${need.sure ? widthHint(need.width) : "hint: shorten the names, or split the dia
 `, code: 3 };
 }
 function sideReport(src, req) {
+  if (req.format === "text" || req.format === "text-svg")
+    return checkReport(src, req, true);
   const { width: _width, ...rest } = req;
-  return checkReport(src, rest, req.format === "text" || req.format === "text-svg");
+  return checkReport(src, rest);
 }
 function drawing(src, req) {
   const frontEnd = selectFrontEnd(src);
@@ -38195,8 +38706,8 @@ Which format
   png       an image file, in the colours of --theme; needs the optional
             package @resvg/resvg-js (npm i -g @resvg/resvg-js)
   json      boxes, lines and labels with coordinates, for a program
-  check     the engine's report on the svg layout, without the drawing; a
-            terminal drawing routes its lines on its own grid and can differ
+  check     the engine's report on the svg layout, without the drawing; for
+            the report on a terminal drawing, add --check to text
   fixed     the text with the fixes of --fix made, to save in place of it
 
 Options
@@ -38426,7 +38937,7 @@ var TOOLS = [
         preset: { type: "string", enum: [...PRESET_NAMES], description: "A colour preset of svg, text-svg, html and png: monochrome (greys only) or blueprint (blue ground, pale lines). The plain colours by default; the terminal text keeps its tones." },
         width: { type: "integer", minimum: 1, description: "Columns for text and text-svg; 100 by default." },
         charset: { type: "string", enum: ["unicode", "ascii"], description: "Box-drawing characters (unicode, the default) or ascii only." },
-        check: { type: "boolean", description: "Also return the engine's check report (counts, crossing lines, questions) as a second text. The report counts the svg layout; a text drawing routes its lines on its own grid, so its crossings can differ." },
+        check: { type: "boolean", description: "Also return the engine's check report (counts, crossing lines, questions) as a second text. Beside text and text-svg the report counts the terminal drawing itself; beside the other formats it counts the svg layout." },
         fix: FIX
       },
       required: ["source"]

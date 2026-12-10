@@ -50,7 +50,7 @@ export const OPTIONS: readonly OptionSpec[] = [
     apply: (req, v) => (v.trim() !== '' && Number.isFinite(Number(v)) ? { ...req, width: Number(v) } : undefined),
   },
   { name: '--fix', help: 'fix a misspelt header or keyword and a flowchart ->, draw, and name each fix on stderr', apply: (req) => ({ ...req, fix: true }) },
-  { name: '--check', help: 'with a drawing format: the drawing to stdout, the check report to stderr (the report counts the svg layout)', apply: (req) => ({ ...req, check: true }) },
+  { name: '--check', help: 'with a drawing format: the drawing to stdout, the check report to stderr (beside text or text-svg it counts the terminal drawing, else the svg layout)', apply: (req) => ({ ...req, check: true }) },
   { name: '--charset', value: 'C', choices: ['unicode', 'ascii'], help: 'text in box-drawing characters (unicode, the default) or ascii only', apply: choice('charset', ['unicode', 'ascii']) },
   { name: '--color', help: 'text with ANSI colours', apply: (req) => ({ ...req, color: true }) },
   { name: '--title', value: 'TEXT', help: 'the page title of html', apply: (req, v) => ({ ...req, title: v }) },
