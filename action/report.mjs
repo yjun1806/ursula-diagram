@@ -42,6 +42,19 @@ export function relocateReport(stderr, fenceLine) {
 const escapeData = (s) => String(s).replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
 const escapeProperty = (s) => escapeData(s).replace(/:/g, '%3A').replace(/,/g, '%2C');
 
+/**
+ * A line of the log that is not a workflow command, whatever `text` holds. The runner reads a line as a command when
+ * it starts with `::`, also after spaces, or holds `##[` anywhere; a file or branch name could bring either. Line
+ * breaks are written as `%0D` and `%0A`, so the text after one cannot start a line of its own.
+ */
+export function plainLine(text) {
+  return String(text)
+    .replace(/\r/g, '%0D')
+    .replace(/\n/g, '%0A')
+    .replace(/#(?=#\[)/g, '# ')
+    .replace(/^(\s*):(?=:)/, '$1: ');
+}
+
 /** One workflow command that GitHub shows as an annotation: `::error file=…,line=…,title=…::message`. */
 export function annotation(level, { file, line, title }, message) {
   const properties = [
