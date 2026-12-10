@@ -11,7 +11,7 @@ const text = (src: string, charset?: 'ascii'): string => {
 describe('the corners of a box in a terminal drawing', () => {
   it('are rounded for a node box', () => {
     expect(text('flowchart LR\nA[Start] --> B[Finish]')).toBe(
-      ['╭─────────╮   ╭─────────╮', '│  Start  │──▶│ Finish  │', '╰─────────╯   ╰─────────╯'].join('\n'),
+      ['╭───────╮   ╭────────╮', '│ Start │──▶│ Finish │', '╰───────╯   ╰────────╯'].join('\n'),
     );
   });
 
@@ -38,7 +38,7 @@ describe('the corners of a box in a terminal drawing', () => {
 
   it('are + in ascii', () => {
     expect(text('flowchart LR\nA[Start] --> B[Finish]', 'ascii')).toBe(
-      ['+---------+   +---------+', '|  Start  |-->| Finish  |', '+---------+   +---------+'].join('\n'),
+      ['+-------+   +--------+', '| Start |-->| Finish |', '+-------+   +--------+'].join('\n'),
     );
   });
 

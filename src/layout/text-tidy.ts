@@ -394,20 +394,20 @@ export function packParts(l: Layout, limit: number | undefined): Layout {
 }
 
 /**
- * Terminal drawings: columns that show only level lines passing through are taken out. A column stays when a box, a
- * label, or the end, a bend or an upright stretch of a line stands in it; the cell before the end of a line stays as
- * well, so that an arrowhead keeps a cell of line behind it. A drawing with named lanes keeps its columns.
+ * The columns of a terminal drawing that something holds (`kept`): a box, a label, the legend, or the end, a bend or
+ * an upright stretch of a line, and the cell before the end of a line, so that an arrowhead keeps a cell of line behind
+ * it. `used` are the columns a line runs in at all. With `boxes`, those stand for the boxes of the drawing: the
+ * columns the drawing would hold were its boxes these.
  */
-export function closeTextColumns(l: Layout): Layout {
+export function heldColumns(l: Layout, boxes: readonly LayoutNode[] = l.nodes): { kept: boolean[]; used: boolean[] } {
   const width = Math.ceil(l.width);
-  if (width <= 0 || l.clusters !== undefined || l.lanes.some((lane) => lane.label !== '')) return l;
   const kept = new Array<boolean>(width).fill(false);
   const used = new Array<boolean>(width).fill(false);
   const keep = (from: number, to: number): void => {
     for (let x = Math.max(0, Math.floor(from)); x <= Math.min(width - 1, Math.floor(to)); x++) kept[x] = true;
   };
   const nodes = new Map(l.nodes.map((n) => [n.id, n] as const));
-  for (const n of l.nodes) keep(Math.round(n.x), Math.round(n.x) + Math.round(n.w) - 1);
+  for (const n of boxes) keep(Math.round(n.x), Math.round(n.x) + Math.round(n.w) - 1);
   for (const item of l.legend?.items ?? []) keep(item.x, Math.ceil(item.captionX) + cellWidth(item.caption));
   for (const e of l.edges) {
     for (const t of [e.label, e.startLabel, e.endLabel]) if (t) keep(Math.round(t.x), Math.round(t.x) + Math.max(1, Math.round(t.w)) - 1);
@@ -435,6 +435,18 @@ export function closeTextColumns(l: Layout): Layout {
       if (!passing || k <= startCells(e) || k >= cells.length - 1 - Math.max(1, endCells(e))) keep(x, x);
     });
   }
+  return { kept, used };
+}
+
+/**
+ * Terminal drawings: columns that show only level lines passing through are taken out. A column stays when a box, a
+ * label, or the end, a bend or an upright stretch of a line stands in it; the cell before the end of a line stays as
+ * well, so that an arrowhead keeps a cell of line behind it. A drawing with named lanes keeps its columns.
+ */
+export function closeTextColumns(l: Layout): Layout {
+  const width = Math.ceil(l.width);
+  if (width <= 0 || l.clusters !== undefined || l.lanes.some((lane) => lane.label !== '')) return l;
+  const { kept, used } = heldColumns(l);
   const gone: number[] = [];
   for (let x = 0; x < width; x++) if (used[x] && !kept[x]) gone.push(x);
   if (gone.length === 0) return l;

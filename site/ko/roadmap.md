@@ -14,7 +14,6 @@ ursula가 앞으로 지원할 계획입니다. 항목마다 GitHub 이슈가 하
 
 - Mermaid 스타일 문법(`classDef`, `class`, `style`, `linkStyle`, `:::`, `themeVariables`)을 SVG와 터미널 그림에 적용합니다. 지금은 읽기만 하고 무시합니다. [#24](https://github.com/yjun1806/ursula-diagram/issues/24)
 - 터미널 그림을 다듬습니다. [#30](https://github.com/yjun1806/ursula-diagram/issues/30)
-  - 상자 폭을 각자의 글자에 맞춥니다.
   - 80칸의 C4 예제와 use case의 행위자 열에서도 화살촉이 나란히 붙지 않게 합니다.
 
 ## 진행 중

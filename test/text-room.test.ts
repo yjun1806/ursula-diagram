@@ -52,22 +52,22 @@ describe('the rows a terminal drawing opens for its bands and arrowheads', () =>
   it('keep a box a row off the rule of a band, and an arrowhead off the rule with its line behind it', () => {
     const src = 'flowchart TD\n  subgraph Storefront\n    A[Take order] --> B[Check payment]\n  end\n  subgraph Warehouse\n    C[Pack] --> D[Restock]\n  end\n  B -->|paid| C';
     expect(text(src)).toEqual([
-      '── Storefront ───────────────────────────────────────────',
+      '── Storefront ──────────────────────────────────',
       '',
-      '╭───────────────╮   ╭───────────────╮',
-      '│  Take order   │──▶│ Check payment │',
-      '╰───────────────╯   ╰───────────────╯',
-      '                            │',
-      '── Warehouse ───────────────┼─ paid ─────────────────────',
-      '                            ▼',
-      '                    ╭───────────────╮   ╭───────────────╮',
-      '                    │     Pack      │──▶│    Restock    │',
-      '                    ╰───────────────╯   ╰───────────────╯',
+      '╭────────────╮   ╭───────────────╮',
+      '│ Take order │──▶│ Check payment │',
+      '╰────────────╯   ╰───────────────╯',
+      '                         │',
+      '── Warehouse ────────────┼─ paid ───────────────',
+      '                         ▼',
+      '                      ╭──────╮       ╭─────────╮',
+      '                      │ Pack │──────▶│ Restock │',
+      '                      ╰──────╯       ╰─────────╯',
     ]);
   });
 
   it('leave two rows between two boxes one above the other: a cell of line, then the arrowhead', () => {
-    expect(text('flowchart TD\n  a[Pack] --> b[Restock]')).toEqual(['╭─────────╮', '│  Pack   │', '╰─────────╯', '     │', '     ▼', '╭─────────╮', '│ Restock │', '╰─────────╯']);
+    expect(text('flowchart TD\n  a[Pack] --> b[Restock]')).toEqual(['  ╭──────╮', '  │ Pack │', '  ╰──────╯', '     │', '     ▼', '╭─────────╮', '│ Restock │', '╰─────────╯']);
   });
 
   it('leave two rows for a line without an arrowhead as well', () => {
@@ -77,9 +77,9 @@ describe('the rows a terminal drawing opens for its bands and arrowheads', () =>
   it('turn a line that came along the row under a box, so that its arrowhead points into the box', () => {
     const src = 'flowchart LR\n  n0[Alpha]\n  n1[Beta]\n  n2[Gamma]\n  n3[Delta]\n  n3 --> n1\n  n0 --> n3\n  n1 --> n3\n  n1 --> n3\n  n2 --> n1\n  n0 --> n3';
     expect(text(src)).toEqual([
-      '╭─────────╮   ╭─────────╮   ╭─────────╮',
-      '│  Alpha  │──▶│  Delta  │──▶│  Beta   │',
-      '╰─────────╯   ╰─────────╯   ╰─────────╯',
+      '╭─────────╮   ╭─────────╮    ╭────────╮',
+      '│  Alpha  │──▶│  Delta  │───▶│  Beta  │',
+      '╰─────────╯   ╰─────────╯    ╰────────╯',
       '     │           ▲ ▲ ▲        ││ ▲',
       '     └───────────┘ └─┼────────┘│ │',
       '                     └─────────┘ │',
@@ -151,9 +151,9 @@ describe('the rows a terminal drawing opens for its bands and arrowheads', () =>
   it('leave a label beside an upright line a row where no other line runs under it', () => {
     const src = 'stateDiagram-v2\ndirection LR\n[*] --> S0\nS0 --> S2 : retry later\nS3 --> S6 : yes\nS1 --> S5\nS1 --> S5\nS5 --> S6\nS0 --> S1\nS6 --> [*]';
     expect(text(src, 100).slice(3, 6)).toEqual([
-      '          │         │         ▲         ▲',
-      '          │         └─────────┘         │  yes',
-      '          ▼  retry later                │',
+      '         │         │        ▲        ▲',
+      '         │         └────────┘        │  yes',
+      '         ▼  retry later              │',
     ]);
   });
 
@@ -161,7 +161,7 @@ describe('the rows a terminal drawing opens for its bands and arrowheads', () =>
     // With shared ports this drawing is owed one row more than without: the choice is made before the rows are opened.
     const src = 'swimlane-beta LR\n  subgraph c[Customer]\n    browse[Browse catalogue]\n    pay[Pay]\n  end\n  subgraph w[Warehouse]\n    pick[Pick items]\n    ship[Ship order]\n  end\n  subgraph f[Finance]\n    invoice[Raise invoice]\n  end\n  browse --> pay\n  pay --> pick\n  pick --> ship\n  pay --> invoice';
     const lines = text(src, 100);
-    expect(lines.join('\n')).toContain('│       Pay        │─┬▶│    Pick items    │');
+    expect(lines.join('\n')).toContain('│ Pay │────────┬───▶│ Pick items │');
     expect(roomViolations(lines)).toEqual(none);
   });
 });

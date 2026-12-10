@@ -12,6 +12,7 @@ import { endTextsClear } from './text-ends.ts';
 import { clearUprightLabels, closeTextColumns, closeTextRows, cutLeftLabels, cutPastLimit, labelsInSight, openTextLabels, packParts, shrinkDots } from './text-tidy.ts';
 import { withLegend } from './legend.ts';
 import { layoutRanks } from './text-ranks.ts';
+import { ownWidths } from './text-own.ts';
 import { mirrorLayout } from './mirror.ts';
 import { drawAttached, splitAttached } from '../layered/attach.ts';
 import { layeredRuler, layoutLayered } from '../layered/index.ts';
@@ -58,6 +59,11 @@ export interface LayoutOptions {
    * brought into sight, its spare rows are not taken out and the texts at the ends of its lines are not moved. A quick drawing is the usual one unless this is `false`.
    */
   bare?: boolean;
+  /**
+   * Terminal drawings: `false` leaves every box as wide as the widest, the way a drawing is arranged. Absent, each plain box is made as wide as its own text needs once the
+   * drawing is arranged, and that drawing is kept unless it breaks a line, a box or a label the other keeps whole (see `breaksOf`) or crosses more lines.
+   */
+  ownWidths?: boolean;
   /** Terminal drawings: `false` leaves out the rows and columns that arrowheads and the rules of bands ask for; such a drawing is for comparing with another, not for showing. */
   room?: boolean;
   /** try small changes on the chosen drawing (default true). */
@@ -110,25 +116,41 @@ export function layoutWith(graph: Graph, given: Ruler, opts: EngineOptions = {})
   const picked = layoutPicked(graph, given, opts);
   // A caller that names whether lines share ports compares drawings made each way: it gets the one it names.
   if (given.terminal !== true || given.spaced !== undefined || opts.nested === true || opts.quick === true || opts.bare === true || opts.room === false || opts.sharePorts !== undefined) return picked;
+  const labels = labelsOf(graph);
+  const limit = opts.maxWidth ?? given.defaultWidth;
+  const spaced = layoutSpaced(graph, given, opts, picked, labels, limit);
+  // Every box takes the width of the widest while the drawing is arranged. Once it is, each plain box is made as wide
+  // as its own text needs and the columns that frees are closed. That drawing is kept when it is narrower or as wide
+  // and breaks nothing more than the one with boxes of one width (see `breaksOf`), lines and arrowheads side by side
+  // among them, and crosses no more lines. A note beside a box and the box it stands by keep their width. A quick
+  // drawing and the others a caller chooses a setting on keep boxes of one width: the arrangement is made with them.
+  if (opts.ownWidths === false) return spaced.layout;
+  const beside = new Set(graph.nodes.flatMap((n) => (n.attach === undefined ? [] : [n.id, n.attach.to])));
+  const own = ownWidths(spaced.layout, layeredRuler(given), spaced.wide ? given.nodePadX + 1 : given.nodePadX, beside);
+  if (own === spaced.layout || own.width > spaced.layout.width || textCost(own).crossings > textCost(spaced.layout).crossings) return spaced.layout;
+  const [mine, theirs] = [breaksIn(own, labels, limit), breaksIn(spaced.layout, labels, limit)];
+  return (Object.keys(mine) as Array<keyof Breaks>).every((k) => mine[k] <= theirs[k]) ? own : spaced.layout;
+}
+
+/** The drawing with a blank cell between ports and tracks where that takes lines and arrowheads apart, and whether its boxes were made wider for it. */
+function layoutSpaced(graph: Graph, given: Ruler, opts: EngineOptions, picked: Layout, labels: readonly string[], limit: number | undefined): { layout: Layout; wide: boolean } {
   // Two arrowheads into one side of a box in neighbouring cells, or two lines of one box in neighbouring columns, read
   // as one. The drawing is made again with a blank cell between ports and between tracks, and kept when it has fewer
   // of them, fits the width, crosses no more lines and breaks nothing more (see `breaksOf`). It may be wider and longer.
   // When it does not, every box is made a cell wider on either side too, for a label that lost its room to a port.
   // A spaced drawing is never narrower, so a drawing already too wide is not spaced, and boxes are not widened when
   // spaced ports alone are too wide. A caller that fits the width draws again narrower: that drawing is spaced.
-  const labels = labelsOf(graph);
-  const limit = opts.maxWidth ?? given.defaultWidth;
   const fits = (l: Layout): boolean => limit === undefined || !Number.isFinite(limit) || (l.width <= limit && textCost(l).width <= limit);
-  if (!fits(picked)) return picked;
+  if (!fits(picked)) return { layout: picked, wide: false };
   const crowded = adjacentOf(breaksIn(picked, labels, limit));
-  if (crowded === 0) return picked;
+  if (crowded === 0) return { layout: picked, wide: false };
   for (const how of ['ports', 'wide'] as const) {
     // Drawn once, with no other way of drawing it to choose from: the choice is the one against the drawing it replaces.
     const spaced = layoutShared(graph, { ...given, spaced: how }, opts).opened();
-    if (!fits(spaced)) return picked;
-    if (adjacentOf(breaksIn(spaced, labels, limit)) < crowded && keeps(spaced, picked, labels, limit)) return spaced;
+    if (!fits(spaced)) return { layout: picked, wide: false };
+    if (adjacentOf(breaksIn(spaced, labels, limit)) < crowded && keeps(spaced, picked, labels, limit)) return { layout: spaced, wide: how === 'wide' };
   }
-  return picked;
+  return { layout: picked, wide: false };
 }
 
 function layoutPicked(graph: Graph, given: Ruler, opts: EngineOptions): Layout {
@@ -430,6 +452,6 @@ function arrange(graph: Graph, ruler: Ruler, opts: EngineOptions): Layout {
     return { ...kept, diagnostics: [...kept.diagnostics, flattenedNote()] };
   }
   if (graph.mirror !== undefined) return layoutMirrored(graph, graph.mirror, ruler, opts);
-  const { legend, composition, refine, questions, fold, quick, quality, nested, nestedSpread, spreadProbe, squeeze: _squeeze, clip: _clip, ranked: _ranked, bare: _bare, ...rest } = opts;
+  const { legend, composition, refine, questions, fold, quick, quality, nested, nestedSpread, spreadProbe, squeeze: _squeeze, clip: _clip, ranked: _ranked, bare: _bare, ownWidths: _ownWidths, ...rest } = opts;
   return layoutLayered(graph, ruler, { ...rest, ...(legend === undefined ? {} : { legend }), ...(composition === undefined ? {} : { composition }), ...(refine === undefined ? {} : { refine }), ...(questions === undefined ? {} : { questions }), ...(fold === undefined ? {} : { fold }), ...(quick === undefined ? {} : { quick }), ...(quality === undefined ? {} : { quality }), ...(nested === undefined ? {} : { nested }), ...(nestedSpread === undefined ? {} : { nestedSpread }), ...(spreadProbe === undefined ? {} : { spreadProbe }) });
 }
