@@ -1,5 +1,5 @@
 import type { Layout } from '../types.ts';
-import { colorsOf, presetNamed } from './colors.ts';
+import { colorsOf, PAPER, paperOf, presetNamed } from './colors.ts';
 import type { PresetName } from './colors.ts';
 import { escapeXml, FONT_STACK } from './svg.ts';
 
@@ -14,13 +14,7 @@ export interface HtmlOptions {
   preset?: PresetName;
 }
 
-/** The page behind a drawing, light and dark; a PNG paints it too. */
-export const PAPER: readonly [string, string] = ['#ffffff', '#16181d'];
-
-/** The page colour behind a drawing in `preset`: the preset's own, or `PAPER`. */
-export function paperOf(preset: PresetName | undefined): readonly [string, string] {
-  return preset === undefined ? PAPER : (presetNamed(preset)['paper'] ?? PAPER);
-}
+export { PAPER, paperOf };
 
 /**
  * Declarations of one colour scheme: every colour of a drawing and the page background. The background of a drawing
@@ -41,6 +35,27 @@ function variables(mode: 0 | 1, preset?: PresetName): string {
  */
 export const BAKE_SOURCE = `function ursulaBake(text, get) {
   return text.replace(/var\\(--ursula-([a-z0-9-]+)\\s*(?:,[^)]*)?\\)/g, function (_, name) { return get(name); });
+}`;
+
+/**
+ * The SVG text the page saves for the drawing `svg`: a copy without the marks of a pressed node, with every colour
+ * variable replaced by the value it has on the drawing, which is the page's unless the drawing sets its own.
+ * `styleOf` is `getComputedStyle` and `serialize` turns an element into text. Written as source text, like
+ * `BAKE_SOURCE`, which it calls.
+ */
+export const SAVE_SOURCE = `function ursulaSaved(svg, styleOf, serialize) {
+  // The drawing itself, not the page: its own colours (theme variables on its root) win over those it inherits.
+  var own = styleOf(svg);
+  function value(name) {
+    var v = own.getPropertyValue('--ursula-' + name).trim();
+    return v === '' ? 'transparent' : v;
+  }
+  var copy = svg.cloneNode(true);
+  copy.setAttribute('style', 'font-family:' + own.fontFamily);
+  copy.removeAttribute('data-focus');
+  var all = copy.querySelectorAll('[data-on]');
+  for (var i = 0; i < all.length; i++) all[i].removeAttribute('data-on');
+  return ursulaBake(serialize(copy), value);
 }`;
 
 /** Source text kept inside a `<script>` element: the sequences that would end or confuse it are escaped, and a backslash is doubled. */
@@ -108,17 +123,13 @@ const SCRIPT = `
     remember(next);
   });
 
+  ${SAVE_SOURCE}
   function value(name) {
-    var v = getComputedStyle(root).getPropertyValue('--ursula-' + name).trim();
+    var v = getComputedStyle(svg).getPropertyValue('--ursula-' + name).trim();
     return v === '' ? 'transparent' : v;
   }
   function baked() {
-    var copy = svg.cloneNode(true);
-    copy.setAttribute('style', 'font-family:' + getComputedStyle(svg).fontFamily);
-    copy.removeAttribute('data-focus');
-    var all = copy.querySelectorAll('[data-on]');
-    for (var i = 0; i < all.length; i++) all[i].removeAttribute('data-on');
-    return ursulaBake(new XMLSerializer().serializeToString(copy), value);
+    return ursulaSaved(svg, getComputedStyle, function (el) { return new XMLSerializer().serializeToString(el); });
   }
   function fail() {
     note.textContent = 'Could not save in this browser.';

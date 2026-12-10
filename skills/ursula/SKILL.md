@@ -25,6 +25,10 @@ command in each call and never put it in a shell variable or alias: zsh does not
      colour, stroke width, dashes and bold are drawn, and of `themeVariables` only `primaryColor`,
      `primaryTextColor`, `textColor`, `primaryBorderColor`, `lineColor` and `background`; drop the rest, or tell the
      reader it is not shown.
+   - `style: line N: text on 'fill: …' may be hard to read (contrast X)`: a fill that lets the page show through
+     leaves its text under 4.5:1 somewhere; make the fill opaque or add a `color`.
+   - `style: line N: 'color' is not used on the head band (contrast X)`: the name on the head band of a class, entity
+     or requirement box keeps the band's text colour, since one SVG has a light band and a dark one; nothing to fix.
 3. **Stop when the command exits with 0.** The output then holds every node, line and label of the text (a label too
    long for a terminal drawing or a small chart tile ends in `…`). Do not open, grep or re-read the output to check
    it; give the file or print the drawing and report.

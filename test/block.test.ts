@@ -265,8 +265,8 @@ describe('block parse', () => {
     const model = parseBlock(example('25'));
     expect(model.ignored).toEqual([]);
     expect(model.styles?.nodes).toEqual({
-      A: { fill: '#6e6ce6', stroke: '#333', strokeWidth: 4 },
-      B: { fill: '#bbf', stroke: '#f66', strokeWidth: 2, color: '#fff', dash: '5 5' },
+      A: { fill: '#6e6ce6', stroke: '#333333', strokeWidth: 4 },
+      B: { fill: '#bbbbff', stroke: '#ff6666', strokeWidth: 2, color: '#ffffff', dash: '5 5' },
     });
     expect(parseBlock(example('29')).styles).toEqual({ nodes: {}, edges: {}, notes: [{ line: 3, text: "'fill#969' is not applied: not a property and a value" }] });
     expect(parseBlock('block\n  A\n  linkStyle 0 stroke:#f00\n  click A call f()').ignored).toEqual(['linkStyle 0 stroke:#f00', 'click A call f()']);

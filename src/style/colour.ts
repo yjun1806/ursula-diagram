@@ -1,4 +1,5 @@
-import { COLORS } from '../render/colors.ts';
+import { COLORS, colorsOf, paperOf } from '../render/colors.ts';
+import type { ColorTable, Pair, PresetName } from '../render/colors.ts';
 
 /** A colour as red, green and blue from 0 to 255, and how opaque it is from 0 to 1. */
 export interface Rgba {
@@ -34,9 +35,30 @@ const NAMED: ReadonlyMap<string, string> = new Map(
 );
 
 const HEX = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/;
-const NUMBER = String.raw`[+-]?(?:\d+\.?\d*|\.\d+)`;
-/** `rgb(1, 2, 3)`, `rgb(1 2 3 / 50%)`, `rgba(1, 2, 3, .5)` and the same for `hsl`. */
-const FUNCTION = new RegExp(String.raw`^(rgb|hsl)a?\(\s*(${NUMBER})(%|deg)?\s*[,\s]\s*(${NUMBER})(%)?\s*[,\s]\s*(${NUMBER})(%)?\s*(?:[,/]\s*(${NUMBER})(%)?\s*)?\)$`);
+/** A CSS number: `1`, `1.5`, `.5`, `1e2`; never `1.`. */
+const N = String.raw`([+-]?(?:\d+\.\d+|\d+|\.\d+)(?:e[+-]?\d+)?)`;
+const ALPHA = String.raw`${N}(%)?`;
+const HUE = String.raw`${N}(deg|grad|rad|turn)?`;
+/** The old notation: commas between the parts, and before the opacity. */
+const withCommas = (name: string, parts: readonly string[]): RegExp => new RegExp(String.raw`^${name}a?\(\s*${parts.join(String.raw`\s*,\s*`)}\s*(?:,\s*${ALPHA}\s*)?\)$`);
+/** The new notation: spaces between the parts, and a slash before the opacity. */
+const withSpaces = (name: string, parts: readonly string[]): RegExp => new RegExp(String.raw`^${name}a?\(\s*${parts.join(String.raw`\s+`)}\s*(?:/\s*${ALPHA}\s*)?\)$`);
+
+/**
+ * The notations of `rgb()` and `hsl()` a browser takes (CSS Color 4), each with how its three parts are read: `n` a
+ * number, `%` a percentage, `?` either, `h` a hue. With commas the three channels of `rgb()` are all numbers or all
+ * percentages and `hsl()` takes percentages; with spaces each part may be either. Nothing mixes commas with spaces.
+ */
+const FUNCTIONS: ReadonlyArray<{ kind: 'rgb' | 'hsl'; pattern: RegExp }> = [
+  { kind: 'rgb', pattern: withCommas('rgb', [`${N}()`, `${N}()`, `${N}()`]) },
+  { kind: 'rgb', pattern: withCommas('rgb', [`${N}(%)`, `${N}(%)`, `${N}(%)`]) },
+  { kind: 'rgb', pattern: withSpaces('rgb', [`${N}(%)?`, `${N}(%)?`, `${N}(%)?`]) },
+  { kind: 'hsl', pattern: withCommas('hsl', [HUE, `${N}(%)`, `${N}(%)`]) },
+  { kind: 'hsl', pattern: withSpaces('hsl', [HUE, `${N}(%)?`, `${N}(%)?`]) },
+];
+
+/** Degrees in one unit of an angle. */
+const DEGREES: Readonly<Record<string, number>> = { deg: 1, grad: 0.9, rad: 180 / Math.PI, turn: 360 };
 
 const clamp = (v: number, most: number): number => Math.min(most, Math.max(0, v));
 
@@ -56,26 +78,48 @@ function hslColour(h: number, s: number, l: number, a: number): Rgba {
   return { r: channel(0), g: channel(8), b: channel(4), a };
 }
 
+/** A number followed by `%`, `deg` and the like, or by nothing: the groups of the patterns above, two by two. */
+type Part = readonly [value: number, unit: string | undefined];
+
+function functionColour(text: string): Rgba | undefined {
+  for (const { kind, pattern } of FUNCTIONS) {
+    const m = pattern.exec(text);
+    if (m === null) continue;
+    const part = (i: number): Part => [Number(m[1 + i * 2]), m[2 + i * 2] || undefined];
+    const [first, second, third] = [part(0), part(1), part(2)];
+    const opacity = m[7] === undefined ? 1 : clamp(Number(m[7]) / (m[8] === '%' ? 100 : 1), 1);
+    if (kind === 'hsl') return hslColour(first[0] * (DEGREES[first[1] ?? 'deg'] as number), clamp(second[0] / 100, 1), clamp(third[0] / 100, 1), opacity);
+    const channel = ([value, unit]: Part): number => Math.round(clamp(unit === '%' ? (value * 255) / 100 : value, 255));
+    return { r: channel(first), g: channel(second), b: channel(third), a: opacity };
+  }
+  return undefined;
+}
+
 /**
- * The colour a style value names: a hex colour, a CSS colour name, or `rgb()`, `rgba()`, `hsl()` or `hsla()` with
- * plain numbers. Undefined for anything else, `none` and `transparent` included: only what is read here is ever
- * written into a drawing.
+ * The colour a style value names: a hex colour, a CSS colour name, or `rgb()`, `rgba()`, `hsl()` or `hsla()` in a
+ * notation a browser takes. Undefined for anything else, `none`, `transparent` and `currentcolor` included.
  */
 export function readColour(value: string): Rgba | undefined {
   const text = value.trim().toLowerCase();
   if (HEX.test(text)) return hexColour(text.slice(1));
   const named = NAMED.get(text);
-  if (named !== undefined) return hexColour(named);
-  const m = FUNCTION.exec(text);
-  if (m === null) return undefined;
-  const alpha = m[8] === undefined ? 1 : clamp(Number(m[8]) / (m[9] === '%' ? 100 : 1), 1);
-  if (m[1] === 'hsl') {
-    if (m[5] !== '%' || m[7] !== '%') return undefined;
-    return hslColour(Number(m[2]), clamp(Number(m[4]) / 100, 1), clamp(Number(m[6]) / 100, 1), alpha);
-  }
-  if (m[3] === 'deg') return undefined;
-  const channel = (n: string | undefined, percent: string | undefined): number => Math.round(clamp(percent === '%' ? (Number(n) * 255) / 100 : Number(n), 255));
-  return { r: channel(m[2], m[3]), g: channel(m[4], m[5]), b: channel(m[6], m[7]), a: alpha };
+  return named === undefined ? functionColour(text) : hexColour(named);
+}
+
+/** A colour as it is written into a drawing: `#rrggbb`, or `#rrggbbaa` when it lets what is under it show through. */
+export function colourText(c: Rgba): string {
+  const two = (v: number): string => Math.round(clamp(v, 255)).toString(16).padStart(2, '0');
+  const opacity = two(c.a * 255);
+  return `#${two(c.r)}${two(c.g)}${two(c.b)}${opacity === 'ff' ? '' : opacity}`;
+}
+
+/**
+ * The colour `value` names in the one form a drawing writes; undefined when it names none. Only this text reaches a
+ * drawing, never the text of the source, so the colour a text was chosen for is the colour a browser paints.
+ */
+export function canonicalColour(value: string): string | undefined {
+  const colour = readColour(value);
+  return colour === undefined ? undefined : colourText(colour);
 }
 
 /** The relative luminance of a colour (WCAG 2), from 0 (black) to 1 (white); its opacity is not counted. */
@@ -102,33 +146,90 @@ function over(top: Rgba, under: Rgba): Rgba {
 /** The least contrast a text on a fill must reach (WCAG 2 AA for body text). */
 export const READABLE = 4.5;
 
-const pair = (name: string): [Rgba, Rgba] => {
-  const [light, dark] = COLORS[name] as readonly [string, string];
-  return [readColour(light) as Rgba, readColour(dark) as Rgba];
-};
-
 /**
- * The colour of a text that stands on `fill`, when the author gave none: of the light and the dark text colour of a
- * drawing, the one with the higher contrast against the fill. A fill of a middle lightness leaves both under
- * `READABLE`; black or white then takes their place, and one of the two always reaches it. A fill that lets the page
- * show through is judged on the page of the light scheme and of the dark one, by the lower of the two contrasts.
- * Undefined when the text colours a drawing already has are readable in both schemes, each in its own.
+ * Every colour of one drawing by name, each with its light and its dark value: the colours of its preset, with the
+ * colours the diagram sets for itself (its theme variables) in both schemes, and the page behind it as `paper`.
  */
-export function readableOn(fill: Rgba): string | undefined {
-  const [surfaceLight, surfaceDark] = pair('surface');
-  const [fgLight, fgDark] = pair('fg');
-  const faces = [over(fill, surfaceLight), over(fill, surfaceDark)] as const;
-  if (fill.a < 1 && contrast(fgLight, faces[0]) >= READABLE && contrast(fgDark, faces[1]) >= READABLE) return undefined;
-  const least = (text: Rgba): number => Math.min(contrast(text, faces[0]), contrast(text, faces[1]));
-  const best = (names: readonly string[]): string => names.reduce((a, b) => (least(readColour(b) as Rgba) > least(readColour(a) as Rgba) ? b : a));
-  const own = best([COLORS['fg']?.[0] ?? '#000000', COLORS['fg']?.[1] ?? '#ffffff']);
-  return least(readColour(own) as Rgba) >= READABLE ? own : best(['#000000', '#ffffff']);
+export function paletteOf(preset?: PresetName, own: Readonly<Record<string, string>> = {}): ColorTable {
+  return { ...colorsOf(preset), paper: paperOf(preset), ...Object.fromEntries(Object.entries(own).map(([name, value]) => [name, [value, value] as const])) };
+}
+
+const PLAIN = paletteOf();
+
+/** The faces a drawing may lay under a box: its own face, a band, the tints of a boundary, and its ground. */
+const UNDER = ['surface', 'lane', 'tint-outer', 'tint-inner'] as const;
+
+/** The colours `fill` may show over in one scheme of `palette`: the faces of `UNDER` and the ground or, where the drawing paints none, the page. */
+function grounds(palette: ColorTable, mode: 0 | 1): Rgba[] {
+  const opaque = (name: string): Rgba | undefined => {
+    const colour = readColour(palette[name]?.[mode] ?? '');
+    return colour?.a === 1 ? colour : undefined;
+  };
+  return [...UNDER.map(opaque), opaque('bg') ?? opaque('paper')].filter((c) => c !== undefined);
+}
+
+/** A text colour of a drawing by name (`fg`), and how opaque the drawing draws it when not fully. */
+export interface OwnText {
+  name: string;
+  opacity?: number;
+}
+
+const FG: readonly OwnText[] = [{ name: 'fg' }];
+
+export interface TextChoice {
+  /** The colour to write on the text; undefined when the text keeps the colour of the drawing, which follows the scheme. */
+  colour: string | undefined;
+  /** The least contrast that text has on the fill, over every face the fill may show over. */
+  contrast: number;
 }
 
 /**
- * Whether a text in `colour` reads on a band of a box (the head of a class, of a table) in the light scheme and in
- * the dark one: the band keeps its own colour in each, so a colour of the source must reach `READABLE` on both.
+ * The colour of a text that stands on `fill`, when the author gave none.
+ *
+ * On an opaque fill: of the light and the dark text colour of a drawing, the one with the higher contrast; a fill of
+ * a middle lightness leaves both under `READABLE`, and black or white then takes their place, one of which always
+ * reaches it.
+ *
+ * A fill that lets what is under it show is painted as it is written, and a drawing cannot know what it will stand
+ * on. It is judged over every face of `palette` a box may stand on, in the light and in the dark scheme. The texts
+ * keep the colours of the drawing (`own`: the colours the texts on this fill have, `fg` when not given) where each
+ * reads in each scheme on its own faces; otherwise they take the one colour that reads on all of them. Where no
+ * colour does, the one with the highest least contrast is kept (which may be the colours of the drawing) and
+ * `contrast` says how far under `READABLE` it stays.
  */
-export function readsOnBand(colour: Rgba): boolean {
-  return pair('lane').every((band) => contrast(over(colour, band), band) >= READABLE);
+export function textOnFill(fill: Rgba, palette: ColorTable = PLAIN, own: readonly OwnText[] = FG): TextChoice {
+  const faces = fill.a < 1 ? ([0, 1] as const).map((mode) => grounds(palette, mode).map((ground) => over(fill, ground))) : [[fill], [fill]];
+  const least = (text: Rgba, on: readonly Rgba[]): number => Math.min(...on.map((face) => contrast(text, face)));
+  const all = faces.flat();
+  const fixed = (name: string): TextChoice => ({ colour: name, contrast: least(readColour(name) as Rgba, all) });
+  const better = (a: TextChoice, b: TextChoice): TextChoice => (b.contrast > a.contrast ? b : a);
+  const usual = (COLORS['fg'] as Pair).map(fixed).reduce(better);
+  const plain = ['#000000', '#ffffff'].map(fixed).reduce(better);
+  if (fill.a === 1) return usual.contrast >= READABLE ? usual : plain;
+  // A text the drawing draws thin shows the face through it.
+  const drawn = (text: OwnText, mode: 0 | 1, face: Rgba): number => {
+    const colour = readColour((palette[text.name] as Pair)[mode]) as Rgba;
+    return contrast(over({ ...colour, a: colour.a * (text.opacity ?? 1) }, face), face);
+  };
+  const kept: TextChoice = { colour: undefined, contrast: Math.min(...([0, 1] as const).flatMap((mode) => own.flatMap((text) => (faces[mode] as Rgba[]).map((face) => drawn(text, mode, face))))) };
+  return [kept, usual, plain].find((choice) => choice.contrast >= READABLE) ?? [kept, usual, plain].reduce(better);
+}
+
+/** The colour `textOnFill` writes on a text on `fill`; undefined when the text keeps the colour of the drawing. */
+export function readableOn(fill: Rgba, palette: ColorTable = PLAIN, own: readonly OwnText[] = FG): string | undefined {
+  return textOnFill(fill, palette, own).colour;
+}
+
+/**
+ * The least contrast of a text in `colour` on a band of a box (the head of a class, of a table) in `palette`. A
+ * drawing serves the light and the dark scheme at once and the band keeps its own colour in each, so both bands
+ * count; they are one colour where the diagram sets the face of its boxes itself.
+ */
+export function contrastOnBand(colour: Rgba, palette: ColorTable = PLAIN): number {
+  return Math.min(...(palette['lane'] as Pair).map((value) => readColour(value) as Rgba).map((band) => contrast(over(colour, band), band)));
+}
+
+/** Whether a text in `colour` reaches `READABLE` on the band of a box in both schemes of `palette`. */
+export function readsOnBand(colour: Rgba, palette: ColorTable = PLAIN): boolean {
+  return contrastOnBand(colour, palette) >= READABLE;
 }

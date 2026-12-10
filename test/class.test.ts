@@ -164,7 +164,7 @@ describe('class diagram: reading', () => {
     const g = parseClass(IGNORED);
     expect(g.nodes.map((n) => n.id)).toEqual(['Shape', 'Animal']);
     expect(g.ignored).toHaveLength(3);
-    expect(g.styles?.nodes).toEqual({ Shape: { fill: '#f9f' }, Animal: { fill: '#f96' } });
+    expect(g.styles?.nodes).toEqual({ Shape: { fill: '#ff99ff' }, Animal: { fill: '#ff9966' } });
     expect(g.styles?.notes).toEqual([]);
   });
 

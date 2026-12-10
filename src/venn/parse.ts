@@ -106,6 +106,7 @@ export function parseVenn(src: string, heading?: string): Venn {
   if (sets.length === 0) fail('A Venn diagram needs at least one set.', rows.length, 'empty');
 
   const painted: Record<string, Paint> = {};
+  const fillLines: Record<string, { fill: number }> = {};
   const notes: StyleNote[] = [];
   for (const { ids, props, line } of styleLines) {
     for (const id of ids) {
@@ -124,8 +125,9 @@ export function parseVenn(src: string, heading?: string): Venn {
     const taken = key.startsWith('set:') ? { paint: read.paint, dropped: [] } : textOnly(read.paint, key.startsWith('union:') ? 'an overlap' : 'a text');
     for (const text of taken.dropped) notes.push({ line, text });
     painted[key] = { ...(painted[key] ?? {}), ...taken.paint };
+    if (taken.paint.fill !== undefined) fillLines[key] = { fill: line };
   }
-  const styles: Styles | undefined = styleLines.length === 0 ? undefined : { nodes: Object.fromEntries(Object.entries(painted).filter(([, p]) => Object.keys(p).length > 0)), edges: {}, notes: orderedNotes(notes) };
+  const styles: Styles | undefined = styleLines.length === 0 ? undefined : { nodes: Object.fromEntries(Object.entries(painted).filter(([, p]) => Object.keys(p).length > 0)), edges: {}, notes: orderedNotes(notes), ...(Object.keys(fillLines).length === 0 ? {} : { lines: fillLines }) };
 
   const finalTitle = title ?? (heading !== undefined && heading !== '' ? heading : undefined);
   return { ...(finalTitle === undefined ? {} : { title: finalTitle }), ...(acc.title === undefined || acc.title === '' ? {} : { accTitle: acc.title }), sets, unions, ...(styles === undefined ? {} : { styles }) };

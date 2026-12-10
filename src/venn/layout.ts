@@ -1,9 +1,11 @@
 import { ceilTo } from '../chart/grid.ts';
 import type { Ruler } from '../metrics.ts';
 import { SCENE_THEME } from '../render/scene-theme.ts';
-import { textPaint } from '../render/paint.ts';
+import { textPaint, withFillNotes } from '../render/paint.ts';
 import { paintOf } from '../style/book.ts';
-import { readColour } from '../style/colour.ts';
+import { colourText, paletteOf, readColour } from '../style/colour.ts';
+import type { ColorTable } from '../render/colors.ts';
+import type { SvgOptions } from '../render/svg.ts';
 import type { Paint, Scene, SceneItem, Styles } from '../types.ts';
 import type { Venn } from './model.ts';
 
@@ -397,16 +399,22 @@ function placeBlock(block: Block, ruler: Ruler, notes: string[]): { rows: Placed
  * The paint of the words in a set whose circle `paint` colours. A circle lets the page show through, so its fill
  * is judged as thin as it is drawn.
  */
-function wordsOn(paint: Paint | undefined): Paint | undefined {
+function wordsOn(paint: Paint | undefined, palette?: ColorTable): Paint | undefined {
   if (paint === undefined) return undefined;
   const fill = paint.fill === undefined || paint.fill === 'none' ? undefined : readColour(paint.fill);
-  if (fill === undefined) return textPaint(paint);
-  const thin = { ...fill, a: fill.a * Number(SCENE_THEME.metrics['overlap']) };
-  return textPaint({ ...paint, fill: `rgba(${thin.r},${thin.g},${thin.b},${thin.a})` });
+  if (fill === undefined) return textPaint(paint, palette, SET_TEXTS);
+  return textPaint({ ...paint, fill: colourText({ ...fill, a: fill.a * THIN }) }, palette, SET_TEXTS);
 }
 
+/** The colours the style sheet gives the words of a set: its name, and the texts under it. */
+const SET_TEXTS = [{ name: 'fg' }, { name: 'muted' }] as const;
+
+/** How much of its colour a circle is drawn with. */
+const THIN = Number(SCENE_THEME.metrics['overlap']);
+
 /** Places a Venn diagram: circles by sizes and overlaps, labels at the middle of their regions. */
-export function layoutVenn(venn: Venn, ruler: Ruler): VennLayout {
+export function layoutVenn(venn: Venn, ruler: Ruler, colours: Pick<SvgOptions, 'preset' | 'colours'> = {}): VennLayout {
+  const palette = venn.styles === undefined ? undefined : paletteOf(colours.preset, colours.colours);
   const geo = arrange(venn);
   const { circles } = geo;
   const notes = [...geo.notes];
@@ -417,7 +425,7 @@ export function layoutVenn(venn: Venn, ruler: Ruler): VennLayout {
   const blocks: Block[] = [];
   for (const set of venn.sets) {
     const me = circleOf(set.id);
-    const onSet = wordsOn(paintOf(venn.styles, `set:${set.id}`));
+    const onSet = wordsOn(paintOf(venn.styles, `set:${set.id}`), palette);
     const rows: Row[] = [
       { text: set.label, role: ['name'], font: 'title', ...painted(onSet) },
       ...set.texts.map((t): Row => ({ text: t.label, role: ['sub'], font: 'line', ...textOf(t.id, onSet) })),
@@ -487,5 +495,8 @@ export function layoutVenn(venn: Venn, ruler: Ruler): VennLayout {
   }
 
   const name = venn.accTitle ?? (venn.title === undefined ? `Venn diagram: ${venn.sets.length} sets` : `Venn diagram: ${venn.title}`);
-  return { scene: { width, height, title: name, items }, circles: placedCircles, labels, approximate: geo.approximate, notes, ...(venn.styles === undefined ? {} : { styles: venn.styles }) };
+  // The words of a set stand on its circle, which is drawn thin: the check says where they may be hard to read.
+  const filled = venn.sets.flatMap((s) => (paintOf(venn.styles, `set:${s.id}`) === undefined ? [] : [{ id: `set:${s.id}`, paint: paintOf(venn.styles, `set:${s.id}`) as Paint, own: SET_TEXTS }]));
+  const styles = withFillNotes(venn.styles, filled, palette, THIN);
+  return { scene: { width, height, title: name, items }, circles: placedCircles, labels, approximate: geo.approximate, notes, ...(styles === undefined ? {} : { styles }) };
 }

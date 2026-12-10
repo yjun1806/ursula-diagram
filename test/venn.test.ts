@@ -136,16 +136,17 @@ describe('venn: reading', () => {
 
   it('reads what a style line asks of a set, an overlap and a text', () => {
     expect(model(STYLING).styles).toEqual({
-      nodes: { 'set:A': { fill: '#ff6b6b' }, 'union:A,B': { color: '#333' }, 'text:A1': { color: 'red' } },
+      nodes: { 'set:A': { fill: '#ff6b6b' }, 'union:A,B': { color: '#333333' }, 'text:A1': { color: '#ff0000' } },
       edges: {},
       notes: [],
+      lines: { 'set:A': { fill: 7 } },
     });
   });
 
   it('notes what an overlap and a text cannot take, and a list of sets that is no union', () => {
     const src = `${STYLING}\n  set C\n  style A,B fill:#eee\n  style A1 stroke:#333,font-weight:bold\n  style A,C color:#111\n  style B opacity:0.4`;
     expect(model(src).styles?.notes.map((n) => n.text)).toEqual(["'fill' is not applied to an overlap", "'stroke' is not applied to a text", "nothing named 'A,C' to style", "'opacity' is not applied"]);
-    expect(model(src).styles?.nodes['text:A1']).toEqual({ color: 'red', bold: true });
+    expect(model(src).styles?.nodes['text:A1']).toEqual({ color: '#ff0000', bold: true });
   });
 
   it('reads a union without sizes as unsized and keeps quoted ids', () => {
@@ -267,8 +268,8 @@ describe('venn: layout', () => {
   it('draws the styled example in the colours it asks for, where everything else stands as without them', () => {
     const svg = render(STYLING);
     expect(svg).toContain('<circle class="ursula-series-1--overlap" style="fill:#ff6b6b"');
-    expect(svg).toMatch(/<text class="ursula-sub ursula-middle" style="fill:red;fill-opacity:1"[^>]*>React</);
-    expect(svg).toMatch(/<text class="ursula-body[^"]*" style="fill:#333;fill-opacity:1"[^>]*>AB</);
+    expect(svg).toMatch(/<text class="ursula-sub ursula-middle" style="fill:#ff0000;fill-opacity:1"[^>]*>React</);
+    expect(svg).toMatch(/<text class="ursula-body[^"]*" style="fill:#333333;fill-opacity:1"[^>]*>AB</);
     const plain = render(STYLING.replace(/\n {2}style [^\n]*/gu, ''));
     expect(svg.replace(/ style="[^"]*"/g, '')).toBe(plain);
     expect(laid(STYLING).notes).toEqual(laid(STYLING.replace(/\n {2}style [^\n]*/gu, '')).notes);

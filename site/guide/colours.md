@@ -101,11 +101,19 @@ Six properties are applied; every other one is read and left out.
 | `font-weight` | the text | `bold`, `normal` or `100` to `900` |
 
 A colour written in the diagram is written on the element itself, so it is the same in the light and in the dark
-scheme; everything else keeps following the variables above. A box with a `fill` and no `color` gets a text colour that
-reads on that fill: the light or the dark text colour of the drawing, whichever has the higher contrast, and black or
-white on the few fills where neither reaches 4.5:1. The head band of a class, an entity or a requirement keeps its own
-colour. The name on it stands on the band, not on the fill, so it takes a `color` of the diagram only when that colour
-reaches 4.5:1 on the band in the light and in the dark scheme; otherwise it keeps the text colour of the band.
+scheme; everything else keeps following the variables above. A box with an opaque `fill` and no `color` gets a text
+colour that reaches 4.5:1 on that fill: the light or the dark text colour of the drawing, whichever has the higher
+contrast, and black or white on the few fills where neither reaches it. A fill that lets the page show through, such
+as `#33336699`, is painted as written, and a drawing cannot know what it will stand on. Its text is chosen against the
+faces a box can stand on in the light and in the dark scheme, and where no colour reaches 4.5:1 on all of them the
+check says so: `style: line N: text on 'fill: #33336699' may be hard to read (contrast X)`.
+
+The head band of a class, an entity or a requirement keeps its own colour. The name on it stands on the band, not on
+the fill, so it takes a `color` of the diagram only when that colour reaches 4.5:1 on the band in the light and in the
+dark scheme. One SVG serves both schemes, and the band is light in one and dark in the other, so with the colours above
+and with a preset no colour does: the name keeps the text colour of the band, and the check says
+`style: line N: 'color' is not used on the head band (contrast X)`. A `primaryColor` among the
+[theme variables](#theme-variables) makes the band one colour in both schemes, and a `color` that reads on it is used.
 
 In a terminal, the name of a styled box is bold and, with `--color`, in the accent colour. The characters of the
 drawing do not change.
@@ -209,12 +217,17 @@ scheme. ursula then fixes the rest to match, unless the diagram names it:
   more);
 - the ground, the lines, the outlines and the second-line text take the values of the scheme that text belongs to: the
   light scheme for a dark text, the dark one for a light text;
-- the head bands and the label chips become a step away from the face on which the text still reads.
+- the head bands and the label chips become a step away from the face on which the text still reads, and the faces of
+  boundaries take the values of the same scheme as the ground.
+
+A `primaryColor` that lets the page show through is not applied, and the check names it; the other variables still
+are.
 
 Every other variable is read and not applied, and the check names it with its line. That includes the variables of
 one diagram type, such as `git0`, `cScale0`, `pieOuterStrokeWidth` or `xyChart.plotColorPalette`, and `fontFamily`:
 a drawing is measured in its own font. A radar chart reads `cScale0` and the following ones and `radar.curveOpacity`
-by itself.
+by itself, in the front matter or in an `%%{init: …}%%` line, and the check names a `cScale` value that is not a
+colour.
 
 ```ursula-output --format check
 ---

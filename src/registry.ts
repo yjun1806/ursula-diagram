@@ -118,7 +118,12 @@ export function selectFrontEnd(src: string): FrontEnd {
   const layoutOf = found.textLayout?.bind(found);
   // Rounded corners are the corners of boxes, except where a drawing bends its own lines with them.
   const ascii = { countBars: found.name === 'er', roundAsPlus: !ROUND_BENDS.has(found.name) };
-  const head = <T extends { heading?: string; config?: Record<string, FrontValue>; frontMatter?: Record<string, FrontValue> }>(s: string, o: T): T => {
+  const head = <T extends { heading?: string; config?: Record<string, FrontValue>; frontMatter?: Record<string, FrontValue>; colours?: Readonly<Record<string, string>> }>(
+    s: string,
+    o: T,
+    // The colours the diagram names for itself: a drawing in pixels chooses the text on a styled box against them.
+    colours: Readonly<Record<string, string>> = {},
+  ): T => {
     const front = readFrontMatter(s);
     const title = front['title'];
     const heading = o.heading ?? (title === undefined || title === null || typeof title === 'object' ? undefined : String(title));
@@ -126,6 +131,7 @@ export function selectFrontEnd(src: string): FrontEnd {
     return {
       ...o,
       ...(heading === undefined ? {} : { heading }),
+      ...(o.colours === undefined && Object.keys(colours).length > 0 ? { colours } : {}),
       ...(o.config === undefined && config !== null && typeof config === 'object' ? { config } : {}),
       ...(o.frontMatter === undefined && Object.keys(front).length > 0 ? { frontMatter: front } : {}),
     };
@@ -135,15 +141,16 @@ export function selectFrontEnd(src: string): FrontEnd {
     svg: (s: string, o: RenderOptions) => {
       // A preset that does not exist is a wrong option, not an error of the text: it is not explained against the source.
       if (o.preset !== undefined) presetNamed(o.preset);
-      const svg = withPreset(guard((t: string, p: RenderOptions) => found.svg(blankFrontMatter(t), head(t, p)))(s, o), o.preset);
+      const { colours } = themeColours(s, found.name);
+      const svg = withPreset(guard((t: string, p: RenderOptions) => found.svg(blankFrontMatter(t), head(t, p, colours)))(s, o), o.preset);
       // The colours the diagram names for itself win over the preset.
-      return withThemeColours(svg, themeColours(s, found.name).colours);
+      return withThemeColours(svg, colours);
     },
     textLines: guard((s: string, w: number | undefined, o: TextOptions) => {
       const lines = found.textLines(blankFrontMatter(s), w, head(s, o));
       return o.charset === 'ascii' ? toAscii(lines, ascii) : lines;
     }),
-    json: guard((s: string, m: 'svg' | 'text', o: RenderOptions) => found.json(blankFrontMatter(s), m, head(s, o))),
+    json: guard((s: string, m: 'svg' | 'text', o: RenderOptions) => found.json(blankFrontMatter(s), m, head(s, o, themeColours(s, found.name).colours))),
     ...(layoutOf ? { textLayout: guard((s: string, w: number | undefined, o: TextOptions) => layoutOf(blankFrontMatter(s), w, head(s, o))) } : {}),
     ...(spans
       ? {

@@ -1,8 +1,12 @@
-import { markPaint, textPaint } from '../render/paint.ts';
+import type { ColorTable } from '../render/colors.ts';
+import { markPaint, textPaint, withFillNotes } from '../render/paint.ts';
+import type { SvgOptions } from '../render/svg.ts';
+import { paletteOf } from '../style/colour.ts';
+import type { OwnText } from '../style/colour.ts';
 import { paintOf } from '../style/book.ts';
 import type { Ruler } from '../metrics.ts';
 import { trimToOutline } from '../render/shapes.ts';
-import type { NodeShape, Point, Scene, SceneItem, SceneLine } from '../types.ts';
+import type { NodeShape, Paint, Point, Scene, SceneItem, SceneLine } from '../types.ts';
 import { arrowBody, shapeItems } from './draw.ts';
 import { measure, place } from './grid.ts';
 import type { GapWants } from './grid.ts';
@@ -148,7 +152,8 @@ function chipGaps(blocks: readonly PlacedBlock[], model: BlockDiagram, ruler: Ru
  * Lays a block diagram out: the blocks on the grid the source wrote, then the links around them. Pixels draw a scene;
  * a terminal ruler leaves the scene empty and the text drawing reads `blocks` and `links`.
  */
-export function layoutBlock(model: BlockDiagram, ruler: Ruler, compact = false): BlockLayout {
+export function layoutBlock(model: BlockDiagram, ruler: Ruler, compact = false, colours: Pick<SvgOptions, 'preset' | 'colours'> = {}): BlockLayout {
+  const palette = model.styles === undefined ? undefined : paletteOf(colours.preset, colours.colours);
   const base = unitsOf(ruler, compact);
   const widest = Math.max(0, ...model.links.map((l) => (l.label === undefined ? 0 : base.textWidth(l.label))));
   const u: Units = base.terminal ? { ...base, colGap: Math.max(base.colGap, widest + 4) } : base;
@@ -220,8 +225,11 @@ export function layoutBlock(model: BlockDiagram, ruler: Ruler, compact = false):
   const label = model.accTitle ?? (model.title === undefined ? `Block diagram: ${leaves.length} blocks` : `Block diagram: ${model.title}`);
   const fit = u.terminal ? { dx: 0, dy: 0, width, height } : keepMargin(links, width, height, u);
   const shifted = fit.dx === 0 && fit.dy === 0 ? { blocks: placed, links } : shift(placed, links, fit.dx, fit.dy);
-  const scene: Scene = { width: fit.width, height: fit.height, title: label, items: u.terminal ? [] : sceneItems(shifted.blocks, shifted.links, model, u) };
-  return { scene, width: fit.width, height: fit.height, blocks: shifted.blocks, links: shifted.links, ...(model.styles === undefined ? {} : { styles: model.styles }) };
+  const scene: Scene = { width: fit.width, height: fit.height, title: label, items: u.terminal ? [] : sceneItems(shifted.blocks, shifted.links, model, u, palette) };
+  // A terminal drawing paints no fill, so only a drawing in pixels says how its text reads on one.
+  const filled = u.terminal ? [] : shifted.blocks.filter((b) => b.kind === 'node' && b.lines.some((l) => l !== '')).flatMap((b) => (paintOf(model.styles, b.id) === undefined ? [] : [{ id: b.id, paint: paintOf(model.styles, b.id) as Paint, own: nameTexts(b) }]));
+  const styles = withFillNotes(model.styles, filled, palette);
+  return { scene, width: fit.width, height: fit.height, blocks: shifted.blocks, links: shifted.links, ...(styles === undefined ? {} : { styles }) };
 }
 
 /**
@@ -258,7 +266,10 @@ function shift(blocks: readonly PlacedBlock[], links: readonly PlacedLink[], dx:
   };
 }
 
-function sceneItems(blocks: readonly PlacedBlock[], links: readonly PlacedLink[], model: BlockDiagram, u: Units): SceneItem[] {
+/** The colour the style sheet gives the name of a block: a start block writes on its accent face. */
+const nameTexts = (b: PlacedBlock): OwnText[] => [{ name: b.shape !== 'diamond' && b.start ? 'on-accent' : 'fg' }];
+
+function sceneItems(blocks: readonly PlacedBlock[], links: readonly PlacedLink[], model: BlockDiagram, u: Units, palette?: ColorTable): SceneItem[] {
   const items: SceneItem[] = [];
   const depthOf = new Map(blocks.filter((g) => g.kind === 'group').map((g) => [g.id, g.depth] as const));
   if (model.title !== undefined) items.push({ kind: 'text', x: u.margin, y: u.margin + 9, text: model.title, anchor: 'start', role: ['title'] });
@@ -282,7 +293,7 @@ function sceneItems(blocks: readonly PlacedBlock[], links: readonly PlacedLink[]
       const own = i === 0 ? paint : markPaint(paint);
       items.push({ ...item, data: { block: b.id, shape: b.shape }, ...(own === undefined ? {} : { paint: own }) });
     });
-    const onFace = paint === undefined ? {} : { paint: textPaint(paint) };
+    const onFace = paint === undefined ? {} : { paint: textPaint(paint, palette, nameTexts(b)) };
     const nameRole = ['name', ...(b.shape === 'diamond' ? ['on-decision'] : b.start ? ['on-start'] : [])];
     const centre = b.shape === 'arrow' ? arrowBody(b, b.heads ?? ['right']) : { x: b.x + b.w / 2, y: b.y + b.h / 2 + (b.shape === 'cylinder' ? 4 : 0) };
     b.lines.forEach((text, i) => {

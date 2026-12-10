@@ -457,10 +457,10 @@ describe('er: reading', () => {
     const { graph } = read('classes');
     expect(graph.nodes.map((n) => n.id)).toEqual(['CAR', 'PERSON', 'HOUSE']);
     expect(graph.ignored).toBeUndefined();
-    expect(graph.styles?.nodes).toEqual({ CAR: { fill: '#f96' }, PERSON: { fill: '#f96' }, HOUSE: { fill: '#f96' } });
+    expect(graph.styles?.nodes).toEqual({ CAR: { fill: '#ff9966' }, PERSON: { fill: '#ff9966' }, HOUSE: { fill: '#ff9966' } });
     expect(read('styling-a-node').graph.styles?.nodes).toEqual({
-      id1: { fill: '#f9f', stroke: '#333', strokeWidth: 4 },
-      id2: { fill: '#bbf', stroke: '#f66', strokeWidth: 2, color: '#fff', dash: '5 5' },
+      id1: { fill: '#ff99ff', stroke: '#333333', strokeWidth: 4 },
+      id2: { fill: '#bbbbff', stroke: '#ff6666', strokeWidth: 2, color: '#ffffff', dash: '5 5' },
     });
   });
 

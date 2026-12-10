@@ -448,7 +448,7 @@ describe('usecase: reading', () => {
     expect(edge(m, 'Checkout', 'Payment')).toMatchObject({ id: 'payment', label: '«include»' });
     expect(m.graph.ignored).toBeUndefined();
     // `style opens` wins over the class both lines have.
-    expect(m.graph.styles?.edges).toEqual({ 0: { stroke: '#06c', strokeWidth: 4 }, 1: { stroke: '#d33', strokeWidth: 3 } });
+    expect(m.graph.styles?.edges).toEqual({ 0: { stroke: '#0066cc', strokeWidth: 4 }, 1: { stroke: '#dd3333', strokeWidth: 3 } });
   });
 
   it('attaches a note to its target with a dotted line (example 16)', () => {

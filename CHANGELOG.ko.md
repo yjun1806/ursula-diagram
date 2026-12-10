@@ -30,6 +30,14 @@
 - 스타일을 준 class, 엔티티, requirement 상자에서 머리 띠 위의 이름은 다이어그램에 적은 `color`가 밝은 화면과 어두운 화면의 띠 모두에서 4.5:1에 닿을 때만 그 색을 쓰고, 아니면 띠의 글자색을 유지합니다. 밝은 띠 위의 흰 글자는 읽을 수 없었습니다. 닫지 않은 큰따옴표가 있는 스타일 줄은 그 줄에서 끝나고, 아래 줄을 값으로 삼키지 않습니다. [#100](https://github.com/yjun1806/ursula-diagram/pull/100)
 - GitHub Action의 결함 여섯 가지를 고칩니다. 파일 이름이나 브랜치 이름으로 작업 로그에 워크플로 명령을 써넣을 수 없습니다. 다른 사람이 Action의 숨은 표식을 넣어 올린 댓글은 건드리지 않고, Action이 자기 댓글을 만들어 그 댓글을 고칩니다. HTML 주석 안의 펜스와 들여 쓴 코드로 보이는 펜스는 Mermaid 블록으로 읽지 않습니다. SVG 경로가 같아지는 두 Markdown 파일(`docs/a.md`와 `docs/a.mdx`)이 서로의 파일을 덮어쓰지 않고, 둘째 파일의 블록에는 경고를 붙입니다. 이름에 `#`나 `?`가 든 파일의 링크가 그 파일로 갑니다. 문서의 커밋 워크플로 예시가 포크에서 온 풀 리퀘스트에서 체크아웃 단계에 실패하지 않습니다. [#103](https://github.com/yjun1806/ursula-diagram/pull/103)
 - `--fix`는 제 줄에 따로 적은 kanban 메타데이터를 윗줄이 카드이고 메타데이터가 그 카드보다 깊게 들여 쓰였을 때만 옮깁니다. 열로는 옮기지 않습니다. 열에 붙은 메타데이터는 오류 없이 그림에서 빠졌습니다. 카드와 같은 깊이로 적혀 다음 카드의 것일 수도 있는 메타데이터를 윗카드에 붙이지도 않습니다. 이런 글은 줄 번호가 있는 오류를 그대로 받습니다. [#105](https://github.com/yjun1806/ursula-diagram/pull/105)
+- 스타일 줄과 테마 변수의 색은 브라우저가 받는 표기만 읽습니다. `rgb(0%, 0, 0)`, `rgb(1 2 3, 0.5)`, `rgba(0,0,0 / 50%)`, `rgb(0,0,1.)`은 더 적용하지 않고, `hsl(120 100 25)`, `rgb(1e2 0 0)`, `turn`·`rad`·`grad` 단위의 색상은 읽습니다. 모든 색은 SVG에 원문 글자가 아니라 `#rrggbb`나 `#rrggbbaa`로 적습니다. 그래서 스타일을 준 그림의 SVG는 표기만 달라집니다. [#106](https://github.com/yjun1806/ursula-diagram/pull/106)
+- 뒤가 비치는 `fill` 위의 글자색은 밝은 화면과 어두운 화면에서 상자가 놓일 수 있는 모든 면을 기준으로 고르고, 쓰는 프리셋과 테마 변수도 반영합니다. 4.5:1에 닿는 색이 없으면 점검 결과가 `text on 'fill: …' may be hard to read (contrast X)`로 알려 줍니다. [#106](https://github.com/yjun1806/ursula-diagram/pull/106)
+- 테마 변수 `primaryColor`가 경계의 면과 라벨 칩도 고정합니다. 어두운 면에서 C4 경계의 이름이 사라지던 일이 없어집니다. 불투명하지 않은 `primaryColor`는 적용하지 않고 점검 결과가 알려 줍니다. 전에는 모든 테마 변수가 말없이 빠졌습니다. [#106](https://github.com/yjun1806/ursula-diagram/pull/106)
+- 앞줄에 같은 키가 있어도 점검 결과가 테마 변수를 적은 줄을 바르게 알려 줍니다. class, 엔티티, requirement 상자의 머리 띠 이름이 띠의 글자색을 유지하면 `'color' is not used on the head band (contrast X)`로 알려 줍니다. [#106](https://github.com/yjun1806/ursula-diagram/pull/106)
+- HTML 페이지의 `SVG`, `PNG` 저장 버튼이 다이어그램 테마 변수의 색을 유지합니다. [#106](https://github.com/yjun1806/ursula-diagram/pull/106)
+- 스타일 줄의 따옴표를 닫지 않은 use case 다이어그램도 그리고, 점검 결과가 그 값을 알려 줍니다. [#106](https://github.com/yjun1806/ursula-diagram/pull/106)
+- radar chart가 `cScale0`부터 이어지는 변수를 `%%{init}%%` 줄에서도, 어떤 색 표기로도 읽습니다. 색이 아닌 값은 점검 결과가 알려 줍니다. [#106](https://github.com/yjun1806/ursula-diagram/pull/106)
+- `linkStyle default`는 두 줄의 순서와 상관없이 번호를 준 선의 스타일 아래에 놓이고, 같은 선에 뒤에 적은 `linkStyle`은 앞의 것을 대신합니다. Mermaid와 같습니다. [#106](https://github.com/yjun1806/ursula-diagram/pull/106)
 
 ## 0.2.4 (2026-11-27)
 

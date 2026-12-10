@@ -154,7 +154,7 @@ export interface GraphEdge {
 
 /**
  * What the style lines of the source ask of one box, band or line. Every value was read by the style reader: a colour
- * is a hex colour, a colour name or a colour function of plain numbers (or `none`), never free text.
+ * is `#rrggbb` or `#rrggbbaa` (or `none`), whatever notation the source used, never free text.
  */
 export interface Paint {
   fill?: string;
@@ -181,6 +181,8 @@ export interface Styles {
   edges: Record<number, Paint>;
   /** What was read and not applied, in the order of the source. */
   notes: StyleNote[];
+  /** The line of the source that gave a node, a cluster or a lane its `fill` and its `color`, by id; absent when none has either. */
+  lines?: Record<string, { fill?: number; color?: number }>;
 }
 
 export interface Graph {

@@ -3,7 +3,7 @@ import { layoutOptionsOf } from '../layout/options.ts';
 import { cellRuler, pixelRuler } from '../metrics.ts';
 import { registerFrontEnd } from '../registry.ts';
 import type { FrontEnd } from '../registry.ts';
-import { renderSvg } from '../render/svg.ts';
+import { coloursOf, renderSvg } from '../render/svg.ts';
 import { renderTextLayout, renderTextLayoutSpans } from '../render/text.ts';
 import { requirementGraph } from './graph.ts';
 import { parseRequirement } from './parse.ts';
@@ -20,7 +20,7 @@ export const requirementFrontEnd: FrontEnd = {
     const summary = `Requirement diagram: ${requirements} requirements, ${model.nodes.length - requirements} elements, ${model.relations.length} relations`;
     const title = svgOpts.title ?? model.accTitle ?? opts.heading ?? summary;
     const laid = layout(requirementGraph(model, ruler), ruler, layoutOptionsOf({ maxWidth, quality }));
-    return renderSvg(laid, { title, ...(opts.heading === undefined ? {} : { drawTitle: opts.heading }) });
+    return renderSvg(laid, { ...coloursOf(opts), title, ...(opts.heading === undefined ? {} : { drawTitle: opts.heading }) });
   },
   textLines(src, maxWidth, opts) {
     const ruler = cellRuler();

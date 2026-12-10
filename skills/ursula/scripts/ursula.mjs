@@ -225,6 +225,10 @@ function presetNamed(name) {
   const near = typeof name === "string" ? closest(name, PRESET_NAMES) : undefined;
   throw new UrsulaError(`unknown preset ${JSON.stringify(name)}; the presets are ${PRESET_NAMES.join(", ")}`, "preset", undefined, near === undefined ? {} : { suggestion: near });
 }
+var PAPER = ["#ffffff", "#16181d"];
+function paperOf(preset) {
+  return preset === undefined ? PAPER : presetNamed(preset)["paper"] ?? PAPER;
+}
 function colorsOf(preset) {
   return preset === undefined ? COLORS : { ...COLORS, ...presetNamed(preset) };
 }
@@ -302,8 +306,19 @@ function readFrontMatter(src) {
 // src/style/colour.ts
 var NAMED = new Map(("aliceblue:f0f8ff antiquewhite:faebd7 aqua:00ffff aquamarine:7fffd4 azure:f0ffff beige:f5f5dc bisque:ffe4c4 black:000000 blanchedalmond:ffebcd blue:0000ff " + "blueviolet:8a2be2 brown:a52a2a burlywood:deb887 cadetblue:5f9ea0 chartreuse:7fff00 chocolate:d2691e coral:ff7f50 cornflowerblue:6495ed cornsilk:fff8dc " + "crimson:dc143c cyan:00ffff darkblue:00008b darkcyan:008b8b darkgoldenrod:b8860b darkgray:a9a9a9 darkgreen:006400 darkgrey:a9a9a9 darkkhaki:bdb76b " + "darkmagenta:8b008b darkolivegreen:556b2f darkorange:ff8c00 darkorchid:9932cc darkred:8b0000 darksalmon:e9967a darkseagreen:8fbc8f darkslateblue:483d8b " + "darkslategray:2f4f4f darkslategrey:2f4f4f darkturquoise:00ced1 darkviolet:9400d3 deeppink:ff1493 deepskyblue:00bfff dimgray:696969 dimgrey:696969 " + "dodgerblue:1e90ff firebrick:b22222 floralwhite:fffaf0 forestgreen:228b22 fuchsia:ff00ff gainsboro:dcdcdc ghostwhite:f8f8ff gold:ffd700 goldenrod:daa520 " + "gray:808080 green:008000 greenyellow:adff2f grey:808080 honeydew:f0fff0 hotpink:ff69b4 indianred:cd5c5c indigo:4b0082 ivory:fffff0 khaki:f0e68c " + "lavender:e6e6fa lavenderblush:fff0f5 lawngreen:7cfc00 lemonchiffon:fffacd lightblue:add8e6 lightcoral:f08080 lightcyan:e0ffff lightgoldenrodyellow:fafad2 " + "lightgray:d3d3d3 lightgreen:90ee90 lightgrey:d3d3d3 lightpink:ffb6c1 lightsalmon:ffa07a lightseagreen:20b2aa lightskyblue:87cefa lightslategray:778899 " + "lightslategrey:778899 lightsteelblue:b0c4de lightyellow:ffffe0 lime:00ff00 limegreen:32cd32 linen:faf0e6 magenta:ff00ff maroon:800000 " + "mediumaquamarine:66cdaa mediumblue:0000cd mediumorchid:ba55d3 mediumpurple:9370db mediumseagreen:3cb371 mediumslateblue:7b68ee mediumspringgreen:00fa9a " + "mediumturquoise:48d1cc mediumvioletred:c71585 midnightblue:191970 mintcream:f5fffa mistyrose:ffe4e1 moccasin:ffe4b5 navajowhite:ffdead navy:000080 " + "oldlace:fdf5e6 olive:808000 olivedrab:6b8e23 orange:ffa500 orangered:ff4500 orchid:da70d6 palegoldenrod:eee8aa palegreen:98fb98 paleturquoise:afeeee " + "palevioletred:db7093 papayawhip:ffefd5 peachpuff:ffdab9 peru:cd853f pink:ffc0cb plum:dda0dd powderblue:b0e0e6 purple:800080 rebeccapurple:663399 " + "red:ff0000 rosybrown:bc8f8f royalblue:4169e1 saddlebrown:8b4513 salmon:fa8072 sandybrown:f4a460 seagreen:2e8b57 seashell:fff5ee sienna:a0522d " + "silver:c0c0c0 skyblue:87ceeb slateblue:6a5acd slategray:708090 slategrey:708090 snow:fffafa springgreen:00ff7f steelblue:4682b4 tan:d2b48c teal:008080 " + "thistle:d8bfd8 tomato:ff6347 turquoise:40e0d0 violet:ee82ee wheat:f5deb3 white:ffffff whitesmoke:f5f5f5 yellow:ffff00 yellowgreen:9acd32").split(" ").map((pair) => pair.split(":")));
 var HEX = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/;
-var NUMBER = String.raw`[+-]?(?:\d+\.?\d*|\.\d+)`;
-var FUNCTION = new RegExp(String.raw`^(rgb|hsl)a?\(\s*(${NUMBER})(%|deg)?\s*[,\s]\s*(${NUMBER})(%)?\s*[,\s]\s*(${NUMBER})(%)?\s*(?:[,/]\s*(${NUMBER})(%)?\s*)?\)$`);
+var N = String.raw`([+-]?(?:\d+\.\d+|\d+|\.\d+)(?:e[+-]?\d+)?)`;
+var ALPHA = String.raw`${N}(%)?`;
+var HUE = String.raw`${N}(deg|grad|rad|turn)?`;
+var withCommas = (name, parts) => new RegExp(String.raw`^${name}a?\(\s*${parts.join(String.raw`\s*,\s*`)}\s*(?:,\s*${ALPHA}\s*)?\)$`);
+var withSpaces = (name, parts) => new RegExp(String.raw`^${name}a?\(\s*${parts.join(String.raw`\s+`)}\s*(?:/\s*${ALPHA}\s*)?\)$`);
+var FUNCTIONS = [
+  { kind: "rgb", pattern: withCommas("rgb", [`${N}()`, `${N}()`, `${N}()`]) },
+  { kind: "rgb", pattern: withCommas("rgb", [`${N}(%)`, `${N}(%)`, `${N}(%)`]) },
+  { kind: "rgb", pattern: withSpaces("rgb", [`${N}(%)?`, `${N}(%)?`, `${N}(%)?`]) },
+  { kind: "hsl", pattern: withCommas("hsl", [HUE, `${N}(%)`, `${N}(%)`]) },
+  { kind: "hsl", pattern: withSpaces("hsl", [HUE, `${N}(%)?`, `${N}(%)?`]) }
+];
+var DEGREES = { deg: 1, grad: 0.9, rad: 180 / Math.PI, turn: 360 };
 var clamp = (v, most) => Math.min(most, Math.max(0, v));
 function hexColour(hex) {
   const digits = hex.length <= 4 ? [...hex].map((d) => d + d).join("") : hex;
@@ -319,26 +334,36 @@ function hslColour(h, s, l, a) {
   };
   return { r: channel(0), g: channel(8), b: channel(4), a };
 }
+function functionColour(text) {
+  for (const { kind, pattern } of FUNCTIONS) {
+    const m = pattern.exec(text);
+    if (m === null)
+      continue;
+    const part = (i) => [Number(m[1 + i * 2]), m[2 + i * 2] || undefined];
+    const [first, second, third] = [part(0), part(1), part(2)];
+    const opacity = m[7] === undefined ? 1 : clamp(Number(m[7]) / (m[8] === "%" ? 100 : 1), 1);
+    if (kind === "hsl")
+      return hslColour(first[0] * DEGREES[first[1] ?? "deg"], clamp(second[0] / 100, 1), clamp(third[0] / 100, 1), opacity);
+    const channel = ([value, unit]) => Math.round(clamp(unit === "%" ? value * 255 / 100 : value, 255));
+    return { r: channel(first), g: channel(second), b: channel(third), a: opacity };
+  }
+  return;
+}
 function readColour(value) {
   const text = value.trim().toLowerCase();
   if (HEX.test(text))
     return hexColour(text.slice(1));
   const named = NAMED.get(text);
-  if (named !== undefined)
-    return hexColour(named);
-  const m = FUNCTION.exec(text);
-  if (m === null)
-    return;
-  const alpha = m[8] === undefined ? 1 : clamp(Number(m[8]) / (m[9] === "%" ? 100 : 1), 1);
-  if (m[1] === "hsl") {
-    if (m[5] !== "%" || m[7] !== "%")
-      return;
-    return hslColour(Number(m[2]), clamp(Number(m[4]) / 100, 1), clamp(Number(m[6]) / 100, 1), alpha);
-  }
-  if (m[3] === "deg")
-    return;
-  const channel = (n, percent) => Math.round(clamp(percent === "%" ? Number(n) * 255 / 100 : Number(n), 255));
-  return { r: channel(m[2], m[3]), g: channel(m[4], m[5]), b: channel(m[6], m[7]), a: alpha };
+  return named === undefined ? functionColour(text) : hexColour(named);
+}
+function colourText(c) {
+  const two = (v) => Math.round(clamp(v, 255)).toString(16).padStart(2, "0");
+  const opacity = two(c.a * 255);
+  return `#${two(c.r)}${two(c.g)}${two(c.b)}${opacity === "ff" ? "" : opacity}`;
+}
+function canonicalColour(value) {
+  const colour = readColour(value);
+  return colour === undefined ? undefined : colourText(colour);
 }
 function luminance(c) {
   const linear = (v) => {
@@ -356,260 +381,44 @@ function over(top, under) {
   return { r: mix(top.r, under.r), g: mix(top.g, under.g), b: mix(top.b, under.b), a: 1 };
 }
 var READABLE = 4.5;
-var pair = (name) => {
-  const [light, dark] = COLORS[name];
-  return [readColour(light), readColour(dark)];
-};
-function readableOn(fill) {
-  const [surfaceLight, surfaceDark] = pair("surface");
-  const [fgLight, fgDark] = pair("fg");
-  const faces = [over(fill, surfaceLight), over(fill, surfaceDark)];
-  if (fill.a < 1 && contrast(fgLight, faces[0]) >= READABLE && contrast(fgDark, faces[1]) >= READABLE)
-    return;
-  const least = (text) => Math.min(contrast(text, faces[0]), contrast(text, faces[1]));
-  const best = (names) => names.reduce((a, b) => least(readColour(b)) > least(readColour(a)) ? b : a);
-  const own = best([COLORS["fg"]?.[0] ?? "#000000", COLORS["fg"]?.[1] ?? "#ffffff"]);
-  return least(readColour(own)) >= READABLE ? own : best(["#000000", "#ffffff"]);
+function paletteOf(preset, own = {}) {
+  return { ...colorsOf(preset), paper: paperOf(preset), ...Object.fromEntries(Object.entries(own).map(([name, value]) => [name, [value, value]])) };
 }
-function readsOnBand(colour) {
-  return pair("lane").every((band) => contrast(over(colour, band), band) >= READABLE);
-}
-
-// src/style/book.ts
-var DEFAULT = "default";
-var MARKS = new Set(["start-dot", "end-dot", "bar"]);
-var quote = (text) => `'${text}'`;
-var LENGTH = /^(\d+\.?\d*|\.\d+)(?:px)?$/;
-function colourValue(value, allowNone) {
-  const text = value.trim().toLowerCase();
-  if (text === "none" || text === "transparent")
-    return allowNone ? "none" : undefined;
-  return readColour(text) === undefined ? undefined : text.replace(/\s+/g, " ");
-}
-function dashValue(value) {
-  const text = value.trim().toLowerCase();
-  if (text === "none" || text === "0")
-    return "none";
-  const parts = text.split(/[\s,]+/).filter((p) => p !== "");
-  const lengths = parts.map((p) => LENGTH.exec(p)?.[1]);
-  if (parts.length === 0 || parts.length > 8 || lengths.some((l) => l === undefined))
-    return;
-  return lengths.map((l) => String(Number(l))).join(" ");
-}
-function boldValue(value) {
-  const text = value.trim().toLowerCase();
-  if (text === "bold" || text === "bolder")
-    return true;
-  if (text === "normal" || text === "lighter")
-    return false;
-  return /^[1-9]00$/.test(text) ? Number(text) >= 600 : undefined;
-}
-var WIDEST = 24;
-function readDeclarations(body) {
-  const pieces = body.replace(/;\s*$/, "").split(",");
-  const pairs = [];
-  const dropped = [];
-  for (const piece of pieces) {
-    const m = /^\s*([A-Za-z-]+)\s*:(.*)$/s.exec(piece);
-    const last = pairs[pairs.length - 1];
-    if (m !== null)
-      pairs.push([m[1].toLowerCase(), m[2].trim()]);
-    else if (last !== undefined)
-      last[1] = `${last[1].replace(/\\$/, "")},${piece.trim()}`;
-    else if (piece.trim() !== "")
-      dropped.push(`${quote(piece.trim())} is not applied: not a property and a value`);
-  }
-  let paint = {};
-  for (const [name, value] of pairs) {
-    const bad = (kind) => void dropped.push(`${quote(`${name}: ${value}`)} is not applied: not ${kind}`);
-    if (name === "fill" || name === "stroke" || name === "color") {
-      const colour = colourValue(value, name !== "color");
-      if (colour === undefined)
-        bad("a colour");
-      else
-        paint = { ...paint, [name]: colour };
-    } else if (name === "stroke-width") {
-      const width = LENGTH.exec(value.trim().toLowerCase())?.[1];
-      if (width === undefined)
-        bad("a number of pixels");
-      else
-        paint = { ...paint, strokeWidth: Math.min(WIDEST, Number(width)) };
-    } else if (name === "stroke-dasharray") {
-      const dash = dashValue(value);
-      if (dash === undefined)
-        bad("a list of dash lengths");
-      else
-        paint = { ...paint, dash };
-    } else if (name === "font-weight") {
-      const bold = boldValue(value);
-      if (bold === undefined)
-        bad("a font weight");
-      else
-        paint = { ...paint, bold };
-    } else
-      dropped.push(`${quote(name)} is not applied`);
-  }
-  return { paint, dropped };
-}
-var names = (list) => list.split(",").map((n) => n.trim().replace(/^"(.*)"$/, "$1")).filter((n) => n !== "");
-function styleBook() {
-  const classes = new Map;
-  const assignments = [];
-  const directs = [];
-  const links = [];
-  const notes = [];
-  let used = false;
-  const note = (line, text) => {
-    used = true;
-    notes.push({ line, text });
+var PLAIN = paletteOf();
+var UNDER = ["surface", "lane", "tint-outer", "tint-inner"];
+function grounds(palette, mode) {
+  const opaque = (name) => {
+    const colour = readColour(palette[name]?.[mode] ?? "");
+    return colour?.a === 1 ? colour : undefined;
   };
-  const read = (body, line) => {
-    used = true;
-    const { paint, dropped } = readDeclarations(body);
-    for (const text of dropped)
-      note(line, text);
-    return paint;
+  return [...UNDER.map(opaque), opaque("bg") ?? opaque("paper")].filter((c) => c !== undefined);
+}
+var FG = [{ name: "fg" }];
+function textOnFill(fill, palette = PLAIN, own = FG) {
+  const faces = fill.a < 1 ? [0, 1].map((mode) => grounds(palette, mode).map((ground) => over(fill, ground))) : [[fill], [fill]];
+  const least = (text, on) => Math.min(...on.map((face) => contrast(text, face)));
+  const all = faces.flat();
+  const fixed = (name) => ({ colour: name, contrast: least(readColour(name), all) });
+  const better = (a, b) => b.contrast > a.contrast ? b : a;
+  const usual = COLORS["fg"].map(fixed).reduce(better);
+  const plain = ["#000000", "#ffffff"].map(fixed).reduce(better);
+  if (fill.a === 1)
+    return usual.contrast >= READABLE ? usual : plain;
+  const drawn = (text, mode, face) => {
+    const colour = readColour(palette[text.name][mode]);
+    return contrast(over({ ...colour, a: colour.a * (text.opacity ?? 1) }, face), face);
   };
-  return {
-    define(list, body, line) {
-      const paint = read(body, line);
-      for (const name of names(list))
-        classes.set(name, { paint: { ...classes.get(name)?.paint ?? {}, ...paint }, line });
-    },
-    assign(targets, classNames, line) {
-      used = true;
-      assignments.push({ targets, classes: classNames, line });
-    },
-    direct(targets, body, line) {
-      directs.push({ targets, paint: read(body, line), line });
-    },
-    link(which, body, line) {
-      const old = /^interpolate\s+\S+\s*(.*)$/.exec(body);
-      if (old !== null)
-        note(line, `${quote("interpolate")} is not applied`);
-      links.push({ which, paint: read(old === null ? body : old[1], line), line });
-    },
-    note,
-    get used() {
-      return used;
-    },
-    resolve(graph, counted = graph.edges) {
-      if (!used)
-        return;
-      const all = [...notes];
-      const boxes = new Map;
-      for (const n of graph.nodes)
-        if (!MARKS.has(n.shape))
-          boxes.set(n.id, n.shape === "actor" ? "actor" : "box");
-      for (const c of graph.clusters ?? [])
-        boxes.set(c.id, "box");
-      for (const l of graph.lanes)
-        if (l.label !== "")
-          boxes.set(l.id, "box");
-      const edgeIds = new Map;
-      graph.edges.forEach((e, i) => {
-        if (e.id !== undefined)
-          edgeIds.set(e.id, [...edgeIds.get(e.id) ?? [], i]);
-      });
-      const nodes = new Map;
-      const edges = new Map;
-      const onEdge = (paint, line) => {
-        const { fill, ...rest } = paint;
-        if (fill !== undefined && fill !== "none")
-          all.push({ line, text: `${quote("fill")} is not applied to a line` });
-        return rest;
-      };
-      const onBox = (id, paint, line) => {
-        if (boxes.get(id) !== "actor" || paint.fill === undefined)
-          return paint;
-        const { fill: _fill, ...rest } = paint;
-        all.push({ line, text: `${quote("fill")} is not applied to an actor` });
-        return rest;
-      };
-      const put = (target, paint, line) => {
-        if (boxes.has(target))
-          nodes.set(target, { ...nodes.get(target) ?? {}, ...onBox(target, paint, line) });
-        else if (edgeIds.has(target))
-          for (const i of edgeIds.get(target) ?? [])
-            edges.set(i, { ...edges.get(i) ?? {}, ...onEdge(paint, line) });
-        else
-          all.push({ line, text: `nothing named ${quote(target)} to style` });
-      };
-      const base = classes.get(DEFAULT);
-      if (base !== undefined) {
-        for (const n of graph.nodes)
-          if (boxes.has(n.id) && n.shape !== "note")
-            nodes.set(n.id, onBox(n.id, base.paint, base.line));
-      }
-      for (const a of assignments) {
-        for (const name of a.classes) {
-          const paint = classes.get(name)?.paint;
-          if (paint === undefined)
-            all.push({ line: a.line, text: `class ${quote(name)} is not defined` });
-          else
-            for (const target of a.targets)
-              put(target, paint, a.line);
-        }
-      }
-      for (const d of directs)
-        for (const target of d.targets)
-          put(target, d.paint, d.line);
-      const place = new Map(graph.edges.map((e, i) => [e, i]));
-      for (const l of links) {
-        const which = l.which.trim() === DEFAULT ? counted.map((_, i) => i) : names(l.which).map(Number);
-        for (const n of which) {
-          const edge = Number.isInteger(n) ? counted[n] : undefined;
-          const at = edge === undefined ? undefined : place.get(edge);
-          if (edge === undefined)
-            all.push({ line: l.line, text: `no link ${Number.isNaN(n) ? quote(l.which.trim()) : n} to style` });
-          else if (at !== undefined)
-            edges.set(at, { ...edges.get(at) ?? {}, ...onEdge(l.paint, l.line) });
-        }
-      }
-      const filled = (entries) => entries.filter(([, p]) => Object.keys(p).length > 0);
-      return {
-        nodes: Object.fromEntries(filled([...nodes])),
-        edges: Object.fromEntries(filled([...edges])),
-        notes: all.filter((n, i) => all.findIndex((o) => o.line === n.line && o.text === n.text) === i).sort((a, b) => a.line - b.line)
-      };
-    }
-  };
+  const kept = { colour: undefined, contrast: Math.min(...[0, 1].flatMap((mode) => own.flatMap((text) => faces[mode].map((face) => drawn(text, mode, face))))) };
+  return [kept, usual, plain].find((choice) => choice.contrast >= READABLE) ?? [kept, usual, plain].reduce(better);
 }
-function paintOf(styles, id) {
-  return styles !== undefined && Object.hasOwn(styles.nodes, id) ? styles.nodes[id] : undefined;
+function readableOn(fill, palette = PLAIN, own = FG) {
+  return textOnFill(fill, palette, own).colour;
 }
-var CLASS_DEF = /^classDef\s+(\S+)\s+(.+)$/s;
-var CLASS = /^class\s+(.+?)\s+([\w-]+(?:\s*,\s*[\w-]+)*)$/s;
-var STYLE = /^style\s+(\S+(?:\s*,\s*[^\s,:]+)*)\s+(.+)$/s;
-var LINK_STYLE = /^linkStyle\s+(default|\d+(?:\s*,\s*\d+)*)\s+(.+)$/s;
-function readStyleStatement(book, statement, line, opts = {}) {
-  const text = statement.trim().replace(/;\s*$/, "");
-  const word = /^(classDef|class|style|linkStyle)(?:\s|$)/.exec(text)?.[1];
-  if (word === undefined || word === "class" && opts.classStatement !== true || word === "linkStyle" && opts.linkStyle !== true)
-    return false;
-  let m;
-  if (word === "classDef" && (m = CLASS_DEF.exec(text)) !== null)
-    book.define(m[1], m[2], line);
-  else if (word === "class" && (m = CLASS.exec(text)) !== null)
-    book.assign(names(m[1]), names(m[2]), line);
-  else if (word === "style" && (m = STYLE.exec(text)) !== null)
-    book.direct(names(m[1]), m[2], line);
-  else if (word === "linkStyle" && (m = LINK_STYLE.exec(text)) !== null)
-    book.link(m[1], m[2], line);
-  else
-    book.note(line, `${quote(text)} is not applied: it names no style`);
-  return true;
+function contrastOnBand(colour, palette = PLAIN) {
+  return Math.min(...palette["lane"].map((value) => readColour(value)).map((band) => contrast(over(colour, band), band)));
 }
-function resolveBoxes(book, ids) {
-  return book.resolve({ direction: "TD", lanes: [], nodes: ids.map((id) => ({ id, title: "", lines: [], shape: "rect", lane: "" })), edges: [] });
-}
-var CSS_NAME = { fill: "fill", stroke: "stroke", strokeWidth: "stroke-width", dash: "stroke-dasharray" };
-function textOnly(paint, what) {
-  const dropped = Object.keys(CSS_NAME).filter((key) => paint[key] !== undefined).map((key) => `${quote(CSS_NAME[key])} is not applied to ${what}`);
-  return { paint: { ...paint.color === undefined ? {} : { color: paint.color }, ...paint.bold === undefined ? {} : { bold: paint.bold } }, dropped };
-}
-function orderedNotes(notes) {
-  return notes.filter((n, i) => notes.findIndex((o) => o.line === n.line && o.text === n.text) === i).sort((a, b) => a.line - b.line);
+function readsOnBand(colour, palette = PLAIN) {
+  return contrastOnBand(colour, palette) >= READABLE;
 }
 
 // src/style/theme-variables.ts
@@ -621,17 +430,29 @@ var THEME_VARIABLES = {
   lineColor: "line",
   background: "bg"
 };
-var OWN = { radar: /^(?:cScale\d+|radar\.curveOpacity)$/ };
+var OWN = { radar: { colours: /^cScale\d+$/, others: /^radar\.curveOpacity$/ } };
 var isMap = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
-function lineOf(rows, from, to, key) {
+function rowOf(rows, from, to, key) {
   const written = new RegExp(`(?:^|[\\s{,])["']?${key.replace(/[^\w-]/g, "\\$&")}["']?\\s*:`);
   for (let i = from;i <= to; i++)
     if (written.test(rows[i] ?? ""))
-      return i + 1;
-  return from + 1;
+      return i;
+  return from;
 }
 function leaves(map, rows, from, to, prefix = "") {
-  return Object.entries(map).flatMap(([key, value]) => isMap(value) && Object.keys(value).length > 0 ? leaves(value, rows, from, to, `${prefix}${key}.`) : [{ name: `${prefix}${key}`, value, line: lineOf(rows, from, to, key) }]);
+  const found = [];
+  let at = from;
+  for (const [key, value] of Object.entries(map)) {
+    at = rowOf(rows, at, to, key);
+    if (isMap(value) && Object.keys(value).length > 0) {
+      const nested = leaves(value, rows, at, to, `${prefix}${key}.`);
+      found.push(...nested);
+      const last = Math.max(at, ...nested.map((e) => e.line - 1));
+      at = last > at ? last + 1 : at;
+    } else
+      found.push({ name: `${prefix}${key}`, value, line: at + 1 });
+  }
+  return found;
 }
 function looseJson(text) {
   try {
@@ -650,30 +471,34 @@ function fromDirectives(src, rows) {
     const config = looseJson(m[1] ?? "");
     const vars = isMap(config) ? config["themeVariables"] : undefined;
     if (isMap(vars))
-      found.push(...leaves(vars, rows, from, to));
+      found.push(...leaves(vars, rows, rowOf(rows, from, to, "themeVariables"), to));
   }
   return found;
+}
+function themeVariables(src, config) {
+  const vars = isMap(config) ? config["themeVariables"] : undefined;
+  const rows = src.split(/\r?\n/);
+  return Object.fromEntries([...isMap(vars) ? leaves(vars, [], 0, -1) : [], ...fromDirectives(src, rows)].map((e) => [e.name, e.value]));
 }
 function fromFrontMatter(src, rows) {
   const span = frontMatterRows([...rows]);
   const config = readFrontMatter(src)["config"];
   const vars = isMap(config) ? config["themeVariables"] : undefined;
-  return span === undefined || !isMap(vars) ? [] : leaves(vars, rows, span[0], span[1]);
+  return span === undefined || !isMap(vars) ? [] : leaves(vars, rows, rowOf(rows, span[0], span[1], "themeVariables"), span[1]);
 }
-var pair2 = (name) => COLORS[name].map((c) => readColour(c));
+var pair = (name) => COLORS[name].map((c) => readColour(c));
 var hex = (c) => `#${[c.r, c.g, c.b].map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`;
 var mix = (a, b, share) => ({ r: a.r + (b.r - a.r) * share, g: a.g + (b.g - a.g) * share, b: a.b + (b.b - a.b) * share, a: 1 });
+var TINTS = ["tint-outer", "tint-inner", "tint-chip"];
 var WITH_SCHEME = ["muted", "faint", "line", "border", "hair"];
 function onFace(surface, written) {
   const face = readColour(surface);
-  if (face.a < 1)
-    return {};
   const fg = written["fg"] ?? readableOn(face) ?? COLORS["fg"][0];
   const text = readColour(fg);
-  const grounds = pair2("surface");
+  const grounds = pair("surface");
   const mode = contrast(text, grounds[0]) >= contrast(text, grounds[1]) ? 0 : 1;
   const out = { fg, bg: COLORS["surface"][mode] };
-  for (const name of WITH_SCHEME)
+  for (const name of [...WITH_SCHEME, ...TINTS])
     out[name] = COLORS[name][mode];
   if (contrast(readColour(out["muted"]), face) < READABLE)
     out["muted"] = fg;
@@ -693,13 +518,18 @@ function themeColours(src, frontEnd) {
   for (const { name, value, line } of entries) {
     const target = Object.hasOwn(THEME_VARIABLES, name) ? THEME_VARIABLES[name] : undefined;
     if (target === undefined) {
-      if (own?.test(name) !== true)
+      if (own?.colours.test(name) === true) {
+        if (typeof value !== "string" || canonicalColour(value) === undefined)
+          notes.push({ line, text: `theme variable '${name}' is not applied: not a colour` });
+      } else if (own?.others.test(name) !== true)
         notes.push({ line, text: `theme variable '${name}' is not applied` });
       continue;
     }
-    const colour = typeof value === "string" ? readDeclarations(`color:${value}`).paint.color : undefined;
+    const colour = typeof value === "string" ? canonicalColour(value) : undefined;
     if (colour === undefined)
       notes.push({ line, text: `theme variable '${name}' is not applied: not a colour` });
+    else if (target === "surface" && readColour(colour).a < 1)
+      notes.push({ line, text: `theme variable '${name}' is not applied: not an opaque colour` });
     else if (name !== "textColor" || !named.has("primaryTextColor"))
       written[target] = colour;
   }
@@ -2064,6 +1894,265 @@ function headBand(x, y, w, data) {
   return { kind: "path", d, role: ["head-band"], ...data === undefined ? {} : { data } };
 }
 
+// src/style/book.ts
+var DEFAULT = "default";
+var MARKS = new Set(["start-dot", "end-dot", "bar"]);
+var quote = (text) => `'${text}'`;
+var LENGTH = /^(\d+\.?\d*|\.\d+)(?:px)?$/;
+function colourValue(value, allowNone) {
+  const text = value.trim().toLowerCase();
+  if (text === "none" || text === "transparent")
+    return allowNone ? "none" : undefined;
+  return canonicalColour(text);
+}
+function dashValue(value) {
+  const text = value.trim().toLowerCase();
+  if (text === "none" || text === "0")
+    return "none";
+  const parts = text.split(/[\s,]+/).filter((p) => p !== "");
+  const lengths = parts.map((p) => LENGTH.exec(p)?.[1]);
+  if (parts.length === 0 || parts.length > 8 || lengths.some((l) => l === undefined))
+    return;
+  return lengths.map((l) => String(Number(l))).join(" ");
+}
+function boldValue(value) {
+  const text = value.trim().toLowerCase();
+  if (text === "bold" || text === "bolder")
+    return true;
+  if (text === "normal" || text === "lighter")
+    return false;
+  return /^[1-9]00$/.test(text) ? Number(text) >= 600 : undefined;
+}
+var WIDEST = 24;
+function readDeclarations(body) {
+  const pieces = body.replace(/;\s*$/, "").split(",");
+  const pairs = [];
+  const dropped = [];
+  for (const piece of pieces) {
+    const m = /^\s*([A-Za-z-]+)\s*:(.*)$/s.exec(piece);
+    const last = pairs[pairs.length - 1];
+    if (m !== null)
+      pairs.push([m[1].toLowerCase(), m[2].trim()]);
+    else if (last !== undefined)
+      last[1] = `${last[1].replace(/\\$/, "")},${piece.trim()}`;
+    else if (piece.trim() !== "")
+      dropped.push(`${quote(piece.trim())} is not applied: not a property and a value`);
+  }
+  let paint = {};
+  for (const [name, value] of pairs) {
+    const bad = (kind) => void dropped.push(`${quote(`${name}: ${value}`)} is not applied: not ${kind}`);
+    if (name === "fill" || name === "stroke" || name === "color") {
+      const colour = colourValue(value, name !== "color");
+      if (colour === undefined)
+        bad("a colour");
+      else
+        paint = { ...paint, [name]: colour };
+    } else if (name === "stroke-width") {
+      const width = LENGTH.exec(value.trim().toLowerCase())?.[1];
+      if (width === undefined)
+        bad("a number of pixels");
+      else
+        paint = { ...paint, strokeWidth: Math.min(WIDEST, Number(width)) };
+    } else if (name === "stroke-dasharray") {
+      const dash = dashValue(value);
+      if (dash === undefined)
+        bad("a list of dash lengths");
+      else
+        paint = { ...paint, dash };
+    } else if (name === "font-weight") {
+      const bold = boldValue(value);
+      if (bold === undefined)
+        bad("a font weight");
+      else
+        paint = { ...paint, bold };
+    } else
+      dropped.push(`${quote(name)} is not applied`);
+  }
+  return { paint, dropped };
+}
+var names = (list) => list.split(",").map((n) => n.trim().replace(/^"(.*)"$/, "$1")).filter((n) => n !== "");
+function styleBook() {
+  const classes = new Map;
+  const assignments = [];
+  const directs = [];
+  const links = [];
+  const notes = [];
+  let used = false;
+  const note = (line, text) => {
+    used = true;
+    notes.push({ line, text });
+  };
+  const read = (body, line) => {
+    used = true;
+    const { paint, dropped } = readDeclarations(body);
+    for (const text of dropped)
+      note(line, text);
+    return paint;
+  };
+  return {
+    define(list, body, line) {
+      const paint = read(body, line);
+      for (const name of names(list))
+        classes.set(name, { paint: { ...classes.get(name)?.paint ?? {}, ...paint }, line });
+    },
+    assign(targets, classNames, line) {
+      used = true;
+      assignments.push({ targets, classes: classNames, line });
+    },
+    direct(targets, body, line) {
+      directs.push({ targets, paint: read(body, line), line });
+    },
+    link(which, body, line) {
+      const old = /^interpolate\s+\S+\s*(.*)$/.exec(body);
+      if (old !== null)
+        note(line, `${quote("interpolate")} is not applied`);
+      links.push({ which, paint: read(old === null ? body : old[1], line), line });
+    },
+    note,
+    get used() {
+      return used;
+    },
+    resolve(graph, counted = graph.edges) {
+      if (!used)
+        return;
+      const all = [...notes];
+      const boxes = new Map;
+      for (const n of graph.nodes)
+        if (!MARKS.has(n.shape))
+          boxes.set(n.id, n.shape === "actor" ? "actor" : "box");
+      for (const c of graph.clusters ?? [])
+        boxes.set(c.id, "box");
+      for (const l of graph.lanes)
+        if (l.label !== "")
+          boxes.set(l.id, "box");
+      const edgeIds = new Map;
+      graph.edges.forEach((e, i) => {
+        if (e.id !== undefined)
+          edgeIds.set(e.id, [...edgeIds.get(e.id) ?? [], i]);
+      });
+      const nodes = new Map;
+      const edges = new Map;
+      const written = new Map;
+      const wrote = (id, paint, line) => {
+        if (paint.fill === undefined && paint.color === undefined)
+          return;
+        written.set(id, { ...written.get(id) ?? {}, ...paint.fill === undefined ? {} : { fill: line }, ...paint.color === undefined ? {} : { color: line } });
+      };
+      const onEdge = (paint, line) => {
+        const { fill, ...rest } = paint;
+        if (fill !== undefined && fill !== "none")
+          all.push({ line, text: `${quote("fill")} is not applied to a line` });
+        return rest;
+      };
+      const onBox = (id, paint, line) => {
+        if (boxes.get(id) !== "actor" || paint.fill === undefined)
+          return paint;
+        const { fill: _fill, ...rest } = paint;
+        all.push({ line, text: `${quote("fill")} is not applied to an actor` });
+        return rest;
+      };
+      const put = (target, paint, line, at = line) => {
+        if (boxes.has(target)) {
+          const taken = onBox(target, paint, line);
+          nodes.set(target, { ...nodes.get(target) ?? {}, ...taken });
+          wrote(target, taken, at);
+        } else if (edgeIds.has(target))
+          for (const i of edgeIds.get(target) ?? [])
+            edges.set(i, { ...edges.get(i) ?? {}, ...onEdge(paint, line) });
+        else
+          all.push({ line, text: `nothing named ${quote(target)} to style` });
+      };
+      const base = classes.get(DEFAULT);
+      if (base !== undefined) {
+        for (const n of graph.nodes)
+          if (boxes.has(n.id) && n.shape !== "note")
+            put(n.id, base.paint, base.line);
+      }
+      for (const a of assignments) {
+        for (const name of a.classes) {
+          const found = classes.get(name);
+          if (found === undefined)
+            all.push({ line: a.line, text: `class ${quote(name)} is not defined` });
+          else
+            for (const target of a.targets)
+              put(target, found.paint, a.line, found.line);
+        }
+      }
+      for (const d of directs)
+        for (const target of d.targets)
+          put(target, d.paint, d.line);
+      const place = new Map(graph.edges.map((e, i) => [e, i]));
+      let underAll;
+      const ownOf = new Map;
+      for (const l of links) {
+        const paint = onEdge(l.paint, l.line);
+        if (l.which.trim() === DEFAULT) {
+          underAll = paint;
+          continue;
+        }
+        for (const n of names(l.which).map(Number)) {
+          const edge = Number.isInteger(n) ? counted[n] : undefined;
+          const at = edge === undefined ? undefined : place.get(edge);
+          if (edge === undefined)
+            all.push({ line: l.line, text: `no link ${Number.isNaN(n) ? quote(l.which.trim()) : n} to style` });
+          else if (at !== undefined)
+            ownOf.set(at, paint);
+        }
+      }
+      for (const edge of underAll === undefined ? [] : counted) {
+        const at = place.get(edge);
+        if (at !== undefined)
+          edges.set(at, { ...edges.get(at) ?? {}, ...underAll });
+      }
+      for (const [at, paint] of ownOf)
+        edges.set(at, { ...edges.get(at) ?? {}, ...paint });
+      const filled = (entries) => entries.filter(([, p]) => Object.keys(p).length > 0);
+      return {
+        nodes: Object.fromEntries(filled([...nodes])),
+        edges: Object.fromEntries(filled([...edges])),
+        notes: all.filter((n, i) => all.findIndex((o) => o.line === n.line && o.text === n.text) === i).sort((a, b) => a.line - b.line),
+        ...written.size === 0 ? {} : { lines: Object.fromEntries(written) }
+      };
+    }
+  };
+}
+function paintOf(styles, id) {
+  return styles !== undefined && Object.hasOwn(styles.nodes, id) ? styles.nodes[id] : undefined;
+}
+var CLASS_DEF = /^classDef\s+(\S+)\s+(.+)$/s;
+var CLASS = /^class\s+(.+?)\s+([\w-]+(?:\s*,\s*[\w-]+)*)$/s;
+var STYLE = /^style\s+(\S+(?:\s*,\s*[^\s,:]+)*)\s+(.+)$/s;
+var LINK_STYLE = /^linkStyle\s+(default|\d+(?:\s*,\s*\d+)*)\s+(.+)$/s;
+function readStyleStatement(book, statement, line, opts = {}) {
+  const text = statement.trim().replace(/;\s*$/, "");
+  const word = /^(classDef|class|style|linkStyle)(?:\s|$)/.exec(text)?.[1];
+  if (word === undefined || word === "class" && opts.classStatement !== true || word === "linkStyle" && opts.linkStyle !== true)
+    return false;
+  let m;
+  if (word === "classDef" && (m = CLASS_DEF.exec(text)) !== null)
+    book.define(m[1], m[2], line);
+  else if (word === "class" && (m = CLASS.exec(text)) !== null)
+    book.assign(names(m[1]), names(m[2]), line);
+  else if (word === "style" && (m = STYLE.exec(text)) !== null)
+    book.direct(names(m[1]), m[2], line);
+  else if (word === "linkStyle" && (m = LINK_STYLE.exec(text)) !== null)
+    book.link(m[1], m[2], line);
+  else
+    book.note(line, `${quote(text)} is not applied: it names no style`);
+  return true;
+}
+function resolveBoxes(book, ids) {
+  return book.resolve({ direction: "TD", lanes: [], nodes: ids.map((id) => ({ id, title: "", lines: [], shape: "rect", lane: "" })), edges: [] });
+}
+var CSS_NAME = { fill: "fill", stroke: "stroke", strokeWidth: "stroke-width", dash: "stroke-dasharray" };
+function textOnly(paint, what) {
+  const dropped = Object.keys(CSS_NAME).filter((key) => paint[key] !== undefined).map((key) => `${quote(CSS_NAME[key])} is not applied to ${what}`);
+  return { paint: { ...paint.color === undefined ? {} : { color: paint.color }, ...paint.bold === undefined ? {} : { bold: paint.bold } }, dropped };
+}
+function orderedNotes(notes) {
+  return notes.filter((n, i) => notes.findIndex((o) => o.line === n.line && o.text === n.text) === i).sort((a, b) => a.line - b.line);
+}
+
 // src/render/paint.ts
 var FACES = new Set(["ursula-node-box", "ursula-note", "ursula-zone", "ursula-lane"]);
 var STROKES = new Set(["ursula-note-fold", "ursula-actor", "ursula-edge", "ursula-end-stroke", "ursula-end-cross"]);
@@ -2079,23 +2168,50 @@ function strokeCss(paint) {
     paint.dash === undefined ? undefined : `stroke-dasharray:${paint.dash}`
   ];
 }
-function textOn(paint) {
+function fillOf(paint) {
+  return paint.fill === undefined || paint.fill === "none" ? undefined : readColour(paint.fill);
+}
+function textOn(paint, palette, own) {
   if (paint.color !== undefined)
     return paint.color;
-  const fill = paint.fill === undefined || paint.fill === "none" ? undefined : readColour(paint.fill);
-  return fill === undefined ? undefined : readableOn(fill);
+  const fill = fillOf(paint);
+  return fill === undefined ? undefined : readableOn(fill, palette, own);
 }
-function onBand(paint) {
+function onBand(paint, palette) {
   const colour = paint.color === undefined ? undefined : readColour(paint.color);
-  return colour !== undefined && readsOnBand(colour) ? paint.color : undefined;
+  return colour !== undefined && readsOnBand(colour, palette) ? paint.color : undefined;
 }
-function textCss(paint, onFill) {
-  const colour = onFill ? textOn(paint) : onBand(paint);
+function textCss(paint, onFill, palette, own) {
+  const colour = onFill ? textOn(paint, palette, own) : onBand(paint, palette);
   return join([colour === undefined ? undefined : `fill:${colour};fill-opacity:1`, paint.bold === undefined ? undefined : `font-weight:${paint.bold ? 700 : 400}`]);
 }
-function textPaint(paint) {
-  const color = textOn(paint);
+function textPaint(paint, palette, own) {
+  const color = textOn(paint, palette, own);
   return { ...color === undefined ? {} : { color }, ...paint.bold === undefined ? {} : { bold: paint.bold } };
+}
+var shown = (ratio) => (Math.floor(ratio * 10) / 10).toFixed(1);
+function fillNote(paint, palette, share = 1, own) {
+  const whole = paint.color === undefined ? fillOf(paint) : undefined;
+  const fill = whole === undefined ? undefined : { ...whole, a: whole.a * share };
+  if (fill === undefined || fill.a === 1)
+    return;
+  const { contrast } = textOnFill(fill, palette, own);
+  return contrast >= READABLE ? undefined : `text on 'fill: ${paint.fill}' may be hard to read (contrast ${shown(contrast)})`;
+}
+function withFillNotes(styles, filled, palette, share = 1) {
+  if (styles === undefined)
+    return;
+  const notes = filled.flatMap(({ id, paint, own }) => {
+    const text = fillNote(paint, palette, share, own);
+    return text === undefined ? [] : [{ line: styles.lines?.[id]?.fill ?? 1, text }];
+  });
+  return notes.length === 0 ? styles : { ...styles, notes: orderedNotes([...styles.notes, ...notes]) };
+}
+function bandNote(paint, palette) {
+  const colour = paint.color === undefined ? undefined : readColour(paint.color);
+  if (colour === undefined || readsOnBand(colour, palette))
+    return;
+  return `'color' is not used on the head band (contrast ${shown(contrastOnBand(colour, palette))})`;
 }
 function faceStyle(paint) {
   return attr(paint === undefined ? "" : join([paint.fill === undefined ? undefined : `fill:${paint.fill}`, ...strokeCss(paint)]));
@@ -2108,12 +2224,12 @@ function textStyle(paint) {
 }
 var attr = (css) => css === "" ? "" : ` style="${escapeXml(css)}"`;
 var ON_BAND = ' data-on="band"';
-function painted(svg, paint) {
+function painted(svg, paint, palette, own) {
   if (paint === undefined)
     return svg;
   return svg.replace(/<(?:rect|ellipse|polygon|path|circle|line|text)( data-on="band")? class="([^"]*)"/g, (tag, band, classes) => {
     const base = classes.split(" ")[0] ?? "";
-    const css = FACES.has(base) ? join([paint.fill === undefined ? undefined : `fill:${paint.fill}`, ...strokeCss(paint)]) : STROKES.has(base) || base === HOLLOW ? join(strokeCss(paint)) : base === KNOCKOUT ? join([paint.fill === undefined ? undefined : `fill:${paint.fill}`]) : SOLID.has(base) ? join([paint.stroke === undefined ? undefined : `fill:${paint.stroke}`, base === "ursula-end-solid" && paint.stroke !== undefined ? `stroke:${paint.stroke}` : undefined]) : TEXTS.has(base) ? textCss(paint, band === undefined) : "";
+    const css = FACES.has(base) ? join([paint.fill === undefined ? undefined : `fill:${paint.fill}`, ...strokeCss(paint)]) : STROKES.has(base) || base === HOLLOW ? join(strokeCss(paint)) : base === KNOCKOUT ? join([paint.fill === undefined ? undefined : `fill:${paint.fill}`]) : SOLID.has(base) ? join([paint.stroke === undefined ? undefined : `fill:${paint.stroke}`, base === "ursula-end-solid" && paint.stroke !== undefined ? `stroke:${paint.stroke}` : undefined]) : TEXTS.has(base) ? textCss(paint, band === undefined, palette, own) : "";
     return css === "" ? tag : `${tag} style="${escapeXml(css)}"`;
   });
 }
@@ -9917,7 +10033,7 @@ function joinFirstRank(level, full, engine, touched, kids, gap) {
     height: td ? laid.height : Math.max(laid.height, tidy7(extent + room.y))
   };
 }
-var rowOf = (plan, id) => CLUSTER_NAME_ROW + (plan.rows.has(id) ? CLUSTER_NAME_LINE : 0);
+var rowOf2 = (plan, id) => CLUSTER_NAME_ROW + (plan.rows.has(id) ? CLUSTER_NAME_LINE : 0);
 function buildLevel(plan, id, direction, mirror) {
   const { graph, ruler, tree } = plan;
   const kids = new Map;
@@ -9973,7 +10089,7 @@ function buildLevel(plan, id, direction, mirror) {
   const name = ruler.textWidth(tree.label.get(id) ?? "", "lane") + 2 * CLUSTER_NAME_INSET;
   const size = {
     w: gridUp(ruler, Math.max(content.w + 2 * CLUSTER_PAD, name)),
-    h: gridUp(ruler, content.h + rowOf(plan, id) + 2 * CLUSTER_PAD)
+    h: gridUp(ruler, content.h + rowOf2(plan, id) + 2 * CLUSTER_PAD)
   };
   return { layout, kids, content, size };
 }
@@ -9997,7 +10113,7 @@ function assemble(plan, block, dx, dy, depth, out) {
     out.clusters.push({ id: n.id, label: plan.tree.label.get(n.id) ?? n.id, ...box, depth, ...style === undefined ? {} : { style } });
     out.clusterRect.set(n.id, box);
     const kx = Math.round(box.x + CLUSTER_PAD + (box.w - 2 * CLUSTER_PAD - kid.content.w) / 2 - kid.content.x);
-    const row = rowOf(plan, n.id);
+    const row = rowOf2(plan, n.id);
     const ky = Math.round(box.y + row + CLUSTER_PAD + (box.h - row - 2 * CLUSTER_PAD - kid.content.h) / 2 - kid.content.y);
     assemble(plan, kid, kx, ky, depth + 1, out);
   }
@@ -10807,6 +10923,9 @@ function layoutPass(graph, ruler, opts, draw, rows, useExits) {
 }
 
 // src/render/svg.ts
+function coloursOf(opts) {
+  return { ...opts.preset === undefined ? {} : { preset: opts.preset }, ...opts.colours === undefined ? {} : { colours: opts.colours } };
+}
 var TITLE_LINE = 18;
 var BODY_LINE = 16;
 var CORNER_RADIUS = 8;
@@ -10965,7 +11084,7 @@ function faceRules(layout) {
 function thickRules(layout) {
   return layout.edges.some((e) => e.style === "thick" && !e.invisible) ? [`.ursula-edge--thick{stroke-width:${THEME.lineWidth * 2}}`] : [];
 }
-var TINTS = [
+var TINTS2 = [
   ["outer", "$tint-outer", "$tint-chip", ""],
   ["mid", "$surface", "$chip-fill", ";stroke:$line;stroke-width:1;stroke-dasharray:none"],
   ["inner", "$tint-inner", "$tint-chip", ";stroke:$hair;stroke-width:1;stroke-dasharray:none"]
@@ -10978,7 +11097,7 @@ function clusterRules(clusters) {
     ".ursula-zone{fill:$lane;stroke:$hair;stroke-width:1}",
     ".ursula-zone--plain{fill:$surface}",
     ...clusters.some((c) => c.style === "dashed") ? [`.ursula-zone--dashed{fill:none;stroke:$faint;stroke-width:${m["zone-dash-w"] ?? "1"};stroke-dasharray:${m["dash"] ?? "none"};stroke-linecap:round}`] : [],
-    ...clusters.some((c) => c.style === "dashed") ? TINTS.flatMap(([t, fill, chip, stroke]) => [`.ursula-zone--dashed.ursula-zone--tint-${t}{fill:${fill}${stroke}}`, `.ursula-zone-knock--dashed.ursula-zone--tint-${t}{fill:${fill}}`, `.ursula-edge-label--on-tint-${t} .ursula-edge-label-bg{fill:${chip}}`]) : [],
+    ...clusters.some((c) => c.style === "dashed") ? TINTS2.flatMap(([t, fill, chip, stroke]) => [`.ursula-zone--dashed.ursula-zone--tint-${t}{fill:${fill}${stroke}}`, `.ursula-zone-knock--dashed.ursula-zone--tint-${t}{fill:${fill}}`, `.ursula-edge-label--on-tint-${t} .ursula-edge-label-bg{fill:${chip}}`]) : [],
     ".ursula-zone-name{fill:$muted;font-size:12px;font-weight:600}",
     ...clusters.some((c) => c.name?.subtitle === true) ? [".ursula-zone-sub{font-weight:400;opacity:.75}"] : [],
     ...clusters.some((c) => c.name?.knockout) ? [".ursula-zone-knock{fill:$lane}", ".ursula-zone-knock--plain{fill:$surface}", ".ursula-zone-knock--dashed{fill:$surface}"] : []
@@ -11240,6 +11359,42 @@ function headBandSvg(node, radius, height, border = THEME.boxBorder) {
   const id = `ursula-band-${node.id.replace(/[^A-Za-z0-9_-]/g, "_")}-${num(node.x)}-${num(node.y)}-${num(node.w)}-${num(node.h)}`.replace(/\./g, "_");
   return `<clipPath id="${id}"><rect x="${num(node.x + inset)}" y="${num(node.y + inset)}" width="${num(node.w - 2 * inset)}" height="${num(node.h - 2 * inset)}" rx="${num(Math.max(0, radius - inset))}"/></clipPath>` + `<rect class="ursula-head-band" x="${num(node.x)}" y="${num(node.y)}" width="${num(node.w)}" height="${num(height)}" clip-path="url(#${id})"/>`;
 }
+function hasHeadBand(node) {
+  const cells = node.compartments ?? [];
+  return node.shape !== "cylinder" && cells.length > 1 && !cells.some((c) => c.face === true);
+}
+function hasBandText(node) {
+  return hasCompartments(node) && node.shape !== "cylinder" && (hasHeadBand(node) || (node.compartments ?? []).some((c) => c.face === true && c.lines.length > 0));
+}
+var FG2 = { name: "fg" };
+var MUTED = { name: "muted" };
+var ON_ACCENT = { name: "on-accent" };
+function ownTexts(node, role) {
+  const second = node.lines.length > 0;
+  const cells = hasCompartments(node) || node.shape === "actor" || node.shape === "note" ? [FG2, MUTED] : [];
+  if (role === "start")
+    return [ON_ACCENT, ...second ? [{ ...ON_ACCENT, opacity: 0.8 }] : [], ...cells];
+  if (role === "decision")
+    return [FG2, ...second ? [{ ...FG2, opacity: 0.8 }] : [], ...cells];
+  return [FG2, ...second ? [MUTED] : [], ...cells];
+}
+var ZONE_TEXTS = [FG2, MUTED];
+function paintNotes(layout, opts = {}) {
+  const styles = layout.styles;
+  if (styles === undefined)
+    return [];
+  const palette = paletteOf(opts.preset, opts.colours);
+  const byId = new Map(layout.nodes.map((n) => [n.id, n]));
+  const roles = rolesOf(layout);
+  const zones = new Set((layout.clusters ?? []).map((c) => c.id));
+  return Object.entries(styles.nodes).flatMap(([id, paint]) => {
+    const lines = styles.lines?.[id] ?? {};
+    const node = byId.get(id);
+    const onFill = fillNote(paint, palette, 1, node === undefined ? zones.has(id) ? ZONE_TEXTS : undefined : ownTexts(node, roles.get(id)));
+    const onBand = node !== undefined && hasBandText(node) ? bandNote(paint, palette) : undefined;
+    return [...onFill === undefined ? [] : [{ line: lines.fill ?? 1, text: onFill }], ...onBand === undefined ? [] : [{ line: lines.color ?? 1, text: onBand }]];
+  });
+}
 function compartmentsSvg(node, style) {
   const styled = style !== undefined;
   const border = style?.strokeWidth ?? THEME.boxBorder;
@@ -11254,8 +11409,7 @@ function compartmentsSvg(node, style) {
   const parts = [outline];
   const bandRadius = node.shape === "round" ? Math.min(THEME.boxRadius + 8, node.h / 2) : THEME.boxRadius;
   const banded = !cylinder;
-  const hasFace = cells.some((c) => c.face === true);
-  const headBand = banded && !hasFace && cells.length > 1;
+  const headBand = hasHeadBand(node);
   if (headBand)
     parts.push(headBandSvg(node, bandRadius, heights[0] ?? 0, border));
   const mark = (i, k, cell) => styled && (headBand && i === 0 || banded && cell.face === true && k === 0) ? ON_BAND : "";
@@ -11295,7 +11449,7 @@ function compartmentsSvg(node, style) {
   });
   return parts.join("");
 }
-function nodeSvg(node, hook, paint, style) {
+function nodeSvg(node, hook, paint, style, palette) {
   const extra = hook?.(node) ?? {};
   const attrs = Object.entries(extra.attrs ?? {}).map(([k, v]) => ` ${k.replace(/[^A-Za-z0-9:_-]/g, "")}="${escapeXml(v)}"`).join("");
   const role = paint.roles.get(node.id);
@@ -11313,7 +11467,7 @@ function nodeSvg(node, hook, paint, style) {
   }
   const bare = node.shape === "start-dot" || node.shape === "end-dot" || node.shape === "bar";
   const body = hasCompartments(node) ? compartmentsSvg(node, style) : shapeSvg(node) + (node.shape === "actor" ? `<text class="ursula-actor-name" x="${num(cx)}" y="${num(node.y + ACTOR_H + ACTOR_NAME_GAP - 4)}" text-anchor="middle" dominant-baseline="central">${escapeXml(node.title)}</text>` : bare ? "" : texts.join(""));
-  return `<g class="${escapeXml(className)}" data-node="${escapeXml(node.id)}"${attrs}${role === undefined ? "" : ` data-role="${role}"`}>` + painted(body, style) + (extra.extra ?? "") + "</g>";
+  return `<g class="${escapeXml(className)}" data-node="${escapeXml(node.id)}"${attrs}${role === undefined ? "" : ` data-role="${role}"`}>` + painted(body, style, palette, ownTexts(node, role)) + (extra.extra ?? "") + "</g>";
 }
 function labelStyle(paint) {
   if (paint === undefined || paint.color === undefined && paint.bold === undefined)
@@ -11355,6 +11509,7 @@ function drawSvg(input, opts) {
   const h = num(layout.height + rowH);
   const ends = extraEnds(layout, paint);
   const styles = layout.styles;
+  const palette = styles === undefined ? undefined : paletteOf(opts.preset, opts.colours);
   const styleOf = (id) => paintOf(styles, id);
   const lineStyle = (i) => styles !== undefined && Object.hasOwn(styles.edges, i) ? styles.edges[i] : undefined;
   const baseMarkers = [flowMarker("ursula-arrow", "ursula-arrow"), flowMarker("ursula-arrow-accent", "ursula-arrow ursula-arrow--accent"), ...ends.markers];
@@ -11384,10 +11539,10 @@ function drawSvg(input, opts) {
     `<style>${styleSheet([...flowRules(FONT), ...clusterRules(layout.clusters ?? []), ...ends.rules, ...usesRecords(layout) ? recordRules() : [], ...faceRules(layout), ...thickRules(layout), ...heading === undefined ? [] : [".ursula-title{fill:$fg;font-size:15px;font-weight:600}"]])}</style>`,
     `<defs>${baseMarkers.join("")}${[...tinted.values()].join("")}</defs>`,
     ...heading === undefined ? [] : [`<text class="ursula-title ursula-diagram-title" x="${num(margin)}" y="${num(TITLE_CENTRE)}" dominant-baseline="central">${escapeXml(heading)}</text>`, `<g transform="translate(0 ${rowH})">`],
-    ...layout.lanes.map((lane) => painted(laneSvg(lane, tintedLane(lane), layout.laneAxis === "along" && (layout.direction === "LR" || layout.direction === "RL")), styleOf(lane.id))),
-    ...(layout.clusters ?? []).map((c) => painted(clusterSvg(c), styleOf(c.id))),
+    ...layout.lanes.map((lane) => painted(laneSvg(lane, tintedLane(lane), layout.laneAxis === "along" && (layout.direction === "LR" || layout.direction === "RL")), styleOf(lane.id), palette)),
+    ...(layout.clusters ?? []).map((c) => painted(clusterSvg(c), styleOf(c.id), palette, ZONE_TEXTS)),
     ...((hops) => layout.edges.map((e, i) => painted(edgeSvg(e, byId, paint, hops[i], tintOfLine(i)), lineStyle(i))))(hopsOf(layout.edges)),
-    ...layout.nodes.map((n) => nodeSvg(n, opts.node, paint, styleOf(n.id))),
+    ...layout.nodes.map((n) => nodeSvg(n, opts.node, paint, styleOf(n.id), palette)),
     portRings(layout, byId),
     ...(layout.clusters ?? []).map((c) => painted(knockoutSvg(c), styleOf(c.id))),
     ...layout.edges.map((e, i) => painted(labelSvg(e, paint, tintUnder(e, layout.clusters ?? [])), labelStyle(lineStyle(i)))),
@@ -11402,10 +11557,6 @@ function renderSvg(input, opts = {}) {
 }
 
 // src/render/html.ts
-var PAPER = ["#ffffff", "#16181d"];
-function paperOf(preset) {
-  return preset === undefined ? PAPER : presetNamed(preset)["paper"] ?? PAPER;
-}
 function variables(mode, preset) {
   const grounded = preset !== undefined && presetNamed(preset)["bg"] !== undefined;
   const colours = Object.entries(colorsOf(preset)).filter(([name]) => name !== "paper" && (name !== "bg" || grounded)).map(([name, pair]) => `--ursula-${name}:${pair[mode]}`);
@@ -11413,6 +11564,20 @@ function variables(mode, preset) {
 }
 var BAKE_SOURCE = `function ursulaBake(text, get) {
   return text.replace(/var\\(--ursula-([a-z0-9-]+)\\s*(?:,[^)]*)?\\)/g, function (_, name) { return get(name); });
+}`;
+var SAVE_SOURCE = `function ursulaSaved(svg, styleOf, serialize) {
+  // The drawing itself, not the page: its own colours (theme variables on its root) win over those it inherits.
+  var own = styleOf(svg);
+  function value(name) {
+    var v = own.getPropertyValue('--ursula-' + name).trim();
+    return v === '' ? 'transparent' : v;
+  }
+  var copy = svg.cloneNode(true);
+  copy.setAttribute('style', 'font-family:' + own.fontFamily);
+  copy.removeAttribute('data-focus');
+  var all = copy.querySelectorAll('[data-on]');
+  for (var i = 0; i < all.length; i++) all[i].removeAttribute('data-on');
+  return ursulaBake(serialize(copy), value);
 }`;
 function encodeSource(text) {
   return text.replace(/\\/g, "\\\\").replace(/<\/script/gi, "<\\/script").replace(/<!--/g, "<\\!--");
@@ -11467,17 +11632,13 @@ var SCRIPT = `
     remember(next);
   });
 
+  ${SAVE_SOURCE}
   function value(name) {
-    var v = getComputedStyle(root).getPropertyValue('--ursula-' + name).trim();
+    var v = getComputedStyle(svg).getPropertyValue('--ursula-' + name).trim();
     return v === '' ? 'transparent' : v;
   }
   function baked() {
-    var copy = svg.cloneNode(true);
-    copy.setAttribute('style', 'font-family:' + getComputedStyle(svg).fontFamily);
-    copy.removeAttribute('data-focus');
-    var all = copy.querySelectorAll('[data-on]');
-    for (var i = 0; i < all.length; i++) all[i].removeAttribute('data-on');
-    return ursulaBake(new XMLSerializer().serializeToString(copy), value);
+    return ursulaSaved(svg, getComputedStyle, function (el) { return new XMLSerializer().serializeToString(el); });
   }
   function fail() {
     note.textContent = 'Could not save in this browser.';
@@ -11757,19 +11918,19 @@ function parseDrawArgs(args) {
 }
 
 // src/style/carry.ts
-var pair3 = (e) => `${e.from}\x00${e.to}`;
+var pair2 = (e) => `${e.from}\x00${e.to}`;
 function withStyles(layout, graph) {
   const styles = graph.styles;
   if (styles === undefined)
     return layout;
   const places = new Map;
-  layout.edges.forEach((e, i) => places.set(pair3(e), [...places.get(pair3(e)) ?? [], i]));
+  layout.edges.forEach((e, i) => places.set(pair2(e), [...places.get(pair2(e)) ?? [], i]));
   const seen = new Map;
   const edges = [];
   graph.edges.forEach((e, i) => {
-    const nth = seen.get(pair3(e)) ?? 0;
-    seen.set(pair3(e), nth + 1);
-    const at = places.get(pair3(e))?.[nth];
+    const nth = seen.get(pair2(e)) ?? 0;
+    seen.set(pair2(e), nth + 1);
+    const at = places.get(pair2(e))?.[nth];
     const paint = Object.hasOwn(styles.edges, i) ? styles.edges[i] : undefined;
     if (at !== undefined && paint !== undefined)
       edges.push([at, paint]);
@@ -15364,7 +15525,7 @@ function cornersOf(shape) {
 }
 
 // src/text/lines.ts
-var N = 1;
+var N2 = 1;
 var E = 2;
 var S = 4;
 var W = 8;
@@ -15372,44 +15533,44 @@ var HEAVY = {
   [E | W]: "━",
   [E]: "━",
   [W]: "━",
-  [N | S]: "┃",
-  [N]: "┃",
+  [N2 | S]: "┃",
+  [N2]: "┃",
   [S]: "┃",
   [S | E]: "┏",
   [S | W]: "┓",
-  [N | E]: "┗",
-  [N | W]: "┛",
-  [N | S | E]: "┣",
-  [N | S | W]: "┫",
+  [N2 | E]: "┗",
+  [N2 | W]: "┛",
+  [N2 | S | E]: "┣",
+  [N2 | S | W]: "┫",
   [E | W | S]: "┳",
-  [E | W | N]: "┻",
-  [N | E | S | W]: "╋"
+  [E | W | N2]: "┻",
+  [N2 | E | S | W]: "╋"
 };
 var RUNS = {
   "─": E | W,
   "━": E | W,
   "┄": E | W,
-  "│": N | S,
-  "┃": N | S,
-  "┆": N | S,
+  "│": N2 | S,
+  "┃": N2 | S,
+  "┆": N2 | S,
   "┌": S | E,
   "┐": S | W,
-  "└": N | E,
-  "┘": N | W,
+  "└": N2 | E,
+  "┘": N2 | W,
   "┏": S | E,
   "┓": S | W,
-  "┗": N | E,
-  "┛": N | W,
-  "├": N | S | E,
-  "┤": N | S | W,
+  "┗": N2 | E,
+  "┛": N2 | W,
+  "├": N2 | S | E,
+  "┤": N2 | S | W,
   "┬": E | W | S,
-  "┴": E | W | N,
-  "┼": N | E | S | W,
-  "┣": N | S | E,
-  "┫": N | S | W,
+  "┴": E | W | N2,
+  "┼": N2 | E | S | W,
+  "┣": N2 | S | E,
+  "┫": N2 | S | W,
   "┳": E | W | S,
-  "┻": E | W | N,
-  "╋": N | E | S | W
+  "┻": E | W | N2,
+  "╋": N2 | E | S | W
 };
 function lineCell(edge, nodes, index) {
   const p = edge.points[index];
@@ -15437,8 +15598,8 @@ function traceCells(corners, add, slanted) {
       return false;
     if (dx === 0 && dy === 0)
       continue;
-    const out = dx > 0 ? E : dx < 0 ? W : dy > 0 ? S : N;
-    const back = dx > 0 ? W : dx < 0 ? E : dy > 0 ? N : S;
+    const out = dx > 0 ? E : dx < 0 ? W : dy > 0 ? S : N2;
+    const back = dx > 0 ? W : dx < 0 ? E : dy > 0 ? N2 : S;
     for (let x = x1, y = y1;x !== x2 || y !== y2; ) {
       add(x, y, out);
       x += dx;
@@ -15453,7 +15614,7 @@ function towardBox(edge, nodes, index, id) {
   const p = edge.points[index];
   if (!n || !p)
     return 0;
-  return Math.abs(p.x - n.x) < 0.000000001 ? E : Math.abs(p.x - n.x - n.w) < 0.000000001 ? W : Math.abs(p.y - n.y) < 0.000000001 ? S : Math.abs(p.y - n.y - n.h) < 0.000000001 ? N : 0;
+  return Math.abs(p.x - n.x) < 0.000000001 ? E : Math.abs(p.x - n.x - n.w) < 0.000000001 ? W : Math.abs(p.y - n.y) < 0.000000001 ? S : Math.abs(p.y - n.y - n.h) < 0.000000001 ? N2 : 0;
 }
 
 // src/render/text.ts
@@ -15461,18 +15622,18 @@ var LIGHT = {
   [E | W]: "─",
   [E]: "─",
   [W]: "─",
-  [N | S]: "│",
-  [N]: "│",
+  [N2 | S]: "│",
+  [N2]: "│",
   [S]: "│",
   [S | E]: "┌",
   [S | W]: "┐",
-  [N | E]: "└",
-  [N | W]: "┘",
-  [N | S | E]: "├",
-  [N | S | W]: "┤",
+  [N2 | E]: "└",
+  [N2 | W]: "┘",
+  [N2 | S | E]: "├",
+  [N2 | S | W]: "┤",
   [E | W | S]: "┬",
-  [E | W | N]: "┴",
-  [N | E | S | W]: "┼"
+  [E | W | N2]: "┴",
+  [N2 | E | S | W]: "┼"
 };
 var PRIORITY = { dotted: 0, normal: 1, thick: 2 };
 function drawLanes2(c, layout) {
@@ -15619,13 +15780,13 @@ function drawEdges(c, layout) {
     const [xs, ys] = key.split(",");
     const glyphs = cell.style === "thick" ? HEAVY : LIGHT;
     let ch = glyphs[cell.bits] ?? "┼";
-    const rule = cell.bits === (N | S) ? rules.get(Number(ys)) : undefined;
+    const rule = cell.bits === (N2 | S) ? rules.get(Number(ys)) : undefined;
     if (rule !== undefined && Number(xs) >= rule[0] && Number(xs) <= rule[1])
       ch = glyphs[cell.bits | (Number(xs) > rule[0] ? W : 0) | (Number(xs) < rule[1] ? E : 0)] ?? "┼";
     else if (cell.style === "dotted") {
       if (cell.bits === (E | W) || cell.bits === E || cell.bits === W)
         ch = "┄";
-      else if (cell.bits === (N | S) || cell.bits === N || cell.bits === S)
+      else if (cell.bits === (N2 | S) || cell.bits === N2 || cell.bits === S)
         ch = "┆";
     }
     c.put(Number(xs), Number(ys), ch, cell.style === "dotted" ? "dim" : "normal");
@@ -15809,8 +15970,8 @@ var HEADS = {
   "◁": [1, 0, W],
   "▼": [0, -1, S],
   "▽": [0, -1, S],
-  "▲": [0, 1, N],
-  "△": [0, 1, N]
+  "▲": [0, 1, N2],
+  "△": [0, 1, N2]
 };
 var ROUND_MARKS = new Set(["◆", "◇", "⊕", "○"]);
 var TOP_LEFT = new Set(["┌", "╭"]);
@@ -15904,7 +16065,7 @@ function roomViolations(lines, grid = cellsOf(lines)) {
         return;
       if (onRule.has(y))
         found.onRule.push(show(y));
-      const joined = ((RUNS[at(x - 1, y)] ?? 0) & E) !== 0 || ((RUNS[at(x + 1, y)] ?? 0) & W) !== 0 || ((RUNS[at(x, y - 1)] ?? 0) & S) !== 0 || ((RUNS[at(x, y + 1)] ?? 0) & N) !== 0;
+      const joined = ((RUNS[at(x - 1, y)] ?? 0) & E) !== 0 || ((RUNS[at(x + 1, y)] ?? 0) & W) !== 0 || ((RUNS[at(x, y - 1)] ?? 0) & S) !== 0 || ((RUNS[at(x, y + 1)] ?? 0) & N2) !== 0;
       if (!joined)
         (onRule.has(y - 1) || onRule.has(y + 1) ? found.underName : found.headless).push(show(y));
     });
@@ -16014,7 +16175,7 @@ function endTextsClear(l) {
 }
 
 // src/layout/text-ranks.ts
-var PLAIN = new Set(["rect", "round", "stadium", "circle", "diamond", "hexagon", "cylinder", "parallelogram", "subroutine", "asym", "lean-l", "trap-b", "trap-t", "dbl-circle"]);
+var PLAIN2 = new Set(["rect", "round", "stadium", "circle", "diamond", "hexagon", "cylinder", "parallelogram", "subroutine", "asym", "lean-l", "trap-b", "trap-t", "dbl-circle"]);
 var ONE_CELL = new Set(["arrow", "circle", "cross", "none"]);
 var MAX_NODES = 40;
 var MAX_EDGES = 60;
@@ -16117,7 +16278,7 @@ function layoutRanks(graph, ruler, limit) {
     return;
   if (graph.nodes.length < 3 || graph.nodes.length > MAX_NODES || graph.edges.length > MAX_EDGES)
     return;
-  if (graph.nodes.some((n) => !PLAIN.has(n.shape) || n.compartments !== undefined || n.attach !== undefined || n.box !== undefined))
+  if (graph.nodes.some((n) => !PLAIN2.has(n.shape) || n.compartments !== undefined || n.attach !== undefined || n.box !== undefined))
     return;
   const plainEnd = (end) => end === undefined || ONE_CELL.has(end);
   if (graph.edges.some((e) => e.invisible === true || e.unranked === true || e.trunk !== undefined || (e.startLabel ?? "") !== "" || (e.endLabel ?? "") !== "" || !plainEnd(e.startEnd) || !plainEnd(e.end)))
@@ -16983,7 +17144,7 @@ function costsMore(a, b) {
 
 // src/layout/text-intact.ts
 var LEVEL = E | W;
-var UPRIGHT3 = N | S;
+var UPRIGHT3 = N2 | S;
 var HEADS2 = new Set(["▶", "◀", "▼", "▲", "▷", "◁", "▽", "△"]);
 var UPRIGHT_HEADS = new Set(["▼", "▲", "▽", "△"]);
 var LEVEL_HEADS = new Set(["▶", "◀", "▷", "◁"]);
@@ -19621,7 +19782,7 @@ function selectFrontEnd(src) {
   const spans = found.textSpans;
   const layoutOf = found.textLayout?.bind(found);
   const ascii = { countBars: found.name === "er", roundAsPlus: !ROUND_BENDS.has(found.name) };
-  const head = (s, o) => {
+  const head = (s, o, colours = {}) => {
     const front = readFrontMatter(s);
     const title = front["title"];
     const heading = o.heading ?? (title === undefined || title === null || typeof title === "object" ? undefined : String(title));
@@ -19629,6 +19790,7 @@ function selectFrontEnd(src) {
     return {
       ...o,
       ...heading === undefined ? {} : { heading },
+      ...o.colours === undefined && Object.keys(colours).length > 0 ? { colours } : {},
       ...o.config === undefined && config !== null && typeof config === "object" ? { config } : {},
       ...o.frontMatter === undefined && Object.keys(front).length > 0 ? { frontMatter: front } : {}
     };
@@ -19638,14 +19800,15 @@ function selectFrontEnd(src) {
     svg: (s, o) => {
       if (o.preset !== undefined)
         presetNamed(o.preset);
-      const svg = withPreset(guard((t, p) => found.svg(blankFrontMatter(t), head(t, p)))(s, o), o.preset);
-      return withThemeColours(svg, themeColours(s, found.name).colours);
+      const { colours } = themeColours(s, found.name);
+      const svg = withPreset(guard((t, p) => found.svg(blankFrontMatter(t), head(t, p, colours)))(s, o), o.preset);
+      return withThemeColours(svg, colours);
     },
     textLines: guard((s, w, o) => {
       const lines = found.textLines(blankFrontMatter(s), w, head(s, o));
       return o.charset === "ascii" ? toAscii(lines, ascii) : lines;
     }),
-    json: guard((s, m, o) => found.json(blankFrontMatter(s), m, head(s, o))),
+    json: guard((s, m, o) => found.json(blankFrontMatter(s), m, head(s, o, themeColours(s, found.name).colours))),
     ...layoutOf ? { textLayout: guard((s, w, o) => layoutOf(blankFrontMatter(s), w, head(s, o))) } : {},
     ...spans ? {
       textSpans: guard((s, w, o) => {
@@ -20555,7 +20718,7 @@ registerFrontEnd({
   headers: ["erDiagram"],
   svg(src, opts) {
     const { title, ...laid } = pixels(src, opts);
-    return renderSvg(laid, { title, legend: false, ...opts.heading === undefined ? {} : { drawTitle: opts.heading } });
+    return renderSvg(laid, { ...coloursOf(opts), title, legend: false, ...opts.heading === undefined ? {} : { drawTitle: opts.heading } });
   },
   textLines(src, maxWidth, opts) {
     return titledLines(terminal2(src, maxWidth, opts).lines, opts.heading, maxWidth);
@@ -21154,7 +21317,7 @@ function layoutJourney(journey, ruler, opts = {}) {
 function fail(message, line, code = "syntax") {
   throw new UrsulaError(message, `journey-${code}`, line);
 }
-var NUMBER2 = /^[+-]?(?:\d+\.?\d*|\.\d+)$/u;
+var NUMBER = /^[+-]?(?:\d+\.?\d*|\.\d+)$/u;
 function parseJourney(src, heading) {
   const rows = src.split(/\r?\n/);
   let headerSeen = false;
@@ -21221,7 +21384,7 @@ function parseJourney(src, heading) {
       if (parts.length < 2 || name === "")
         fail(`Cannot read "${s}"; a task is written "name: score: actor, actor".`, line);
       const scoreText = (parts[1] ?? "").trim();
-      if (!NUMBER2.test(scoreText))
+      if (!NUMBER.test(scoreText))
         fail(`"${name}" has the score "${scoreText}"; a score is a number from 1 to 5.`, line, "score");
       const score = Number(scoreText);
       if (score < 1 || score > 5)
@@ -23139,11 +23302,11 @@ function parseEventModeling(src, heading) {
 }
 
 // src/eventmodeling/wires.ts
-var N2 = 1;
+var N3 = 1;
 var E2 = 2;
 var S2 = 4;
 var W2 = 8;
-var UPRIGHT4 = N2 | S2;
+var UPRIGHT4 = N3 | S2;
 var LEVEL2 = E2 | W2;
 var DX3 = [0, 1, 0, -1];
 var DY3 = [-1, 0, 1, 0];
@@ -23165,7 +23328,7 @@ function toward(cell, rect) {
   if (cell[1] === rect.y - 1)
     return S2;
   if (cell[1] === rect.y + rect.h)
-    return N2;
+    return N3;
   if (cell[0] === rect.x - 1)
     return E2;
   if (cell[0] === rect.x + rect.w)
@@ -23185,7 +23348,7 @@ function bitsOf(path, from, to) {
       else if (other[1] > cell[1])
         bits |= S2;
       else if (other[1] < cell[1])
-        bits |= N2;
+        bits |= N3;
     }
     if (i === 0)
       bits |= toward(cell, from);
@@ -27928,7 +28091,8 @@ function chipGaps(blocks, model, ruler, u) {
   }
   return out;
 }
-function layoutBlock(model, ruler, compact = false) {
+function layoutBlock(model, ruler, compact = false, colours = {}) {
+  const palette = model.styles === undefined ? undefined : paletteOf(colours.preset, colours.colours);
   const base = unitsOf2(ruler, compact);
   const widest = Math.max(0, ...model.links.map((l) => l.label === undefined ? 0 : base.textWidth(l.label)));
   const u = base.terminal ? { ...base, colGap: Math.max(base.colGap, widest + 4) } : base;
@@ -27999,8 +28163,10 @@ function layoutBlock(model, ruler, compact = false) {
   const label = model.accTitle ?? (model.title === undefined ? `Block diagram: ${leaves.length} blocks` : `Block diagram: ${model.title}`);
   const fit = u.terminal ? { dx: 0, dy: 0, width, height } : keepMargin(links, width, height, u);
   const shifted = fit.dx === 0 && fit.dy === 0 ? { blocks: placed, links } : shift3(placed, links, fit.dx, fit.dy);
-  const scene = { width: fit.width, height: fit.height, title: label, items: u.terminal ? [] : sceneItems(shifted.blocks, shifted.links, model, u) };
-  return { scene, width: fit.width, height: fit.height, blocks: shifted.blocks, links: shifted.links, ...model.styles === undefined ? {} : { styles: model.styles } };
+  const scene = { width: fit.width, height: fit.height, title: label, items: u.terminal ? [] : sceneItems(shifted.blocks, shifted.links, model, u, palette) };
+  const filled = u.terminal ? [] : shifted.blocks.filter((b) => b.kind === "node" && b.lines.some((l) => l !== "")).flatMap((b) => paintOf(model.styles, b.id) === undefined ? [] : [{ id: b.id, paint: paintOf(model.styles, b.id), own: nameTexts(b) }]);
+  const styles = withFillNotes(model.styles, filled, palette);
+  return { scene, width: fit.width, height: fit.height, blocks: shifted.blocks, links: shifted.links, ...styles === undefined ? {} : { styles } };
 }
 function keepMargin(links, width, height, u) {
   const xs = [];
@@ -28031,7 +28197,8 @@ function shift3(blocks, links, dx, dy) {
     }))
   };
 }
-function sceneItems(blocks, links, model, u) {
+var nameTexts = (b) => [{ name: b.shape !== "diamond" && b.start ? "on-accent" : "fg" }];
+function sceneItems(blocks, links, model, u, palette) {
   const items = [];
   const depthOf = new Map(blocks.filter((g) => g.kind === "group").map((g) => [g.id, g.depth]));
   if (model.title !== undefined)
@@ -28055,7 +28222,7 @@ function sceneItems(blocks, links, model, u) {
       const own = i === 0 ? paint : markPaint(paint);
       items.push({ ...item, data: { block: b.id, shape: b.shape }, ...own === undefined ? {} : { paint: own } });
     });
-    const onFace = paint === undefined ? {} : { paint: textPaint(paint) };
+    const onFace = paint === undefined ? {} : { paint: textPaint(paint, palette, nameTexts(b)) };
     const nameRole = ["name", ...b.shape === "diamond" ? ["on-decision"] : b.start ? ["on-start"] : []];
     const centre = b.shape === "arrow" ? arrowBody(b, b.heads ?? ["right"]) : { x: b.x + b.w / 2, y: b.y + b.h / 2 + (b.shape === "cylinder" ? 4 : 0) };
     b.lines.forEach((text, i) => {
@@ -28382,18 +28549,18 @@ var LIGHT2 = {
   [E | W]: "─",
   [E]: "─",
   [W]: "─",
-  [N | S]: "│",
-  [N]: "│",
+  [N2 | S]: "│",
+  [N2]: "│",
   [S]: "│",
   [S | E]: "╭",
   [S | W]: "╮",
-  [N | E]: "╰",
-  [N | W]: "╯",
-  [N | S | E]: "├",
-  [N | S | W]: "┤",
+  [N2 | E]: "╰",
+  [N2 | W]: "╯",
+  [N2 | S | E]: "├",
+  [N2 | S | W]: "┤",
   [E | W | S]: "┬",
-  [E | W | N]: "┴",
-  [N | E | S | W]: "┼"
+  [E | W | N2]: "┴",
+  [N2 | E | S | W]: "┼"
 };
 
 class BlockCanvas extends Canvas {
@@ -28541,8 +28708,8 @@ function drawLinks(c, links, byId) {
       const [bx, by] = cells[i + 1];
       const dx = Math.sign(bx - ax);
       const dy = Math.sign(by - ay);
-      const out = dx > 0 ? E : dx < 0 ? W : dy > 0 ? S : N;
-      const back = dx > 0 ? W : dx < 0 ? E : dy > 0 ? N : S;
+      const out = dx > 0 ? E : dx < 0 ? W : dy > 0 ? S : N2;
+      const back = dx > 0 ? W : dx < 0 ? E : dy > 0 ? N2 : S;
       let x = ax;
       let y = ay;
       mark(x, y, out, link.style);
@@ -28564,8 +28731,8 @@ function drawLinks(c, links, byId) {
   }
   for (const [key, cell] of bits) {
     const [x, y] = key.split(",").map(Number);
-    const horizontal = (cell.bits & (E | W)) !== 0 && (cell.bits & (N | S)) === 0;
-    const vertical = (cell.bits & (N | S)) !== 0 && (cell.bits & (E | W)) === 0;
+    const horizontal = (cell.bits & (E | W)) !== 0 && (cell.bits & (N2 | S)) === 0;
+    const vertical = (cell.bits & (N2 | S)) !== 0 && (cell.bits & (E | W)) === 0;
     const glyph = cell.style === "dotted" && horizontal ? "┄" : cell.style === "dotted" && vertical ? "┆" : (cell.style === "thick" ? HEAVY : LIGHT2)[cell.bits] ?? "┼";
     c.put(x, y, glyph, cell.style === "dotted" ? "dim" : "normal");
   }
@@ -28670,7 +28837,7 @@ registerFrontEnd({
   headers: ["block", "block-beta"],
   svg(src, opts) {
     const model = parseBlock(src, opts.heading);
-    const layout = layoutBlock(model, pixelRuler());
+    const layout = layoutBlock(model, pixelRuler(), false, coloursOf(opts));
     return renderThemedScene(layout.scene, opts.title === undefined ? {} : { title: opts.title });
   },
   textLines(src, maxWidth, opts) {
@@ -28681,7 +28848,7 @@ registerFrontEnd({
   },
   json(src, mode, opts) {
     const model = parseBlock(src, opts.heading);
-    return { model, ...layoutBlock(model, mode === "text" ? cellRuler() : pixelRuler()) };
+    return { model, ...layoutBlock(model, mode === "text" ? cellRuler() : pixelRuler(), false, coloursOf(opts)) };
   }
 });
 
@@ -28911,7 +29078,7 @@ function ringPath(cx, cy, outer, inner, a0, a1, gap, corner) {
 
 // src/pie/parse.ts
 var SLICE = /^"([^"]*)"\s*:\s*(.+)$/u;
-var NUMBER3 = /^\d+(?:\.\d+)?$/u;
+var NUMBER2 = /^\d+(?:\.\d+)?$/u;
 function parsePie(src, heading, config) {
   const rows = src.split(/\r?\n/);
   const slices = [];
@@ -28976,7 +29143,7 @@ function parsePie(src, heading, config) {
     const raw = (m[2] ?? "").trim();
     if (/^-\d/u.test(raw))
       fail2(`"${m[1] ?? ""}" has the negative value ${raw}; values must be greater than zero.`, lineNo, "value");
-    if (!NUMBER3.test(raw))
+    if (!NUMBER2.test(raw))
       fail2(`"${raw}" is not a number; a value is digits with an optional decimal part.`, lineNo, "value");
     const value = Number(raw);
     if (value <= 0)
@@ -29306,7 +29473,7 @@ function put(row, at, text) {
       row[at + i] = ch;
   });
 }
-var rowOf2 = (cells, tone) => trimEndSpans(spansOf([cells.join(""), tone]));
+var rowOf3 = (cells, tone) => trimEndSpans(spansOf([cells.join(""), tone]));
 function layoutPacketText(packet, maxWidth) {
   const { cells: k, bits } = plan(packet.bitsPerRow, maxWidth);
   const pieces = splitFields({ ...packet, bitsPerRow: bits });
@@ -29351,9 +29518,9 @@ function layoutPacketText(packet, maxWidth) {
         put(numbers, x0, num);
     });
     if (packet.showBits)
-      out.push(rowOf2(numbers, "dim"));
+      out.push(rowOf3(numbers, "dim"));
     const middle = spansOf(...mid.map((ch, x) => [ch, named[x] === true ? "bold" : "normal"]));
-    out.push(rowOf2(top, "normal"), trimEndSpans(middle), rowOf2(bottom, "normal"));
+    out.push(rowOf3(top, "normal"), trimEndSpans(middle), rowOf3(bottom, "normal"));
   }
   return out;
 }
@@ -29712,7 +29879,7 @@ function layoutRadar(model, ruler) {
 }
 
 // src/radar/parse.ts
-var NUMBER4 = /^[-+]?(?:\d+\.?\d*|\.\d+)$/u;
+var NUMBER3 = /^[-+]?(?:\d+\.?\d*|\.\d+)$/u;
 var ID4 = /^[\w-]+/u;
 function stripComment5(line) {
   const at = line.indexOf("%%");
@@ -29783,7 +29950,7 @@ function readEntries(text, withBody, line) {
 }
 function parseNumber(text, what, line) {
   const t = text.trim();
-  if (!NUMBER4.test(t))
+  if (!NUMBER3.test(t))
     fail2(`${what} must be a number, found "${t}"`, line);
   return Number(t);
 }
@@ -29805,19 +29972,16 @@ function readValues(entry, line) {
     fail2(`curve "${entry.id}" mixes plain and "axis: value" entries`, line);
   return { id: entry.id, label: entry.label ?? entry.id, positional, keyed, line };
 }
-function readThemeVariables(config) {
-  const vars = configSection(config, "themeVariables");
-  if (vars === undefined)
-    return { filled: true };
+function readThemeVariables(src, config) {
+  const vars = themeVariables(src, config);
   const colors = [];
   for (const [key, value] of Object.entries(vars)) {
     const m = /^cScale(\d+)$/u.exec(key);
-    if (m === null || typeof value !== "string" || !/^#[0-9a-f]{3}(?:[0-9a-f]{3})?$/iu.test(value.trim()))
-      continue;
-    colors[Number(m[1])] = nearestSeries(value.trim());
+    const colour = m === null || typeof value !== "string" ? undefined : canonicalColour(value);
+    if (m !== null && colour !== undefined)
+      colors[Number(m[1])] = nearestSeries(colour.slice(0, 7));
   }
-  const opacity = configSection(vars, "radar")?.["curveOpacity"];
-  return { ...colors.length > 0 ? { colors } : {}, filled: opacity !== 0 };
+  return { ...colors.length > 0 ? { colors } : {}, filled: vars["radar.curveOpacity"] !== 0 };
 }
 function parseRadar(src, heading, config) {
   const rows = src.split(/\r?\n/);
@@ -29926,7 +30090,7 @@ function parseRadar(src, heading, config) {
   });
   return {
     ...out,
-    ...readThemeVariables(config),
+    ...readThemeVariables(src, config),
     ...title === undefined ? {} : { title },
     axes,
     curves,
@@ -30205,7 +30369,7 @@ var requirementFrontEnd = {
     const summary = `Requirement diagram: ${requirements} requirements, ${model.nodes.length - requirements} elements, ${model.relations.length} relations`;
     const title = svgOpts.title ?? model.accTitle ?? opts.heading ?? summary;
     const laid = layout(requirementGraph(model, ruler), ruler, layoutOptionsOf({ maxWidth, quality }));
-    return renderSvg(laid, { title, ...opts.heading === undefined ? {} : { drawTitle: opts.heading } });
+    return renderSvg(laid, { ...coloursOf(opts), title, ...opts.heading === undefined ? {} : { drawTitle: opts.heading } });
   },
   textLines(src, maxWidth, opts) {
     const ruler = cellRuler();
@@ -30562,7 +30726,7 @@ function layoutSankey(map, ruler) {
 
 // src/sankey/parse.ts
 var HEADERS2 = new Set(["sankey-beta", "sankey"]);
-var NUMBER5 = /^(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?$/u;
+var NUMBER4 = /^(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?$/u;
 function readSankeyConfig(config) {
   const section = configSection(config, "sankey");
   if (section === undefined)
@@ -30699,7 +30863,7 @@ function parseSankey(src, heading, config) {
     const [from = "", to = "", amount = ""] = fields;
     if (from === "" || to === "")
       fail2("A row needs a source and a target name.", lineNo, "name");
-    if (!NUMBER5.test(amount))
+    if (!NUMBER4.test(amount))
       fail2(`"${amount}" is not a number; the third field is the value.`, lineNo, "value");
     const value = Number(amount);
     if (value <= 0)
@@ -33899,7 +34063,7 @@ registerFrontEnd({
   svg(src, opts) {
     const { layout: laid, title } = drawn3(src, pixelRuler(), opts);
     const name = opts.title ?? title ?? opts.heading;
-    return renderSvg(laid, { ...opts.node === undefined ? {} : { node: opts.node }, ...name === undefined ? {} : { title: name }, ...opts.heading === undefined ? {} : { drawTitle: opts.heading } });
+    return renderSvg(laid, { ...coloursOf(opts), ...opts.node === undefined ? {} : { node: opts.node }, ...name === undefined ? {} : { title: name }, ...opts.heading === undefined ? {} : { drawTitle: opts.heading } });
   },
   textLines(src, maxWidth, opts) {
     return titledLines(renderTextLayout(drawn3(src, cellRuler(), { ...opts, ...maxWidth === undefined ? {} : { maxWidth } }).layout), opts.heading, maxWidth);
@@ -35003,7 +35167,7 @@ ${row}`;
       continue;
     }
     const st = { text: trimmed, line: n + 1 };
-    if (open(trimmed))
+    if (open(trimmed) && !STYLE_LINE.test(trimmed))
       pending = st;
     else
       items.push(st);
@@ -35154,7 +35318,8 @@ function operatorOf(token) {
   return { end: "none", dashes };
 }
 var RIGHT = String.raw`(-{2,}>|-{2,}o|-{2,}x|-{2,})`;
-var PLAIN2 = new RegExp(String.raw`^(${ID7})\s+(?:(${ID7})@)?(<-{2,}|-{2,}>|-{2,}\|>|-{2,}o|o-{2,}|-{2,}x|x-{2,}|-{2,})\s+(${ID7})$`);
+var STYLE_LINE = /^(classDef|class|style)\s/;
+var PLAIN3 = new RegExp(String.raw`^(${ID7})\s+(?:(${ID7})@)?(<-{2,}|-{2,}>|-{2,}\|>|-{2,}o|o-{2,}|-{2,}x|x-{2,}|-{2,})\s+(${ID7})$`);
 var LABELLED = new RegExp(String.raw`^(${ID7})\s+(?:(${ID7})@)?(<--|--|o--|x--)\s+("[\s\S]*?"|[^"]+?)\s+${RIGHT}\s+(${ID7})$`);
 var INCLUDE = new RegExp(String.raw`^(${ID7})\s+(?:(${ID7})@)?\.\.>\s*:\s*(include|extend)\s+(${ID7})$`);
 function parseUsecase(src) {
@@ -35236,7 +35401,7 @@ function parseUsecase(src) {
         inside = undefined;
       } else if (word === "actor" && /^actor\s/.test(text))
         addElement("actor", text.slice(5), line, inside);
-      else if (/^(systemBoundary|note|json|direction|class|classDef|style)\b/.test(text) || PLAIN2.test(text) || INCLUDE.test(text)) {
+      else if (/^(systemBoundary|note|json|direction|class|classDef|style)\b/.test(text) || PLAIN3.test(text) || INCLUDE.test(text)) {
         fail5("A system boundary holds only actor and use case declarations", line);
       } else
         addElement("usecase", text, line, inside);
@@ -35250,7 +35415,7 @@ function parseUsecase(src) {
         fail5("direction takes TD, TB, BT, LR or RL", line);
       direction = d === "LR" || d === "RL" ? "LR" : "TD";
       mirror = d === "RL" || d === "BT" ? d : undefined;
-    } else if (/^(classDef|class|style)\s/.test(text)) {
+    } else if (STYLE_LINE.test(text)) {
       if (!readStyleStatement(styles, text, line, { classStatement: true }))
         ignored.push(word);
     } else if (/^systemBoundary\s/.test(text)) {
@@ -35320,7 +35485,7 @@ function parseUsecase(src) {
         fail5(`"${id}" is not declared`, line);
     } else {
       const inc = INCLUDE.exec(text);
-      const plain = PLAIN2.exec(text);
+      const plain = PLAIN3.exec(text);
       const lab = plain ? null : LABELLED.exec(text);
       if (inc || plain || lab) {
         let from;
@@ -35709,6 +35874,19 @@ function besideUseCases(column) {
 // src/treemap/model.ts
 var styleKey = (n) => String(n.line);
 var isLeaf = (n) => n.value !== undefined;
+function fillKeysOf(map) {
+  const found = new Map;
+  const walk = (nodes, inherited) => {
+    for (const n of nodes) {
+      const key = paintOf(map.styles, styleKey(n))?.fill === undefined ? inherited : styleKey(n);
+      if (key !== undefined)
+        found.set(n, key);
+      walk(n.children, key);
+    }
+  };
+  walk(map.roots, undefined);
+  return found;
+}
 function paintsOf(map) {
   const found = new Map;
   const walk = (nodes, inherited) => {
@@ -35823,7 +36001,8 @@ function widthFor(items, k, height) {
   }
   return (lo + hi) / 2;
 }
-function layoutTreemap(map, ruler) {
+function layoutTreemap(map, ruler, colours = {}) {
+  const palette = map.styles === undefined ? undefined : paletteOf(colours.preset, colours.colours);
   const fmt = makeFormatter(map.valueFormat);
   const root = map.roots.length === 1 && !isLeaf(map.roots[0]) ? map.roots[0] : undefined;
   const tops = (root === undefined ? map.roots : root.children).map((n, i) => build4(n, i % SERIES7 + 1));
@@ -35909,7 +36088,7 @@ function layoutTreemap(map, ruler) {
       data: { label: t.label, value: t.valueText, ...t.cls === undefined ? {} : { class: t.cls } },
       ...t.paint === undefined ? {} : { paint: t.paint }
     });
-    const onTile = t.paint === undefined ? {} : { paint: textPaint(t.paint) };
+    const onTile = t.paint === undefined ? {} : { paint: textPaint(t.paint, palette) };
     if (t.nameShown !== undefined) {
       items.push({ kind: "text", x: t.x + TILE_PAD, y: t.y + NAME_BASE, text: t.nameShown, anchor: "start", role: ["name"], baseline: "alphabetic", ...onTile });
     }
@@ -35918,7 +36097,14 @@ function layoutTreemap(map, ruler) {
     }
   }
   const label = map.accTitle ?? (map.title !== undefined ? `Treemap: ${map.title}` : root !== undefined ? `Treemap: ${root.label}` : `Treemap: ${tiles.length} leaves`);
-  return { scene: { width, height, title: label, items }, tiles, groups, areaError, ...map.styles === undefined ? {} : { styles: map.styles } };
+  const fillKeys = fillKeysOf(map);
+  const filled = raw.tiles.flatMap((t, i) => {
+    const tile = tiles[i];
+    const key = fillKeys.get(t.node.node);
+    return tile?.paint === undefined || key === undefined || tile.nameShown === undefined && tile.valueShown === undefined ? [] : [{ id: key, paint: tile.paint }];
+  });
+  const styles = withFillNotes(map.styles, filled, palette);
+  return { scene: { width, height, title: label, items }, tiles, groups, areaError, ...styles === undefined ? {} : { styles } };
 }
 
 // src/treemap/parse.ts
@@ -36100,7 +36286,7 @@ registerFrontEnd({
   name: "treemap",
   headers: ["treemap-beta", "treemap"],
   svg(src, opts) {
-    const layout = layoutTreemap(read4(src, opts), pixelRuler());
+    const layout = layoutTreemap(read4(src, opts), pixelRuler(), coloursOf(opts));
     return renderThemedScene(layout.scene, opts.title === undefined ? {} : { title: opts.title });
   },
   textLines(src, maxWidth, opts) {
@@ -36111,7 +36297,7 @@ registerFrontEnd({
   },
   json(src, mode, opts) {
     const treemap = read4(src, opts);
-    return { treemap, ...layoutTreemap(treemap, mode === "text" ? cellRuler() : pixelRuler()) };
+    return { treemap, ...layoutTreemap(treemap, mode === "text" ? cellRuler() : pixelRuler(), coloursOf(opts)) };
   }
 });
 
@@ -36432,16 +36618,18 @@ function placeBlock(block, ruler, notes) {
   const w = Math.max(...placed.map((p) => p.w));
   return { rows: placed, label: { key: block.key, x: Math.round(x), y: Math.round(y), w, h, lines: rows.map((r) => r.text), fits } };
 }
-function wordsOn(paint) {
+function wordsOn(paint, palette) {
   if (paint === undefined)
     return;
   const fill = paint.fill === undefined || paint.fill === "none" ? undefined : readColour(paint.fill);
   if (fill === undefined)
-    return textPaint(paint);
-  const thin = { ...fill, a: fill.a * Number(SCENE_THEME.metrics["overlap"]) };
-  return textPaint({ ...paint, fill: `rgba(${thin.r},${thin.g},${thin.b},${thin.a})` });
+    return textPaint(paint, palette, SET_TEXTS);
+  return textPaint({ ...paint, fill: colourText({ ...fill, a: fill.a * THIN }) }, palette, SET_TEXTS);
 }
-function layoutVenn(venn, ruler) {
+var SET_TEXTS = [{ name: "fg" }, { name: "muted" }];
+var THIN = Number(SCENE_THEME.metrics["overlap"]);
+function layoutVenn(venn, ruler, colours = {}) {
+  const palette = venn.styles === undefined ? undefined : paletteOf(colours.preset, colours.colours);
   const geo = arrange2(venn);
   const { circles } = geo;
   const notes = [...geo.notes];
@@ -36451,7 +36639,7 @@ function layoutVenn(venn, ruler) {
   const blocks = [];
   for (const set of venn.sets) {
     const me = circleOf(set.id);
-    const onSet = wordsOn(paintOf(venn.styles, `set:${set.id}`));
+    const onSet = wordsOn(paintOf(venn.styles, `set:${set.id}`), palette);
     const rows = [
       { text: set.label, role: ["name"], font: "title", ...painted(onSet) },
       ...set.texts.map((t) => ({ text: t.label, role: ["sub"], font: "line", ...textOf(t.id, onSet) }))
@@ -36516,7 +36704,9 @@ function layoutVenn(venn, ruler) {
     }
   }
   const name = venn.accTitle ?? (venn.title === undefined ? `Venn diagram: ${venn.sets.length} sets` : `Venn diagram: ${venn.title}`);
-  return { scene: { width, height, title: name, items }, circles: placedCircles, labels, approximate: geo.approximate, notes, ...venn.styles === undefined ? {} : { styles: venn.styles } };
+  const filled = venn.sets.flatMap((s) => paintOf(venn.styles, `set:${s.id}`) === undefined ? [] : [{ id: `set:${s.id}`, paint: paintOf(venn.styles, `set:${s.id}`), own: SET_TEXTS }]);
+  const styles = withFillNotes(venn.styles, filled, palette, THIN);
+  return { scene: { width, height, title: name, items }, circles: placedCircles, labels, approximate: geo.approximate, notes, ...styles === undefined ? {} : { styles } };
 }
 
 // src/venn/parse.ts
@@ -36527,7 +36717,7 @@ var SET = new RegExp(String.raw`^set\s+(${ID8})${LABEL}${SIZE}\s*$`, "u");
 var UNION = new RegExp(String.raw`^union\s+((?:${ID8})(?:\s*,\s*(?:${ID8}))+)${LABEL}${SIZE}\s*$`, "u");
 var TEXT = new RegExp(String.raw`^text\s+(${ID8})${LABEL}\s*$`, "u");
 var STYLE2 = new RegExp(String.raw`^style\s+((?:${ID8})(?:\s*,\s*(?:${ID8}))*)\s+(.+)$`, "u");
-var NUMBER6 = /^\d+(?:\.\d+)?$/u;
+var NUMBER5 = /^\d+(?:\.\d+)?$/u;
 var unquote8 = (id) => id.startsWith('"') ? id.slice(1, -1) : id;
 function splitIds(list) {
   return [...list.matchAll(new RegExp(ID8, "gu"))].map((m) => unquote8(m[0]));
@@ -36535,7 +36725,7 @@ function splitIds(list) {
 function sizeOf3(raw, line) {
   if (raw === undefined)
     return {};
-  if (!NUMBER6.test(raw))
+  if (!NUMBER5.test(raw))
     fail2(`"${raw}" is not a size; a size is a number greater than zero.`, line, "value");
   const size = Number(raw);
   if (size <= 0)
@@ -36625,6 +36815,7 @@ function parseVenn(src, heading) {
   if (sets.length === 0)
     fail2("A Venn diagram needs at least one set.", rows.length, "empty");
   const painted = {};
+  const fillLines = {};
   const notes = [];
   for (const { ids, props, line } of styleLines) {
     for (const id of ids) {
@@ -36645,8 +36836,10 @@ function parseVenn(src, heading) {
     for (const text of taken.dropped)
       notes.push({ line, text });
     painted[key] = { ...painted[key] ?? {}, ...taken.paint };
+    if (taken.paint.fill !== undefined)
+      fillLines[key] = { fill: line };
   }
-  const styles = styleLines.length === 0 ? undefined : { nodes: Object.fromEntries(Object.entries(painted).filter(([, p]) => Object.keys(p).length > 0)), edges: {}, notes: orderedNotes(notes) };
+  const styles = styleLines.length === 0 ? undefined : { nodes: Object.fromEntries(Object.entries(painted).filter(([, p]) => Object.keys(p).length > 0)), edges: {}, notes: orderedNotes(notes), ...Object.keys(fillLines).length === 0 ? {} : { lines: fillLines } };
   const finalTitle = title ?? (heading !== undefined && heading !== "" ? heading : undefined);
   return { ...finalTitle === undefined ? {} : { title: finalTitle }, ...acc.title === undefined || acc.title === "" ? {} : { accTitle: acc.title }, sets, unions, ...styles === undefined ? {} : { styles } };
 }
@@ -36684,7 +36877,7 @@ var vennFrontEnd = {
   name: "venn",
   headers: ["venn-beta"],
   svg(src, opts) {
-    const layout = layoutVenn(parseVenn(src, opts.heading), pixelRuler());
+    const layout = layoutVenn(parseVenn(src, opts.heading), pixelRuler(), coloursOf(opts));
     return renderThemedScene(layout.scene, opts.title === undefined ? {} : { title: opts.title });
   },
   textLines(src, maxWidth, opts) {
@@ -36695,7 +36888,7 @@ var vennFrontEnd = {
   },
   json(src, mode, opts) {
     const venn = parseVenn(src, opts.heading);
-    return { venn, ...layoutVenn(venn, mode === "text" ? cellRuler() : pixelRuler()) };
+    return { venn, ...layoutVenn(venn, mode === "text" ? cellRuler() : pixelRuler(), coloursOf(opts)) };
   }
 };
 registerFrontEnd(vennFrontEnd);
@@ -37053,7 +37246,7 @@ registerFrontEnd({
     const { layout: laid, title, shown } = draw(src, "svg", opts.maxWidth);
     const heading = shown === undefined || shown === "" ? opts.heading : shown;
     const name = opts.title ?? title ?? opts.heading;
-    return renderSvg(laid, { ...name === undefined ? {} : { title: name }, ...heading === undefined ? {} : { drawTitle: heading } });
+    return renderSvg(laid, { ...coloursOf(opts), ...name === undefined ? {} : { title: name }, ...heading === undefined ? {} : { drawTitle: heading } });
   },
   textLines(src, maxWidth, opts) {
     const { layout: laid, shown } = draw(src, "text", maxWidth);
@@ -38263,9 +38456,9 @@ function layoutXychart(chart, ruler) {
 }
 
 // src/xychart/parse.ts
-var NUMBER7 = String.raw`[+-]?(?:\d+\.?\d*|\.\d+)`;
-var RANGE = new RegExp(String.raw`^(${NUMBER7})\s*-->\s*(${NUMBER7})$`);
-var VALUE = new RegExp(String.raw`^(${NUMBER7})\s*(?:"([^"]*)")?$`);
+var NUMBER6 = String.raw`[+-]?(?:\d+\.?\d*|\.\d+)`;
+var RANGE = new RegExp(String.raw`^(${NUMBER6})\s*-->\s*(${NUMBER6})$`);
+var VALUE = new RegExp(String.raw`^(${NUMBER6})\s*(?:"([^"]*)")?$`);
 var HEADER2 = /^(xychart-beta|xychart)(?:\s+(horizontal|vertical))?$/;
 function stripComment9(row) {
   let quoted = false;
@@ -39712,12 +39905,15 @@ function terminalLayout(src, req) {
   return { ...laid, diagnostics: [...laid.diagnostics.filter((d) => d.kind !== "crossing"), ...crossings2(shown)] };
 }
 function checkReport(src, req, terminal = false) {
-  const laid = (terminal ? terminalLayout(src, req) : undefined) ?? selectFrontEnd(src).json(src, "svg", layoutOptions4(req));
+  const cells = terminal ? terminalLayout(src, req) : undefined;
+  const laid = cells ?? selectFrontEnd(src).json(src, "svg", layoutOptions4(req));
   const lines = "edges" in laid && "diagnostics" in laid ? graphReport(laid, src) : ("messages" in laid) ? sequenceCheckLines(laid) : ["no checks for this kind of diagram"];
   const notes = "notes" in laid && Array.isArray(laid.notes) ? laid.notes.filter((n) => typeof n === "string").map((n) => `note: ${n}`) : [];
   const carrier = "layout" in laid && typeof laid.layout === "object" && laid.layout !== null ? laid.layout : laid;
   const own = "styles" in carrier && carrier.styles !== undefined ? carrier.styles.notes ?? [] : [];
-  const styles = styleDetails([...themeColours(src, selectFrontEnd(src).name).notes, ...own]);
+  const theme = themeColours(src, selectFrontEnd(src).name);
+  const read = cells === undefined && "nodes" in carrier && "edges" in carrier ? paintNotes(carrier, { ...req.preset === undefined ? {} : { preset: req.preset }, colours: theme.colours }) : [];
+  const styles = styleDetails([...theme.notes, ...orderedNotes([...own, ...read])]);
   return `${[...lines, ...styles, ...notes].join(`
 `)}
 `;

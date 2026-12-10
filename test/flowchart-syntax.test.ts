@@ -372,8 +372,8 @@ describe('classes and styles', () => {
     expect(g.edges).toHaveLength(3);
     expect(g.ignored).toBeUndefined();
     // A direct style wins over a class; a class without a `classDef` is named with its line.
-    expect(g.styles?.nodes).toEqual({ A: { fill: '#fff' }, B: { fill: '#f96' } });
-    expect(g.styles?.edges).toEqual({ 0: { stroke: 'red' } });
+    expect(g.styles?.nodes).toEqual({ A: { fill: '#ffffff' }, B: { fill: '#ff9966' } });
+    expect(g.styles?.edges).toEqual({ 0: { stroke: '#ff0000' } });
     expect(g.styles?.notes).toEqual([
       { line: 7, text: "class 'foo' is not defined" },
       { line: 7, text: "class 'bar' is not defined" },

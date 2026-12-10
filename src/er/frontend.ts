@@ -3,7 +3,7 @@ import { layoutOptionsOf } from '../layout/options.ts';
 import { cellWidth, cellRuler, pixelRuler } from '../metrics.ts';
 import { registerFrontEnd } from '../registry.ts';
 import type { RenderOptions, TextOptions } from '../registry.ts';
-import { renderSvg } from '../render/svg.ts';
+import { coloursOf, renderSvg } from '../render/svg.ts';
 import { renderTextLayout, renderTextLayoutSpans } from '../render/text.ts';
 import type { Graph, Layout } from '../types.ts';
 import { parseEr } from './parse.ts';
@@ -46,7 +46,7 @@ registerFrontEnd({
   headers: ['erDiagram'],
   svg(src, opts) {
     const { title, ...laid } = pixels(src, opts);
-    return renderSvg(laid, { title, legend: false, ...(opts.heading === undefined ? {} : { drawTitle: opts.heading }) });
+    return renderSvg(laid, { ...coloursOf(opts), title, legend: false, ...(opts.heading === undefined ? {} : { drawTitle: opts.heading }) });
   },
   textLines(src, maxWidth, opts) {
     return titledLines(terminal(src, maxWidth, opts).lines, opts.heading, maxWidth);

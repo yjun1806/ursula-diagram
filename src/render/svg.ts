@@ -4,14 +4,16 @@ import { ACTOR_H, ACTOR_NAME_GAP, COMPARTMENT_INSET, columnStarts, faceLineHeigh
 import type { LegendKind } from '../sequence/model.ts';
 import { asymPoints, diamondPoints, hexagonPoints, leanLeftPoints, parallelogramPoints, reachRoundedCorner, RING_GAP, roundedPolygonPath, trapBottomPoints, trapTopPoints, trimToOutline } from './shapes.ts';
 import { fillColors, withPreset } from './colors.ts';
-import type { PresetName } from './colors.ts';
+import type { ColorTable, PresetName } from './colors.ts';
 import { SCENE_THEME } from './scene-theme.ts';
 import { TITLE_CENTRE, TITLE_ROW, widthWithTitle } from '../front/title.ts';
 import { ARROW_TRIM, flowMarker, flowRules, recordRules, THEME } from './theme.ts';
 import { RELATION_MARKS } from '../edge-ends.ts';
 import { HEAD_BAND } from './head-band.ts';
-import type { Compartment, EdgeEnd, EdgeStyle, EndLabel, Layout, LayoutCluster, LayoutEdge, LayoutLane, LayoutNode, Legend, Paint, Point } from '../types.ts';
-import { markPaint, ON_BAND, painted } from './paint.ts';
+import type { Compartment, EdgeEnd, EdgeStyle, EndLabel, Layout, LayoutCluster, LayoutEdge, LayoutLane, LayoutNode, Legend, Paint, Point, StyleNote } from '../types.ts';
+import { bandNote, fillNote, markPaint, ON_BAND, painted } from './paint.ts';
+import { paletteOf } from '../style/colour.ts';
+import type { OwnText } from '../style/colour.ts';
 import { paintOf } from '../style/book.ts';
 import { CLUSTER_NAME_INSET } from '../layout/clusters.ts';
 
@@ -33,6 +35,16 @@ export interface SvgOptions {
   drawTitle?: string;
   /** A colour preset (`monochrome`, `blueprint`): the value every colour variable falls back to. CSS variables still win. */
   preset?: PresetName;
+  /**
+   * The colours the diagram sets for itself with its theme variables, by name (`surface`). A front end hands them on
+   * from the registry: the text on a styled box is chosen against them.
+   */
+  colours?: Readonly<Record<string, string>>;
+}
+
+/** The options of `opts` that say which colours a drawing has. */
+export function coloursOf(opts: SvgOptions): Pick<SvgOptions, 'preset' | 'colours'> {
+  return { ...(opts.preset === undefined ? {} : { preset: opts.preset }), ...(opts.colours === undefined ? {} : { colours: opts.colours }) };
 }
 
 const TITLE_LINE = 18;
@@ -625,6 +637,57 @@ function headBandSvg(node: LayoutNode, radius: number, height: number, border = 
 }
 
 /** The rules and texts of a box divided into compartments; the box is as tall as they are. */
+/** Whether a box of compartments has a band across its head that is not the band of a face: the name stands on it. */
+function hasHeadBand(node: LayoutNode): boolean {
+  const cells = node.compartments ?? [];
+  return node.shape !== 'cylinder' && cells.length > 1 && !cells.some((c) => c.face === true);
+}
+
+/** Whether a text of the box stands on a band, which keeps its colour under the fill of a style. */
+function hasBandText(node: LayoutNode): boolean {
+  return hasCompartments(node) && node.shape !== 'cylinder' && (hasHeadBand(node) || (node.compartments ?? []).some((c) => c.face === true && c.lines.length > 0));
+}
+
+const FG: OwnText = { name: 'fg' };
+const MUTED: OwnText = { name: 'muted' };
+const ON_ACCENT: OwnText = { name: 'on-accent' };
+
+/**
+ * The colours the style sheet gives the texts of a box, by name: what its texts have when a style gives them none.
+ * A start box writes on its accent face and a decision draws its second lines thin; a second line, a tag and a line
+ * of a compartment may be the second text colour.
+ */
+function ownTexts(node: LayoutNode, role: string | undefined): OwnText[] {
+  const second = node.lines.length > 0;
+  const cells = hasCompartments(node) || node.shape === 'actor' || node.shape === 'note' ? [FG, MUTED] : [];
+  if (role === 'start') return [ON_ACCENT, ...(second ? [{ ...ON_ACCENT, opacity: 0.8 }] : []), ...cells];
+  if (role === 'decision') return [FG, ...(second ? [{ ...FG, opacity: 0.8 }] : []), ...cells];
+  return [FG, ...(second ? [MUTED] : []), ...cells];
+}
+
+/** The colours of the name of a boundary or a subgraph, which a drawing writes in either text colour. */
+const ZONE_TEXTS: readonly OwnText[] = [FG, MUTED];
+
+/**
+ * What the check says of the text colours of a styled drawing in the colours `opts` gives it: a text on a fill that
+ * lets the page show and may be hard to read, and a `color` that the name on a head band does not take.
+ */
+export function paintNotes(layout: Layout, opts: Pick<SvgOptions, 'preset' | 'colours'> = {}): StyleNote[] {
+  const styles = layout.styles;
+  if (styles === undefined) return [];
+  const palette = paletteOf(opts.preset, opts.colours);
+  const byId = new Map(layout.nodes.map((n) => [n.id, n] as const));
+  const roles = rolesOf(layout);
+  const zones = new Set((layout.clusters ?? []).map((c) => c.id));
+  return Object.entries(styles.nodes).flatMap(([id, paint]) => {
+    const lines = styles.lines?.[id] ?? {};
+    const node = byId.get(id);
+    const onFill = fillNote(paint, palette, 1, node === undefined ? (zones.has(id) ? ZONE_TEXTS : undefined) : ownTexts(node, roles.get(id)));
+    const onBand = node !== undefined && hasBandText(node) ? bandNote(paint, palette) : undefined;
+    return [...(onFill === undefined ? [] : [{ line: lines.fill ?? 1, text: onFill }]), ...(onBand === undefined ? [] : [{ line: lines.color ?? 1, text: onBand }])];
+  });
+}
+
 function compartmentsSvg(node: LayoutNode, style?: Paint): string {
   const styled = style !== undefined;
   // The band stops at the inner edge of the outline, however wide the source draws it.
@@ -642,8 +705,7 @@ function compartmentsSvg(node: LayoutNode, style?: Paint): string {
   // The band follows the corners of the outline, rounded further on a rounded box.
   const bandRadius = node.shape === 'round' ? Math.min(THEME.boxRadius + 8, node.h / 2) : THEME.boxRadius;
   const banded = !cylinder;
-  const hasFace = cells.some((c) => c.face === true);
-  const headBand = banded && !hasFace && cells.length > 1;
+  const headBand = hasHeadBand(node);
   if (headBand) parts.push(headBandSvg(node, bandRadius, heights[0] ?? 0, border));
   // In a styled box, a text on a band is marked: the band keeps its colour, so the text keeps the one that reads on it.
   const mark = (i: number, k: number, cell: Compartment): string => (styled && ((headBand && i === 0) || (banded && cell.face === true && k === 0)) ? ON_BAND : '');
@@ -684,7 +746,7 @@ function compartmentsSvg(node: LayoutNode, style?: Paint): string {
   return parts.join('');
 }
 
-function nodeSvg(node: LayoutNode, hook: NodeHook | undefined, paint: Roles, style?: Paint): string {
+function nodeSvg(node: LayoutNode, hook: NodeHook | undefined, paint: Roles, style?: Paint, palette?: ColorTable): string {
   const extra = hook?.(node) ?? {};
   const attrs = Object.entries(extra.attrs ?? {})
     .map(([k, v]) => ` ${k.replace(/[^A-Za-z0-9:_-]/g, '')}="${escapeXml(v)}"`)
@@ -715,7 +777,7 @@ function nodeSvg(node: LayoutNode, hook: NodeHook | undefined, paint: Roles, sty
           : texts.join(''));
   return (
     `<g class="${escapeXml(className)}" data-node="${escapeXml(node.id)}"${attrs}${role === undefined ? '' : ` data-role="${role}"`}>` +
-    painted(body, style) +
+    painted(body, style, palette, ownTexts(node, role)) +
     (extra.extra ?? '') +
     '</g>'
   );
@@ -769,6 +831,8 @@ function drawSvg(input: Layout, opts: SvgOptions): string {
   const h = num(layout.height + rowH);
   const ends = extraEnds(layout, paint);
   const styles = layout.styles;
+  // The colours a text on a styled box is chosen against: those of the preset and of the diagram's own theme variables.
+  const palette = styles === undefined ? undefined : paletteOf(opts.preset, opts.colours);
   const styleOf = (id: string): Paint | undefined => paintOf(styles, id);
   const lineStyle = (i: number): Paint | undefined => (styles !== undefined && Object.hasOwn(styles.edges, i) ? styles.edges[i] : undefined);
   // A styled line has marks in its own colour: a copy of each marker it ends in, by colour.
@@ -795,10 +859,10 @@ function drawSvg(input: Layout, opts: SvgOptions): string {
     `<style>${styleSheet([...flowRules(FONT), ...clusterRules(layout.clusters ?? []), ...ends.rules, ...(usesRecords(layout) ? recordRules() : []), ...faceRules(layout), ...thickRules(layout), ...(heading === undefined ? [] : ['.ursula-title{fill:$fg;font-size:15px;font-weight:600}'])])}</style>`,
     `<defs>${baseMarkers.join('')}${[...tinted.values()].join('')}</defs>`,
     ...(heading === undefined ? [] : [`<text class="ursula-title ursula-diagram-title" x="${num(margin)}" y="${num(TITLE_CENTRE)}" dominant-baseline="central">${escapeXml(heading)}</text>`, `<g transform="translate(0 ${rowH})">`]),
-    ...layout.lanes.map((lane) => painted(laneSvg(lane, tintedLane(lane), layout.laneAxis === 'along' && (layout.direction === 'LR' || layout.direction === 'RL')), styleOf(lane.id))),
-    ...(layout.clusters ?? []).map((c) => painted(clusterSvg(c), styleOf(c.id))),
+    ...layout.lanes.map((lane) => painted(laneSvg(lane, tintedLane(lane), layout.laneAxis === 'along' && (layout.direction === 'LR' || layout.direction === 'RL')), styleOf(lane.id), palette)),
+    ...(layout.clusters ?? []).map((c) => painted(clusterSvg(c), styleOf(c.id), palette, ZONE_TEXTS)),
     ...((hops) => layout.edges.map((e, i) => painted(edgeSvg(e, byId, paint, hops[i], tintOfLine(i)), lineStyle(i))))(hopsOf(layout.edges)),
-    ...layout.nodes.map((n) => nodeSvg(n, opts.node, paint, styleOf(n.id))),
+    ...layout.nodes.map((n) => nodeSvg(n, opts.node, paint, styleOf(n.id), palette)),
     portRings(layout, byId),
     ...(layout.clusters ?? []).map((c) => painted(knockoutSvg(c), styleOf(c.id))),
     ...layout.edges.map((e, i) => painted(labelSvg(e, paint, tintUnder(e, layout.clusters ?? [])), labelStyle(lineStyle(i)))),
