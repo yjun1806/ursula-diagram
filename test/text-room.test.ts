@@ -83,6 +83,8 @@ describe('the rows a terminal drawing opens for its bands and arrowheads', () =>
       '     │           ▲ ▲ ▲        ││ ▲',
       '     └───────────┘ └─┼────────┘│ │',
       '                     └─────────┘ │',
+      // A blank row between the line and the box under it, which it does not join.
+      '                                 │',
       '                            ╭─────────╮',
       '                            │  Gamma  │',
       '                            ╰─────────╯',

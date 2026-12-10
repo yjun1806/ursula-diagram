@@ -362,7 +362,7 @@ interface Asked {
  * Opens the rows a drawing lacks; what cannot be opened is left as it is. Rows that go in where no box stands go in
  * straight across, all that one look at the drawing finds; the others go in one at a time along a seam.
  */
-function opened(given: Layout, asked: Asked): { layout: Layout; fixed: Rect[] } {
+function opened(given: Layout, asked: Asked, only?: Lack): { layout: Layout; fixed: Rect[] } {
   let l = given;
   let { fixed, bars } = asked;
   const left = new Set<string>();
@@ -373,17 +373,17 @@ function opened(given: Layout, asked: Asked): { layout: Layout; fixed: Rect[] } 
     l = keep === undefined ? done.layout : { ...done.layout, height: Math.max(l.height, keep) };
     [fixed, bars] = [down(fixed, 0), down(bars, fixed.length)];
   };
-  for (let turn = 0, most = 6 * given.nodes.length + 24; turn < most; turn++) {
+  for (let turn = 0, most = only === undefined ? 6 * given.nodes.length + 24 : 1; turn < most; turn++) {
     const rules = new Set(bars.map((r) => Math.round(r.y)));
     const texts = [...textsOf(l, asked.names), ...fixed, ...(bars.length > 0 ? namesOverLines(l) : [])];
     const lacking = (joins: boolean): Lack[] => rowsLacking(l, rules, texts, joins, asked.least).filter((lack) => !left.has(key(lack)));
     // The rows the marks ask for go in first: a straight line between two boxes often has its cells by then.
-    const marks = lacking(false);
+    const marks = only !== undefined ? [only] : lacking(false);
     const lacks = marks.length > 0 ? marks : lacking(true);
     if (lacks.length === 0) break;
     const width = Math.max(1, Math.ceil(l.width));
     const through = (row: number): boolean => [...l.nodes, ...texts].some((r) => Math.round(r.y) < row && row < Math.round(r.y) + Math.round(r.h));
-    const straight = asked.reach === undefined ? lacks.filter((lack) => !through(lack.row)) : [];
+    const straight = asked.reach === undefined && only === undefined ? lacks.filter((lack) => !through(lack.row)) : [];
     if (straight.length > 0) {
       // From the last row up, so that the rows above keep their numbers.
       for (const lack of [...straight].reverse()) put(new Int32Array(width).fill(lack.row), lack.rows, undefined);
@@ -420,11 +420,24 @@ const rulesOf = (l: Layout): Rect[] => (ruled(l) ? l.lanes.filter((lane) => lane
  * The rows go in along a seam that leaves every box as tall as it was where it can.
  */
 export function openTextRows(l: Layout): Layout {
+  return rowsOpened(l, true);
+}
+
+/**
+ * Terminal drawings: one blank row put in before `row`, in the columns `from` to `to` at the least, along a seam that
+ * runs through no text and, unless `grow`, through no box; a box it runs through grows a row taller. The drawing as it
+ * is when there is no such seam.
+ */
+export function openRowBefore(l: Layout, row: number, from: number, to: number, grow = false): Layout {
+  return rowsOpened(l, grow, { row, rows: 1, spans: [[from, to]] });
+}
+
+function rowsOpened(l: Layout, grow: boolean, only?: Lack): Layout {
   if (l.clusters !== undefined) return l;
   const bars = rulesOf(l);
   const items = l.legend?.items ?? [];
   const legend: Rect[] = items.length === 0 ? [] : [{ x: 0, y: Math.floor((items[0] as { y: number }).y), w: Math.max(1, Math.ceil(l.width)), h: 1 }];
-  const done = opened(l, { bars, names: bars.length === 0, fixed: legend, least: (marks) => Math.max(UPRIGHT_LEAST, marks + 1), grow: true }).layout;
+  const done = opened(l, { bars, names: bars.length === 0, fixed: legend, least: (marks) => Math.max(UPRIGHT_LEAST, marks + 1), grow }, only).layout;
   const added = done.height - l.height;
   if (added === 0 || l.legend === undefined) return done;
   return { ...done, legend: { ...l.legend, y: l.legend.y + added, base: { ...l.legend.base, height: l.legend.base.height + added }, items: l.legend.items.map((item) => ({ ...item, y: item.y + added })) } };
@@ -437,6 +450,19 @@ export function openTextRows(l: Layout): Layout {
  * up to `limit`, and where that is not enough the mark stays as it is.
  */
 export function openTextColumns(l: Layout, limit?: number): Layout {
+  return columnsOpened(l, limit);
+}
+
+/**
+ * Terminal drawings: one blank column put in before `column`, in the rows `from` to `to` at the least, along a seam
+ * that runs through no box and no text and takes the drawing no wider than `limit`; the drawing as it is when there
+ * is no such seam.
+ */
+export function openColumnBefore(l: Layout, column: number, from: number, to: number, limit?: number): Layout {
+  return columnsOpened(l, limit, { row: column, rows: 1, spans: [[from, to]] });
+}
+
+function columnsOpened(l: Layout, limit: number | undefined, only?: Lack): Layout {
   if (l.clusters !== undefined) return l;
   const flat = turned(l);
   const rules = rulesOf(l);
@@ -444,7 +470,7 @@ export function openTextColumns(l: Layout, limit?: number): Layout {
   const captions: Rect[] = items.map((item) => ({ x: Math.floor(item.y), y: Math.round(item.x), w: 1, h: Math.ceil(item.captionX) + cellWidth(item.caption) - Math.round(item.x) }));
   // A rule may be laid out longer than the drawing is wide: what is drawn of it ends with the drawing.
   const reach = Math.max(-1, ...rules.map((r) => Math.min(r.x + r.w, Math.ceil(l.width)) - 1));
-  const done = opened(flat, { bars: [], names: rules.length === 0, fixed: captions, least: (marks) => (marks === 0 ? 0 : marks + 1), grow: false, reach, most: limit === undefined || !Number.isFinite(limit) ? Number.MAX_SAFE_INTEGER : Math.floor(limit) });
+  const done = opened(flat, { bars: [], names: rules.length === 0, fixed: captions, least: (marks) => (marks === 0 ? 0 : marks + 1), grow: false, reach, most: limit === undefined || !Number.isFinite(limit) ? Number.MAX_SAFE_INTEGER : Math.floor(limit) }, only);
   if (done.layout === flat) return l;
   const back = turned(done.layout);
   // The rule of a band is as long as it was, or as much longer as the drawing grew wider.

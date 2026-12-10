@@ -24,6 +24,7 @@ planned next is on the [roadmap](https://yjun1806.github.io/ursula-diagram/roadm
 
 - A class diagram reads a generic class with a space in its type list, such as `class Registry~K, V~`. [#95](https://github.com/yjun1806/ursula-diagram/pull/95)
 - A terminal drawing counts an emoji as two cells, so a box whose label has an emoji keeps its right border in line. An emoji that is a plain symbol by default (⚠, ❤) counts one cell and two with U+FE0F after it; a flag, a keycap and an emoji joined from several count two and are never cut apart. [#89](https://github.com/yjun1806/ursula-diagram/pull/89)
+- A terminal drawing keeps a blank cell between an upright line and a box it passes, between two upright lines, and between two arrowheads into one side of a box, where it drew `╯│`, `││` or `▲▲`: a blank column goes in between the two, or the line moves a cell along the side of its box. A line that ran along the top or the bottom border of a box it does not join gets a blank row between them. The C4 examples at 80 columns and the use case examples no longer draw such pairs. A drawing stays as before where the change would break a line, cross more lines or raise any other breakage count. [#99](https://github.com/yjun1806/ursula-diagram/pull/99)
 
 ## 0.2.4 (2026-11-27)
 
