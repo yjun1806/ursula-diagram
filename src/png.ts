@@ -47,5 +47,5 @@ export async function renderPng(src: string, opts: RenderPngOptions = {}): Promi
   const svg = render(src, svgOpts);
   const chosen = pngFonts(svg, [...extraFontDirs(), ...(fontDirs ?? [])]);
   for (const warning of chosen.warnings) onWarning?.(warning);
-  return svgToPng(svg, resvg, { ...(scale === undefined ? {} : { scale }), ...(theme === undefined ? {} : { theme }), fonts: chosen.fonts });
+  return svgToPng(svg, resvg, { ...(svgOpts.preset === undefined ? {} : { preset: svgOpts.preset }), ...(scale === undefined ? {} : { scale }), ...(theme === undefined ? {} : { theme }), fonts: chosen.fonts });
 }

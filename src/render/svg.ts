@@ -3,7 +3,8 @@ import { pixelRuler } from '../metrics.ts';
 import { ACTOR_H, ACTOR_NAME_GAP, COMPARTMENT_INSET, columnStarts, faceLineHeights, FACE_PILL_GAP, compartmentHeights, CYLINDER_CAP, END_CORE, hasCompartments, lineEmphasis, NOTE_FOLD, COMPARTMENT_LINE } from '../layout/records.ts';
 import type { LegendKind } from '../sequence/model.ts';
 import { asymPoints, diamondPoints, hexagonPoints, leanLeftPoints, parallelogramPoints, reachRoundedCorner, RING_GAP, roundedPolygonPath, trapBottomPoints, trapTopPoints, trimToOutline } from './shapes.ts';
-import { fillColors } from './colors.ts';
+import { fillColors, withPreset } from './colors.ts';
+import type { PresetName } from './colors.ts';
 import { SCENE_THEME } from './scene-theme.ts';
 import { TITLE_CENTRE, TITLE_ROW, widthWithTitle } from '../front/title.ts';
 import { ARROW_TRIM, flowMarker, flowRules, recordRules, THEME } from './theme.ts';
@@ -28,6 +29,8 @@ export interface SvgOptions {
   legend?: false | Partial<Record<EdgeStyle | LegendKind, string>>;
   /** Title drawn above the drawing, left-aligned with its content; the canvas grows by one title row. Absent draws none. */
   drawTitle?: string;
+  /** A colour preset (`monochrome`, `blueprint`): the value every colour variable falls back to. CSS variables still win. */
+  preset?: PresetName;
 }
 
 const TITLE_LINE = 18;
@@ -720,7 +723,7 @@ function legendSvg(legend: Legend, margin: number): string {
   return `<g class="ursula-legend">${parts.join('')}</g>`;
 }
 
-export function renderSvg(input: Layout, opts: SvgOptions = {}): string {
+function drawSvg(input: Layout, opts: SvgOptions): string {
   const layout = opts.legend === undefined ? input : withLegend(input, pixelRuler(), opts.legend);
   const heading = opts.drawTitle === undefined || opts.drawTitle === '' ? undefined : opts.drawTitle;
   const rowH = heading === undefined ? 0 : TITLE_ROW;
@@ -761,4 +764,9 @@ export function renderSvg(input: Layout, opts: SvgOptions = {}): string {
     ...(heading === undefined ? [] : ['</g>']),
     '</svg>',
   ].join('');
+}
+
+/** A layered drawing as SVG; with `opts.preset` its colours fall back to that preset. */
+export function renderSvg(input: Layout, opts: SvgOptions = {}): string {
+  return withPreset(drawSvg(input, opts), opts.preset);
 }

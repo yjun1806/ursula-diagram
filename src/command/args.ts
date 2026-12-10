@@ -1,5 +1,7 @@
 // Reads the options of the drawing command. Every option is in OPTIONS, so the help text and its test see them all.
 import { closest } from '../errors/suggest.ts';
+import { PRESET_NAMES } from '../render/colors.ts';
+import type { PresetName } from '../render/colors.ts';
 import { MAX_SCALE, validScale } from '../render/png.ts';
 
 export const FORMATS = ['svg', 'text', 'text-svg', 'json', 'check', 'html', 'png', 'fixed'] as const;
@@ -17,6 +19,8 @@ export interface DrawRequest {
   quality?: 'fast' | 'best';
   title?: string;
   theme?: 'auto' | 'light' | 'dark';
+  /** A colour preset of svg, text-svg, html and png. */
+  preset?: PresetName;
   /** Pixels per SVG unit of png. */
   scale?: number;
   /** With a drawing format: the check report as well, on standard error. */
@@ -51,6 +55,7 @@ export const OPTIONS: readonly OptionSpec[] = [
   { name: '--color', help: 'text with ANSI colours', apply: (req) => ({ ...req, color: true }) },
   { name: '--title', value: 'TEXT', help: 'the page title of html', apply: (req, v) => ({ ...req, title: v }) },
   { name: '--theme', value: 'T', choices: ['auto', 'light', 'dark'], help: 'the starting theme of html, or the colours of png (auto is light): auto, light, dark', apply: choice('theme', ['auto', 'light', 'dark']) },
+  { name: '--preset', value: 'P', choices: PRESET_NAMES, help: `a colour preset of svg, text-svg, html and png: ${PRESET_NAMES.join(', ')}; the terminal text keeps its tones`, apply: choice('preset', PRESET_NAMES) },
   {
     name: '--scale',
     value: 'N',

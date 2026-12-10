@@ -10,6 +10,7 @@
 
 - GitHub Action(`uses: yjun1806/ursula-diagram@v0`)이 풀 리퀘스트가 바꾼 Markdown 파일의 Mermaid 블록을 그립니다. 글 오류를 파일과 줄에 표시하고, 풀 리퀘스트 댓글 하나에 터미널 그림을 싣고, 블록마다 SVG 파일 하나를 커밋할 수 있습니다. [#90](https://github.com/yjun1806/ursula-diagram/pull/90)
 - 문서 빌드 플러그인이 패키지에 들어갑니다. `ursula-diagram/markdown-it`(VitePress)과 `ursula-diagram/remark`(Docusaurus, Astro, Next.js MDX)가 사이트의 `mermaid` 코드 블록을 빌드할 때 인라인 SVG로 그립니다. 그리지 못한 블록은 파일, 줄, 오류를 담은 경고를 출력하고 코드 블록으로 남으며, `onError: 'throw'`를 주면 빌드를 멈춥니다. 옵션은 `lang`, `className`, `onError`, `maxWidth`, `legend`입니다. [#92](https://github.com/yjun1806/ursula-diagram/pull/92)
+- 색 프리셋 `monochrome`(회색만)과 `blueprint`(파란 바탕에 밝은 선)를 더합니다. 둘 다 밝은 값과 어두운 값을 갖습니다. 명령은 `--preset <이름>`, 라이브러리는 `render`, `renderHtml`, `renderPng`, `renderTextSvg`의 `preset`, MCP `render` 도구는 `preset`으로 고릅니다. 프리셋은 색만 바꾸고 `svg`, `text-svg`, `html`, `png`에 적용되며 터미널 글자 그림은 그대로입니다. 라이브러리는 표를 `PRESETS`로 내보내고, `presetCss(name)`이 프리셋 하나를 복사해 고칠 CSS 글로 씁니다. [#93](https://github.com/yjun1806/ursula-diagram/pull/93)
 
 ### Changed
 

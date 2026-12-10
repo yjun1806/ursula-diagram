@@ -37,6 +37,8 @@ import './zenuml/frontend.ts';
 import { UrsulaError } from './types.ts';
 import type { ErrorAdvice, TextSpan } from './types.ts';
 import { renderTextSvg as drawTextSvg } from './render/text-svg.ts';
+import { presetNamed } from './render/colors.ts';
+import type { PresetName } from './render/colors.ts';
 
 export { parse } from './parse.ts';
 export { layout } from './layout/index.ts';
@@ -47,6 +49,8 @@ export type { LayoutOptions, LegendOption } from './layout/index.ts';
 export { cellRuler, cellWidth, pixelRuler } from './metrics.ts';
 export type { Ruler, TextRole } from './metrics.ts';
 export { renderSvg } from './render/svg.ts';
+export { COLORS, PRESETS, PRESET_NAMES, presetCss } from './render/colors.ts';
+export type { ColorTable, Pair, Preset, PresetName } from './render/colors.ts';
 export type { NodeHook, SvgOptions } from './render/svg.ts';
 export { renderTextLayout, spansToAnsi } from './render/text.ts';
 export { spansToAscii, toAscii } from './render/ascii.ts';
@@ -122,10 +126,13 @@ export function renderTextSpans(
 export function renderTextSvg(
   src: string,
   maxWidth: number,
-  opts: Pick<LayoutOptions, 'legend' | 'maxHeight' | 'composition' | 'quality'> & Pick<TextOptions, 'detail' | 'charset'> = {},
+  opts: Pick<LayoutOptions, 'legend' | 'maxHeight' | 'composition' | 'quality'> & Pick<TextOptions, 'detail' | 'charset'> & { preset?: PresetName } = {},
 ): { svg: string } | TextError {
-  const drawn = renderTextSpans(src, maxWidth, opts);
-  return 'error' in drawn ? drawn : { svg: drawTextSvg(drawn.lines) };
+  const { preset, ...textOpts } = opts;
+  // A preset that does not exist is a wrong option: it throws before anything is drawn.
+  if (preset !== undefined) presetNamed(preset);
+  const drawn = renderTextSpans(src, maxWidth, textOpts);
+  return 'error' in drawn ? drawn : { svg: drawTextSvg(drawn.lines, preset === undefined ? {} : { preset }) };
 }
 
 /** Picks the front-end by the header of `src`, lays it out in pixels and returns inline SVG. */

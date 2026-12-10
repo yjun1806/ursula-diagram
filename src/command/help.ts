@@ -46,8 +46,7 @@ Errors
   'fixed: line 1: flowchrt → flowchart'; make the same change in your text.
 
 Network
-  Only 'update' uses the network. Drawing reads nothing but the text and draws
-  the same picture every time, offline.
+  Only 'update' uses the network; drawing is offline and the same every time.
 
 Exit codes
   0 drawn   1 the text has an error   2 wrong options   3 too narrow   4 engine failure

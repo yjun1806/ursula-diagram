@@ -16,7 +16,6 @@ ursula가 앞으로 지원할 계획입니다. 항목마다 GitHub 이슈가 하
 - 터미널 그림을 다듬습니다. [#30](https://github.com/yjun1806/ursula-diagram/issues/30)
   - 상자 폭을 각자의 글자에 맞춥니다.
   - 80칸의 C4 예제와 use case의 행위자 열에서도 화살촉이 나란히 붙지 않게 합니다.
-- `monochrome`, `blueprint` 같은 테마 프리셋을 CSS 변수 묶음으로 제공합니다. [#31](https://github.com/yjun1806/ursula-diagram/issues/31)
 
 ## 진행 중
 

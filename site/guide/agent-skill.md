@@ -51,10 +51,10 @@ terminal, `text-svg` for a chat or a web page, `svg` or `html` for a file.
 ## Over MCP
 
 Where an agent has no shell, `ursula-diagram mcp` serves the command over MCP on standard input and output. It has
-three tools: `render` (with `format`, `width`, `charset`, `check` for the report, and `fix`), `check` (with `fix`) and
+three tools: `render` (with `format`, `theme`, `preset`, `width`, `charset`, `check` for the report, and `fix`), `check` (with `fix`) and
 `syntax`. `render` draws `text` at a `width` of 100 unless told otherwise; its `format` is one of `text`, `text-svg`,
 `svg`, `html` and `png`. With `fix: true` the result ends with the fixes and the fixed source. `format: "png"`
-(with `theme` light or dark) returns the picture as image content, for a client that shows images; it needs
+(with `theme` light or dark) returns the picture as image content, in the colours of `preset` when one is given (`monochrome` or `blueprint`, which `svg`, `text-svg` and `html` take too), for a client that shows images; it needs
 `@resvg/resvg-js`, and without it the result is an error that names the command to install it. When a font is
 missing, the image comes back with one more text line, `warning: …`, that says which text it lacks.
 
