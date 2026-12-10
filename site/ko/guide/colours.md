@@ -1,5 +1,5 @@
 ---
-description: 'ursula가 그린 Mermaid SVG의 색을 바꿉니다. 모든 색이 밝은 값과 어두운 값을 가진 CSS 변수여서 그림이 들어간 페이지의 색을 따릅니다. 프리셋 monochrome과 blueprint를 이름으로 고를 수 있습니다.'
+description: 'ursula가 그린 Mermaid SVG의 색을 바꿉니다. 모든 색이 밝은 값과 어두운 값을 가진 CSS 변수입니다. 프리셋 monochrome과 blueprint도 고를 수 있습니다.'
 ---
 
 # 색 바꾸기
