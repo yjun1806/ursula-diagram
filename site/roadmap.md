@@ -1,5 +1,5 @@
 ---
-description: 'What ursula-diagram plans next: Mermaid styling, docs build plugins and tidier terminal drawings. Each item links to its GitHub issue.'
+description: 'What ursula-diagram plans next: Mermaid styling, docs build plugins, a GitHub Action and tidier terminal drawings. Each item links to its GitHub issue.'
 ---
 
 # Roadmap
@@ -13,10 +13,6 @@ All open roadmap items: [issues labelled `roadmap`](https://github.com/yjun1806/
 
 - Apply Mermaid styling (`classDef`, `class`, `style`, `linkStyle`, `:::`, `themeVariables`) to SVG and terminal drawings; today it is read and ignored. [#24](https://github.com/yjun1806/ursula-diagram/issues/24)
 - Docs build plugins for markdown-it (VitePress) and remark/rehype (Docusaurus, Astro, Next.js MDX) that draw Mermaid blocks at build time. [#26](https://github.com/yjun1806/ursula-diagram/issues/26)
-- A scheduled job that draws the examples in the Mermaid docs and opens an issue for any that fail. [#28](https://github.com/yjun1806/ursula-diagram/issues/28)
-- A shorter agent loop. [#29](https://github.com/yjun1806/ursula-diagram/issues/29)
-  - `--fix` for more of the mistakes agents make.
-  - A `--check` that counts the crossings and bends of the terminal drawing itself, not of the SVG layout.
 - Tidier terminal drawings. [#30](https://github.com/yjun1806/ursula-diagram/issues/30)
   - Boxes sized to their own text.
   - No side-by-side arrowheads in the C4 examples at 80 columns or the actor column of use case diagrams.

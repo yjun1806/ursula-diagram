@@ -85,6 +85,14 @@ cssClass "Shape" x`;
 const edge = (g: ReturnType<typeof parseClass>, from: string, to: string) => g.edges.find((e) => e.from === from && e.to === to);
 
 describe('class diagram: reading', () => {
+  it('reads a generic class whose type list has a space after its comma', () => {
+    for (const name of ['Registry~K,V~', 'Registry~K, V~', 'Registry~K, List~V~~']) {
+      const g = parseClass(`classDiagram\nclass ${name} {\n  +get(K key) V\n}\nclass Plain`);
+      expect(g.nodes.map((n) => n.id), name).toEqual(['Registry', 'Plain']);
+      expect(g.nodes[0]?.title, name).toBe(name.replace('~', '<').replace(/~~$/u, '>>').replace(/~$/u, '>').replace('List~V', 'List<V'));
+    }
+  });
+
   it('reads classes, members and notes into three bands', () => {
     const g = parseClass(ANIMAL.replace(/^---[\s\S]*?---\n/u, ''));
     const duck = g.nodes.find((n) => n.id === 'Duck');

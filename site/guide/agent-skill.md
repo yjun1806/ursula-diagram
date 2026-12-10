@@ -45,7 +45,7 @@ npx skills update
 command; it does not change the skill itself.
 
 With the skill, the agent writes the Mermaid text, draws it with `--check` and `--fix` (which fixes a misspelt header
-or keyword and a flowchart `->`, and names each fix), and picks the output by where the reader is: `text` for a
+or keyword, a flowchart `->` and kanban metadata written on a line of its own, and names each fix), and picks the output by where the reader is: `text` for a
 terminal, `text-svg` for a chat or a web page, `svg` or `html` for a file.
 
 ## Over MCP
