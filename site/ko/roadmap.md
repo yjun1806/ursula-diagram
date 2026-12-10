@@ -1,5 +1,5 @@
 ---
-description: 'ursula-diagram이 다음에 할 일입니다. Mermaid 스타일 적용, 문서 빌드 플러그인, GitHub Action, 터미널 그림 다듬기를 GitHub 이슈와 함께 적습니다.'
+description: 'ursula-diagram이 다음에 할 일입니다. Mermaid 스타일 적용, 문서 빌드 플러그인, 터미널 그림 다듬기를 GitHub 이슈와 함께 적습니다.'
 ---
 
 # 로드맵
@@ -14,7 +14,6 @@ ursula가 앞으로 지원할 계획입니다. 항목마다 GitHub 이슈가 하
 
 - Mermaid 스타일 문법(`classDef`, `class`, `style`, `linkStyle`, `:::`, `themeVariables`)을 SVG와 터미널 그림에 적용합니다. 지금은 읽기만 하고 무시합니다. [#24](https://github.com/yjun1806/ursula-diagram/issues/24)
 - Mermaid 블록을 빌드할 때 그림으로 바꾸는 문서 빌드 플러그인을 만듭니다. markdown-it(VitePress)용과 remark/rehype(Docusaurus, Astro, Next.js MDX)용입니다. [#26](https://github.com/yjun1806/ursula-diagram/issues/26)
-- 풀 리퀘스트와 README의 Mermaid를 그림으로 그리는 GitHub Action을 만듭니다. [#27](https://github.com/yjun1806/ursula-diagram/issues/27)
 - Mermaid 문서의 예제를 정기적으로 그려 보고, 그리지 못한 예제가 있으면 이슈를 여는 작업을 둡니다. [#28](https://github.com/yjun1806/ursula-diagram/issues/28)
 - 에이전트가 쓰고 고치는 과정을 줄입니다. [#29](https://github.com/yjun1806/ursula-diagram/issues/29)
   - 에이전트가 자주 하는 실수를 `--fix`가 더 많이 고칩니다.

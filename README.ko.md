@@ -83,6 +83,7 @@ claude mcp add ursula -- npx -y ursula-diagram mcp
 - [출력 형식](https://yjun1806.github.io/ursula-diagram/ko/guide/output-formats): `svg`, `text`, `text-svg`, `html`, `png`, `json`, `check`, `fixed`와 모든 옵션
 - [라이브러리](https://yjun1806.github.io/ursula-diagram/ko/guide/library): `render`, `renderText`와 나머지 API
 - [에이전트 스킬과 MCP](https://yjun1806.github.io/ursula-diagram/ko/guide/agent-skill): 스킬 설치, MCP 서버와 그 설정
+- [GitHub Action](https://yjun1806.github.io/ursula-diagram/ko/guide/github-action): 풀 리퀘스트의 Mermaid 점검, 그림을 싣는 댓글, README에 쓸 SVG 파일 커밋
 - [색 바꾸기](https://yjun1806.github.io/ursula-diagram/ko/guide/colours): 그림의 CSS 변수
 - [다른 도구와 비교](https://yjun1806.github.io/ursula-diagram/ko/guide/compared): mermaid-cli, Pele, termaid, beautiful-mermaid, mmdflux, mermaid-ascii
 - [로드맵](https://yjun1806.github.io/ursula-diagram/ko/roadmap): 다음에 할 일과 그 GitHub 이슈

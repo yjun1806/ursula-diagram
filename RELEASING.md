@@ -43,7 +43,8 @@ maintainer decides so; the changelog lists it under `### Removed` or `### Change
 7. On the push to `main`, the `Release` workflow sees that the version in `package.json` is not on npm yet. It runs the
    tests and the build, publishes to npm through trusted publishing (with provenance, no token), tags the commit
    `v<version>` and creates the GitHub release with the section of that version in `CHANGELOG.md` as its notes
-   (generated notes when the section is empty). Pushes that do not change the version stop after that check.
+   (generated notes when the section is empty). It then moves the major tag (`v0`) to the release, which is what
+   `uses: yjun1806/ursula-diagram@v0` runs. Pushes that do not change the version stop after that check.
 8. npm can take a few minutes to serve a new version. Check with `npm view ursula-diagram version`.
 
 If the workflow fails before publishing, fix the cause in a pull request; the next push to `main` (or running the
