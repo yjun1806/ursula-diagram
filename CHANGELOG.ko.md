@@ -23,6 +23,14 @@
 
 ### Fixed
 
+- 스타일 줄과 테마 변수의 색은 브라우저가 받는 표기만 읽습니다. `rgb(0%, 0, 0)`, `rgb(1 2 3, 0.5)`, `rgba(0,0,0 / 50%)`, `rgb(0,0,1.)`은 더 적용하지 않고, `hsl(120 100 25)`, `rgb(1e2 0 0)`, `turn`·`rad`·`grad` 단위의 색상은 읽습니다. 모든 색은 SVG에 원문 글자가 아니라 `#rrggbb`나 `#rrggbbaa`로 적습니다. 그래서 스타일을 준 그림의 SVG는 표기만 달라집니다. [#106](https://github.com/yjun1806/ursula-diagram/pull/106)
+- 뒤가 비치는 `fill` 위의 글자색은 밝은 화면과 어두운 화면에서 상자가 놓일 수 있는 모든 면을 기준으로 고르고, 쓰는 프리셋과 테마 변수도 반영합니다. 4.5:1에 닿는 색이 없으면 점검 결과가 `text on 'fill: …' may be hard to read (contrast X)`로 알려 줍니다. [#106](https://github.com/yjun1806/ursula-diagram/pull/106)
+- 테마 변수 `primaryColor`가 경계의 면과 라벨 칩도 고정합니다. 어두운 면에서 C4 경계의 이름이 사라지던 일이 없어집니다. 불투명하지 않은 `primaryColor`는 적용하지 않고 점검 결과가 알려 줍니다. 전에는 모든 테마 변수가 말없이 빠졌습니다. [#106](https://github.com/yjun1806/ursula-diagram/pull/106)
+- 앞줄에 같은 키가 있어도 점검 결과가 테마 변수를 적은 줄을 바르게 알려 줍니다. class, 엔티티, requirement 상자의 머리 띠 이름이 띠의 글자색을 유지하면 `'color' is not used on the head band (contrast X)`로 알려 줍니다. [#106](https://github.com/yjun1806/ursula-diagram/pull/106)
+- HTML 페이지의 `SVG`, `PNG` 저장 버튼이 다이어그램 테마 변수의 색을 유지합니다. [#106](https://github.com/yjun1806/ursula-diagram/pull/106)
+- 스타일 줄의 따옴표를 닫지 않은 use case 다이어그램도 그리고, 점검 결과가 그 값을 알려 줍니다. [#106](https://github.com/yjun1806/ursula-diagram/pull/106)
+- radar chart가 `cScale0`부터 이어지는 변수를 `%%{init}%%` 줄에서도, 어떤 색 표기로도 읽습니다. 색이 아닌 값은 점검 결과가 알려 줍니다. [#106](https://github.com/yjun1806/ursula-diagram/pull/106)
+- `linkStyle default`는 두 줄의 순서와 상관없이 번호를 준 선의 스타일 아래에 놓이고, 같은 선에 뒤에 적은 `linkStyle`은 앞의 것을 대신합니다. Mermaid와 같습니다. [#106](https://github.com/yjun1806/ursula-diagram/pull/106)
 - class 그림이 `class Registry~K, V~`처럼 타입 목록에 빈칸이 있는 제네릭 class를 읽습니다. [#95](https://github.com/yjun1806/ursula-diagram/pull/95)
 - 터미널 그림이 이모지를 두 칸으로 셉니다. 라벨에 이모지가 든 상자의 오른쪽 테두리가 어긋나지 않습니다. ⚠, ❤처럼 기본이 글자 모양인 이모지는 한 칸으로 세고 뒤에 U+FE0F가 붙으면 두 칸으로 셉니다. 국기, 키캡, 여러 글자를 이어 만든 이모지는 두 칸이며 중간에서 자르지 않습니다. [#89](https://github.com/yjun1806/ursula-diagram/pull/89)
 - 터미널 그림이 세로선과 그 선이 지나가는 상자 사이, 두 세로선 사이, 상자 한 변에 닿는 두 화살촉 사이에 빈칸 하나를 둡니다. 지금까지 `╯│`, `││`, `▲▲`로 붙여 그리던 자리입니다. 둘 사이에 빈 열을 넣거나, 선을 상자의 변을 따라 한 칸 옮깁니다. 선이 닿지 않는 상자의 위아래 테두리를 따라 달리면 그 사이에 빈 행을 넣습니다. 80칸의 C4 예제와 use case 예제에는 이런 자리가 남지 않습니다. 고치면 선이 끊기거나 교차가 늘거나 다른 깨짐이 하나라도 늘어나는 그림은 전과 같이 그립니다. [#99](https://github.com/yjun1806/ursula-diagram/pull/99)

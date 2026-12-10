@@ -1,5 +1,6 @@
 // Examples adapted from the Mermaid documentation (MIT).
 import { describe, expect, it } from 'vitest';
+import { checkReport } from '../src/command/draw.ts';
 import { pixelRuler, render, renderText, UrsulaError } from '../src/index.ts';
 import { layoutRadar, radarScale, segmentHitsBox } from '../src/radar/layout.ts';
 import type { RadarLayout } from '../src/radar/layout.ts';
@@ -76,6 +77,30 @@ describe('radar theme variables and shared values', () => {
     const roles = [...svg.matchAll(/class="(ursula-series-\d--\w+)"[^>]*data-series="(c\d)"/gu)].filter((m) => !m[1]?.endsWith('--dot')).map((m) => `${m[2]} ${m[1]}`);
     expect(roles).toEqual(['c1 ursula-series-6--line', 'c2 ursula-series-5--line', 'c3 ursula-series-1--line']);
     expect(render(grades)).toContain('ursula-series-1--overlap');
+  });
+
+  const CURVES = 'radar-beta\n  axis A, B, C, D, E\n  curve c1{1,2,3,4,5}\n  curve c2{5,4,3,2,1}\n  curve c3{3,3,3,3,3}';
+  const seriesOf = (src: string): string[] => [...render(src).matchAll(/class="(ursula-series-\d--\w+)"[^>]*data-series="(c\d)"/gu)].filter((m) => !m[1]?.endsWith('--dot')).map((m) => `${m[2]} ${m[1]}`);
+  const notesOf = (src: string): string[] => checkReport(src, { format: 'check', legend: true, color: false, check: false, fix: false }).split('\n').filter((l) => l.startsWith('style: '));
+
+  it('reads cScale and curveOpacity from an init line as from the front matter', () => {
+    const line = `%%{init: {"themeVariables": {"cScale0": "#FF0000", "cScale1": "#00FF00", "cScale2": "#0000FF", "radar": {"curveOpacity": 0}}}}%%\n${CURVES}`;
+    expect(seriesOf(line)).toEqual(['c1 ursula-series-6--line', 'c2 ursula-series-5--line', 'c3 ursula-series-1--line']);
+    expect(notesOf(line)).toEqual([]);
+    // The line wins where both name a curve.
+    const both = `---\nconfig:\n  themeVariables:\n    cScale0: "#00FF00"\n---\n%%{init: {"themeVariables": {"cScale0": "#FF0000"}}}%%\n${CURVES}`;
+    expect(seriesOf(both)[0]).toBe('c1 ursula-series-6--overlap');
+  });
+
+  it('reads a cScale colour in every notation of a colour, and names a value that is none', () => {
+    const front = (value: string): string => `---\nconfig:\n  themeVariables:\n    cScale0: "${value}"\n---\n${CURVES}`;
+    for (const red of ['#FF0000', '#f00', 'red', 'rgb(255, 0, 0)', 'hsl(0 100% 50%)']) {
+      expect(seriesOf(front(red))[0], red).toBe('c1 ursula-series-6--overlap');
+      expect(notesOf(front(red)), red).toEqual([]);
+    }
+    expect(seriesOf(front('url(#a)'))[0]).toBe('c1 ursula-series-1--overlap');
+    expect(notesOf(front('url(#a)'))).toEqual(["style: line 4: theme variable 'cScale0' is not applied: not a colour"]);
+    expect(notesOf(`%%{init: {"themeVariables": {"cScale1": "reddish"}}}%%\n${CURVES}`)).toEqual(["style: line 1: theme variable 'cScale1' is not applied: not a colour"]);
   });
 
   for (const [name, src] of examples) {

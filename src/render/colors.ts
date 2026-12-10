@@ -163,6 +163,14 @@ export function presetNamed(name: unknown): Preset {
   throw new UrsulaError(`unknown preset ${JSON.stringify(name)}; the presets are ${PRESET_NAMES.join(', ')}`, 'preset', undefined, near === undefined ? {} : { suggestion: near });
 }
 
+/** The page behind a drawing, light and dark; the HTML export and a PNG paint it. */
+export const PAPER: Pair = ['#ffffff', '#16181d'];
+
+/** The page colour behind a drawing in `preset`: the preset's own, or `PAPER`. */
+export function paperOf(preset: PresetName | undefined): Pair {
+  return preset === undefined ? PAPER : (presetNamed(preset)['paper'] ?? PAPER);
+}
+
 /** Every colour of a drawing in `preset` (the plain colours when absent), as a table. */
 export function colorsOf(preset: PresetName | undefined): ColorTable {
   return preset === undefined ? COLORS : { ...COLORS, ...presetNamed(preset) };

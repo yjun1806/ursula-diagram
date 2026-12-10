@@ -1,5 +1,8 @@
-import { readColour, readableOn, readsOnBand } from '../style/colour.ts';
-import type { Paint } from '../types.ts';
+import type { ColorTable } from './colors.ts';
+import { contrastOnBand, READABLE, readColour, readableOn, readsOnBand, textOnFill } from '../style/colour.ts';
+import type { OwnText, Rgba } from '../style/colour.ts';
+import { orderedNotes } from '../style/book.ts';
+import type { Paint, Styles } from '../types.ts';
 import { escapeXml } from './svg.ts';
 
 /** Classes of the outlines of a node that have a face: they take the fill and the stroke of a paint. */
@@ -25,32 +28,75 @@ function strokeCss(paint: Paint): Array<string | undefined> {
   ];
 }
 
+/** The fill of a paint as a colour; undefined when it has none or `none`. */
+function fillOf(paint: Paint): Rgba | undefined {
+  return paint.fill === undefined || paint.fill === 'none' ? undefined : readColour(paint.fill);
+}
+
 /**
- * The colour of a text on the fill of `paint` when the source gives none: the one that reads on that fill (see
- * `readableOn`). Undefined when the paint has no fill, or when the colours of the drawing read on it as they are.
+ * The colour of a text on the fill of `paint` when the source gives none: the one that reads on that fill in
+ * `palette` (see `textOnFill`). Undefined when the paint has no fill, or when the colours of the drawing read on it as
+ * they are.
  */
-export function textOn(paint: Paint): string | undefined {
+export function textOn(paint: Paint, palette?: ColorTable, own?: readonly OwnText[]): string | undefined {
   if (paint.color !== undefined) return paint.color;
-  const fill = paint.fill === undefined || paint.fill === 'none' ? undefined : readColour(paint.fill);
-  return fill === undefined ? undefined : readableOn(fill);
+  const fill = fillOf(paint);
+  return fill === undefined ? undefined : readableOn(fill, palette, own);
 }
 
 /** The colour of the source for a text on a band of the box: the band is not the fill, so the colour is taken only where it reads on the band. */
-function onBand(paint: Paint): string | undefined {
+function onBand(paint: Paint, palette?: ColorTable): string | undefined {
   const colour = paint.color === undefined ? undefined : readColour(paint.color);
-  return colour !== undefined && readsOnBand(colour) ? paint.color : undefined;
+  return colour !== undefined && readsOnBand(colour, palette) ? paint.color : undefined;
 }
 
 /** A text in the colour and the weight of a paint; `onFill` is false for a text that stands on a band of the box, not on its fill. */
-function textCss(paint: Paint, onFill: boolean): string {
-  const colour = onFill ? textOn(paint) : onBand(paint);
+function textCss(paint: Paint, onFill: boolean, palette?: ColorTable, own?: readonly OwnText[]): string {
+  const colour = onFill ? textOn(paint, palette, own) : onBand(paint, palette);
   return join([colour === undefined ? undefined : `fill:${colour};fill-opacity:1`, paint.bold === undefined ? undefined : `font-weight:${paint.bold ? 700 : 400}`]);
 }
 
 /** The paint of a text that stands on the face `paint` colours: its colour reads on the fill, its weight is the one asked for. */
-export function textPaint(paint: Paint): Paint {
-  const color = textOn(paint);
+export function textPaint(paint: Paint, palette?: ColorTable, own?: readonly OwnText[]): Paint {
+  const color = textOn(paint, palette, own);
   return { ...(color === undefined ? {} : { color }), ...(paint.bold === undefined ? {} : { bold: paint.bold }) };
+}
+
+/** A contrast as the check prints it: one decimal, cut and not rounded, so that it never says more than there is. */
+const shown = (ratio: number): string => (Math.floor(ratio * 10) / 10).toFixed(1);
+
+/**
+ * What the check says of a text on the fill of `paint` that the source gave no colour: nothing where it reaches the
+ * contrast of body text on every face the fill may stand on in `palette`, and else how far under it stays. Only a
+ * fill that lets what is under it show can stay under. `share` is how much of its opacity the drawing gives the fill
+ * (a circle of a venn diagram is drawn thin).
+ */
+export function fillNote(paint: Paint, palette?: ColorTable, share = 1, own?: readonly OwnText[]): string | undefined {
+  const whole = paint.color === undefined ? fillOf(paint) : undefined;
+  const fill = whole === undefined ? undefined : { ...whole, a: whole.a * share };
+  if (fill === undefined || fill.a === 1) return undefined;
+  const { contrast } = textOnFill(fill, palette, own);
+  return contrast >= READABLE ? undefined : `text on 'fill: ${paint.fill}' may be hard to read (contrast ${shown(contrast)})`;
+}
+
+/**
+ * `styles` with what the check says of the text on each filled thing of `filled` (see `fillNote`), on the line that
+ * wrote its fill. `id` is the name the styles know the thing by.
+ */
+export function withFillNotes(styles: Styles | undefined, filled: ReadonlyArray<{ id: string; paint: Paint; own?: readonly OwnText[] }>, palette?: ColorTable, share = 1): Styles | undefined {
+  if (styles === undefined) return undefined;
+  const notes = filled.flatMap(({ id, paint, own }) => {
+    const text = fillNote(paint, palette, share, own);
+    return text === undefined ? [] : [{ line: styles.lines?.[id]?.fill ?? 1, text }];
+  });
+  return notes.length === 0 ? styles : { ...styles, notes: orderedNotes([...styles.notes, ...notes]) };
+}
+
+/** What the check says of a `color` of the source that a text on the head band of its box does not take; undefined where the band text takes it. */
+export function bandNote(paint: Paint, palette?: ColorTable): string | undefined {
+  const colour = paint.color === undefined ? undefined : readColour(paint.color);
+  if (colour === undefined || readsOnBand(colour, palette)) return undefined;
+  return `'color' is not used on the head band (contrast ${shown(contrastOnBand(colour, palette))})`;
 }
 
 /** A face in a paint, as the inline style of the element: the fill and the stroke. */
@@ -76,9 +122,11 @@ export const ON_BAND = ' data-on="band"';
 /**
  * `svg`, the elements of one node, cluster, lane or line, with `paint` written on each as an inline style: the face
  * takes the fill and the stroke, a bare stroke the stroke, a text the colour and the weight. An inline style holds in
- * the light and in the dark scheme alike; what the paint does not name keeps the variables of the drawing.
+ * the light and in the dark scheme alike; what the paint does not name keeps the variables of the drawing. `palette`
+ * holds the colours of the drawing a text colour is chosen against (the plain ones when absent), and `own` the
+ * colours its texts have when the paint gives them none (`fg` when absent).
  */
-export function painted(svg: string, paint: Paint | undefined): string {
+export function painted(svg: string, paint: Paint | undefined, palette?: ColorTable, own?: readonly OwnText[]): string {
   if (paint === undefined) return svg;
   return svg.replace(/<(?:rect|ellipse|polygon|path|circle|line|text)( data-on="band")? class="([^"]*)"/g, (tag: string, band: string | undefined, classes: string) => {
     const base = classes.split(' ')[0] ?? '';
@@ -91,7 +139,7 @@ export function painted(svg: string, paint: Paint | undefined): string {
           : SOLID.has(base)
             ? join([paint.stroke === undefined ? undefined : `fill:${paint.stroke}`, base === 'ursula-end-solid' && paint.stroke !== undefined ? `stroke:${paint.stroke}` : undefined])
             : TEXTS.has(base)
-              ? textCss(paint, band === undefined)
+              ? textCss(paint, band === undefined, palette, own)
               : '';
     return css === '' ? tag : `${tag} style="${escapeXml(css)}"`;
   });

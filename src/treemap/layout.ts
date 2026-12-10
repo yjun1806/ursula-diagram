@@ -2,9 +2,11 @@ import { makeFormatter } from '../chart/format.ts';
 import { ceilTo } from '../chart/grid.ts';
 import type { Ruler } from '../metrics.ts';
 import { shrinkToFit } from '../text/fit.ts';
-import { textPaint } from '../render/paint.ts';
+import { textPaint, withFillNotes } from '../render/paint.ts';
+import type { SvgOptions } from '../render/svg.ts';
+import { paletteOf } from '../style/colour.ts';
 import type { Paint, Scene, SceneItem, Styles } from '../types.ts';
-import { isLeaf, paintsOf, total } from './model.ts';
+import { fillKeysOf, isLeaf, paintsOf, total } from './model.ts';
 import type { TreeNode, Treemap } from './model.ts';
 
 /** Gap between two tiles, and between a group and what lies next to it. */
@@ -167,7 +169,8 @@ function widthFor(items: LNode[], k: number, height: number): number {
 }
 
 /** Places a treemap: columns side by side in input order, each as tall as the others, tile areas following the values. */
-export function layoutTreemap(map: Treemap, ruler: Ruler): TreemapLayout {
+export function layoutTreemap(map: Treemap, ruler: Ruler, colours: Pick<SvgOptions, 'preset' | 'colours'> = {}): TreemapLayout {
+  const palette = map.styles === undefined ? undefined : paletteOf(colours.preset, colours.colours);
   const fmt = makeFormatter(map.valueFormat);
   const root = map.roots.length === 1 && !isLeaf(map.roots[0] as TreeNode) ? (map.roots[0] as TreeNode) : undefined;
   const tops = (root === undefined ? map.roots : root.children).map((n, i) => build(n, (i % SERIES) + 1));
@@ -253,7 +256,7 @@ export function layoutTreemap(map: Treemap, ruler: Ruler): TreemapLayout {
       data: { label: t.label, value: t.valueText, ...(t.cls === undefined ? {} : { class: t.cls }) },
       ...(t.paint === undefined ? {} : { paint: t.paint }),
     });
-    const onTile = t.paint === undefined ? {} : { paint: textPaint(t.paint) };
+    const onTile = t.paint === undefined ? {} : { paint: textPaint(t.paint, palette) };
     if (t.nameShown !== undefined) {
       items.push({ kind: 'text', x: t.x + TILE_PAD, y: t.y + NAME_BASE, text: t.nameShown, anchor: 'start', role: ['name'], baseline: 'alphabetic', ...onTile });
     }
@@ -263,5 +266,13 @@ export function layoutTreemap(map: Treemap, ruler: Ruler): TreemapLayout {
   }
 
   const label = map.accTitle ?? (map.title !== undefined ? `Treemap: ${map.title}` : root !== undefined ? `Treemap: ${root.label}` : `Treemap: ${tiles.length} leaves`);
-  return { scene: { width, height, title: label, items }, tiles, groups, areaError, ...(map.styles === undefined ? {} : { styles: map.styles }) };
+  // The tiles that show a text on a fill of the source, each under the key of the node whose class gave the fill.
+  const fillKeys = fillKeysOf(map);
+  const filled = raw.tiles.flatMap((t, i) => {
+    const tile = tiles[i];
+    const key = fillKeys.get(t.node.node);
+    return tile?.paint === undefined || key === undefined || (tile.nameShown === undefined && tile.valueShown === undefined) ? [] : [{ id: key, paint: tile.paint }];
+  });
+  const styles = withFillNotes(map.styles, filled, palette);
+  return { scene: { width, height, title: label, items }, tiles, groups, areaError, ...(styles === undefined ? {} : { styles }) };
 }

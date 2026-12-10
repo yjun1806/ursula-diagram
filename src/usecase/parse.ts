@@ -120,7 +120,8 @@ function statements(src: string): { items: Statement[]; accTitle?: string; accDe
       continue;
     }
     const st: Statement = { text: trimmed, line: n + 1 };
-    if (open(trimmed)) pending = st;
+    // A style line ends with its line: a quote it leaves open does not take the lines below into its value.
+    if (open(trimmed) && !STYLE_LINE.test(trimmed)) pending = st;
     else items.push(st);
   }
   if (pending) fail('Unterminated string or brace', pending.line);
@@ -279,6 +280,9 @@ interface Link {
 }
 
 const RIGHT = String.raw`(-{2,}>|-{2,}o|-{2,}x|-{2,})`;
+/** A line that styles: `classDef`, `class` or `style`. */
+const STYLE_LINE = /^(classDef|class|style)\s/;
+
 const PLAIN = new RegExp(String.raw`^(${ID})\s+(?:(${ID})@)?(<-{2,}|-{2,}>|-{2,}\|>|-{2,}o|o-{2,}|-{2,}x|x-{2,}|-{2,})\s+(${ID})$`);
 const LABELLED = new RegExp(String.raw`^(${ID})\s+(?:(${ID})@)?(<--|--|o--|x--)\s+("[\s\S]*?"|[^"]+?)\s+${RIGHT}\s+(${ID})$`);
 const INCLUDE = new RegExp(String.raw`^(${ID})\s+(?:(${ID})@)?\.\.>\s*:\s*(include|extend)\s+(${ID})$`);
@@ -364,7 +368,7 @@ export function parseUsecase(src: string): UsecaseModel {
       if (!d) fail('direction takes TD, TB, BT, LR or RL', line);
       direction = d === 'LR' || d === 'RL' ? 'LR' : 'TD';
       mirror = d === 'RL' || d === 'BT' ? d : undefined;
-    } else if (/^(classDef|class|style)\s/.test(text)) {
+    } else if (STYLE_LINE.test(text)) {
       if (!readStyleStatement(styles, text, line, { classStatement: true })) ignored.push(word);
     } else if (/^systemBoundary\s/.test(text)) {
       const sc = scan(text.slice('systemBoundary'.length), line, true);

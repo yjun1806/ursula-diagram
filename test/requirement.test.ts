@@ -96,7 +96,7 @@ describe('requirement parse', () => {
       'dc>traces>ph',
     ]);
     expect(m.ignored).toHaveLength(0);
-    expect(requirementGraph(m, pixelRuler()).styles?.nodes).toEqual({ brake_assembly: { fill: '#f9f' }, brake_response: { fill: '#f96' } });
+    expect(requirementGraph(m, pixelRuler()).styles?.nodes).toEqual({ brake_assembly: { fill: '#ff99ff' }, brake_response: { fill: '#ff9966' } });
     expect(m.accTitle).toBe('Brakes');
   });
 

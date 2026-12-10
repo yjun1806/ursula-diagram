@@ -2,6 +2,7 @@ import { frontOf } from '../front/options.ts';
 import { cellRuler, pixelRuler } from '../metrics.ts';
 import { registerFrontEnd } from '../registry.ts';
 import { renderThemedScene } from '../render/scene-svg.ts';
+import { coloursOf } from '../render/svg.ts';
 import { layoutTreemap } from './layout.ts';
 import { parseTreemap } from './parse.ts';
 import { treemapTextSpans } from './text.ts';
@@ -16,7 +17,7 @@ registerFrontEnd({
   name: 'treemap',
   headers: ['treemap-beta', 'treemap'],
   svg(src, opts) {
-    const layout = layoutTreemap(read(src, opts), pixelRuler());
+    const layout = layoutTreemap(read(src, opts), pixelRuler(), coloursOf(opts));
     return renderThemedScene(layout.scene, opts.title === undefined ? {} : { title: opts.title });
   },
   textLines(src, maxWidth, opts) {
@@ -27,6 +28,6 @@ registerFrontEnd({
   },
   json(src, mode, opts) {
     const treemap = read(src, opts);
-    return { treemap, ...layoutTreemap(treemap, mode === 'text' ? cellRuler() : pixelRuler()) };
+    return { treemap, ...layoutTreemap(treemap, mode === 'text' ? cellRuler() : pixelRuler(), coloursOf(opts)) };
   },
 });

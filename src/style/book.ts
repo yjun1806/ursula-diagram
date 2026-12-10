@@ -1,5 +1,5 @@
 import type { Graph, GraphEdge, Paint, StyleNote, Styles } from '../types.ts';
-import { readColour } from './colour.ts';
+import { canonicalColour } from './colour.ts';
 
 /** The class Mermaid gives every node that has no class of its own. */
 const DEFAULT = 'default';
@@ -11,11 +11,11 @@ const quote = (text: string): string => `'${text}'`;
 
 const LENGTH = /^(\d+\.?\d*|\.\d+)(?:px)?$/;
 
-/** A colour as it is written into a drawing: the author's text when the colour reader accepts it, or `none`. */
+/** A colour as it is written into a drawing: the colour the reader found in its one written form, or `none`. */
 function colourValue(value: string, allowNone: boolean): string | undefined {
   const text = value.trim().toLowerCase();
   if (text === 'none' || text === 'transparent') return allowNone ? 'none' : undefined;
-  return readColour(text) === undefined ? undefined : text.replace(/\s+/g, ' ');
+  return canonicalColour(text);
 }
 
 /** Dash lengths as `5 4`: plain numbers, with or without `px`, between spaces or commas. */
@@ -168,6 +168,12 @@ export function styleBook(): StyleBook {
       });
       const nodes = new Map<string, Paint>();
       const edges = new Map<number, Paint>();
+      /** The line that wrote the fill and the text colour a box ends with. */
+      const written = new Map<string, { fill?: number; color?: number }>();
+      const wrote = (id: string, paint: Paint, line: number): void => {
+        if (paint.fill === undefined && paint.color === undefined) return;
+        written.set(id, { ...(written.get(id) ?? {}), ...(paint.fill === undefined ? {} : { fill: line }), ...(paint.color === undefined ? {} : { color: line }) });
+      };
       /** What a line takes of a paint: it has no face to fill. */
       const onEdge = (paint: Paint, line: number): Paint => {
         const { fill, ...rest } = paint;
@@ -180,36 +186,55 @@ export function styleBook(): StyleBook {
         all.push({ line, text: `${quote('fill')} is not applied to an actor` });
         return rest;
       };
-      const put = (target: string, paint: Paint, line: number): void => {
-        if (boxes.has(target)) nodes.set(target, { ...(nodes.get(target) ?? {}), ...onBox(target, paint, line) });
+      /** `at` is the line the paint was written on, where that is not the line that names the target. */
+      const put = (target: string, paint: Paint, line: number, at = line): void => {
+        if (boxes.has(target)) {
+          const taken = onBox(target, paint, line);
+          nodes.set(target, { ...(nodes.get(target) ?? {}), ...taken });
+          wrote(target, taken, at);
+        }
         else if (edgeIds.has(target)) for (const i of edgeIds.get(target) ?? []) edges.set(i, { ...(edges.get(i) ?? {}), ...onEdge(paint, line) });
         else all.push({ line, text: `nothing named ${quote(target)} to style` });
       };
       const base = classes.get(DEFAULT);
-      if (base !== undefined) for (const n of graph.nodes) if (boxes.has(n.id) && n.shape !== 'note') nodes.set(n.id, onBox(n.id, base.paint, base.line));
+      if (base !== undefined) for (const n of graph.nodes) if (boxes.has(n.id) && n.shape !== 'note') put(n.id, base.paint, base.line);
       for (const a of assignments) {
         for (const name of a.classes) {
-          const paint = classes.get(name)?.paint;
-          if (paint === undefined) all.push({ line: a.line, text: `class ${quote(name)} is not defined` });
-          else for (const target of a.targets) put(target, paint, a.line);
+          const found = classes.get(name);
+          if (found === undefined) all.push({ line: a.line, text: `class ${quote(name)} is not defined` });
+          else for (const target of a.targets) put(target, found.paint, a.line, found.line);
         }
       }
       for (const d of directs) for (const target of d.targets) put(target, d.paint, d.line);
       const place = new Map(graph.edges.map((e, i) => [e, i] as const));
+      // As Mermaid reads them: `linkStyle default` is one style and each link has one of its own, the last written of
+      // each; the default lies under the link's own, wherever the two lines stand.
+      let underAll: Paint | undefined;
+      const ownOf = new Map<number, Paint>();
       for (const l of links) {
-        const which = l.which.trim() === DEFAULT ? counted.map((_, i) => i) : names(l.which).map(Number);
-        for (const n of which) {
+        const paint = onEdge(l.paint, l.line);
+        if (l.which.trim() === DEFAULT) {
+          underAll = paint;
+          continue;
+        }
+        for (const n of names(l.which).map(Number)) {
           const edge = Number.isInteger(n) ? counted[n] : undefined;
           const at = edge === undefined ? undefined : place.get(edge);
           if (edge === undefined) all.push({ line: l.line, text: `no link ${Number.isNaN(n) ? quote(l.which.trim()) : n} to style` });
-          else if (at !== undefined) edges.set(at, { ...(edges.get(at) ?? {}), ...onEdge(l.paint, l.line) });
+          else if (at !== undefined) ownOf.set(at, paint);
         }
       }
+      for (const edge of underAll === undefined ? [] : counted) {
+        const at = place.get(edge);
+        if (at !== undefined) edges.set(at, { ...(edges.get(at) ?? {}), ...underAll });
+      }
+      for (const [at, paint] of ownOf) edges.set(at, { ...(edges.get(at) ?? {}), ...paint });
       const filled = <K>(entries: Array<[K, Paint]>): Array<[K, Paint]> => entries.filter(([, p]) => Object.keys(p).length > 0);
       return {
         nodes: Object.fromEntries(filled([...nodes])),
         edges: Object.fromEntries(filled([...edges])),
         notes: all.filter((n, i) => all.findIndex((o) => o.line === n.line && o.text === n.text) === i).sort((a, b) => a.line - b.line),
+        ...(written.size === 0 ? {} : { lines: Object.fromEntries(written) }),
       };
     },
   };

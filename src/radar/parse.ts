@@ -1,5 +1,6 @@
 import { nearestSeries } from '../chart/series-color.ts';
-import { configSection } from '../front/options.ts';
+import { canonicalColour } from '../style/colour.ts';
+import { themeVariables } from '../style/theme-variables.ts';
 import { fail } from '../errors/fail.ts';
 import type { Graticule, Radar, RadarAxis, RadarCurve } from './model.ts';
 
@@ -107,21 +108,23 @@ function readValues(entry: Entry, line: number): RawCurve {
   return { id: entry.id, label: entry.label ?? entry.id, positional, keyed, line };
 }
 
-/** Parses the Mermaid `radar-beta` diagram; `heading` is the title of a front matter block, used when the body has none. */
-/** Curve colours (`cScale<i>`) and the curve opacity (`radar.curveOpacity`) of the theme variables of a front-matter `config` map. */
-function readThemeVariables(config: unknown): Pick<Radar, 'colors' | 'filled'> {
-  const vars = configSection(config, 'themeVariables');
-  if (vars === undefined) return { filled: true };
+/**
+ * Curve colours (`cScale<i>`) and the curve opacity (`radar.curveOpacity`) of the theme variables, from the
+ * front-matter `config` and the `%%{init}%%` lines of the source. A colour in any notation takes the series nearest
+ * to it; a value that is no colour is left out, and the check names it.
+ */
+function readThemeVariables(src: string, config: unknown): Pick<Radar, 'colors' | 'filled'> {
+  const vars = themeVariables(src, config);
   const colors: Array<number | undefined> = [];
   for (const [key, value] of Object.entries(vars)) {
     const m = /^cScale(\d+)$/u.exec(key);
-    if (m === null || typeof value !== 'string' || !/^#[0-9a-f]{3}(?:[0-9a-f]{3})?$/iu.test(value.trim())) continue;
-    colors[Number(m[1])] = nearestSeries(value.trim());
+    const colour = m === null || typeof value !== 'string' ? undefined : canonicalColour(value);
+    if (m !== null && colour !== undefined) colors[Number(m[1])] = nearestSeries(colour.slice(0, 7));
   }
-  const opacity = configSection(vars, 'radar')?.['curveOpacity'];
-  return { ...(colors.length > 0 ? { colors } : {}), filled: opacity !== 0 };
+  return { ...(colors.length > 0 ? { colors } : {}), filled: vars['radar.curveOpacity'] !== 0 };
 }
 
+/** Parses the Mermaid `radar-beta` diagram; `heading` is the title of a front matter block, used when the body has none. */
 export function parseRadar(src: string, heading?: string, config?: unknown): Radar {
   const rows = src.split(/\r?\n/);
   let title = heading;
@@ -217,7 +220,7 @@ export function parseRadar(src: string, heading?: string, config?: unknown): Rad
 
   return {
     ...out,
-    ...readThemeVariables(config),
+    ...readThemeVariables(src, config),
     ...(title === undefined ? {} : { title }),
     axes,
     curves,

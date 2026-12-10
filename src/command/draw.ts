@@ -1,6 +1,8 @@
 import { renderHtml } from '../html.ts';
 import { checkLines, fixSource, selectFrontEnd, sequenceCheckLines, spansToAnsi, spansToSvg } from '../index.ts';
 import { checkDetails, styleDetails } from '../layered/details.ts';
+import { paintNotes } from '../render/svg.ts';
+import { orderedNotes } from '../style/book.ts';
 import { themeColours } from '../style/theme-variables.ts';
 import { crossings } from '../layout/check.ts';
 import type { SequenceLayout } from '../sequence/model.ts';
@@ -71,7 +73,8 @@ function terminalLayout(src: string, req: DrawRequest): Layout | undefined {
  * the counts of that drawing, held to the same width.
  */
 export function checkReport(src: string, req: DrawRequest, terminal = false): string {
-  const laid = (terminal ? terminalLayout(src, req) : undefined) ?? (selectFrontEnd(src).json(src, 'svg', layoutOptions(req)) as Layout | SequenceLayout);
+  const cells = terminal ? terminalLayout(src, req) : undefined;
+  const laid = cells ?? (selectFrontEnd(src).json(src, 'svg', layoutOptions(req)) as Layout | SequenceLayout);
   const lines =
     'edges' in laid && 'diagnostics' in laid
       ? graphReport(laid, src)
@@ -85,8 +88,12 @@ export function checkReport(src: string, req: DrawRequest, terminal = false): st
   // A front end that gives its graph beside the layout (`{ graph, layout }`) carries them on the layout.
   const carrier: object = 'layout' in laid && typeof laid.layout === 'object' && laid.layout !== null ? laid.layout : laid;
   const own = 'styles' in carrier && carrier.styles !== undefined ? ((carrier.styles as { notes?: StyleNote[] }).notes ?? []) : [];
+  const theme = themeColours(src, selectFrontEnd(src).name);
+  // What a drawing of boxes and lines says of its text colours, in the colours of the preset and of the diagram itself.
+  // A terminal drawing paints no fill, so it has nothing to say of them.
+  const read = cells === undefined && 'nodes' in carrier && 'edges' in carrier ? paintNotes(carrier as Layout, { ...(req.preset === undefined ? {} : { preset: req.preset }), colours: theme.colours }) : [];
   // The theme variables stand above the diagram, so their notes come first.
-  const styles = styleDetails([...themeColours(src, selectFrontEnd(src).name).notes, ...own]);
+  const styles = styleDetails([...theme.notes, ...orderedNotes([...own, ...read])]);
   return `${[...lines, ...styles, ...notes].join('\n')}\n`;
 }
 
