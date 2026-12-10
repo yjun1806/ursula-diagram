@@ -25335,33 +25335,44 @@ function parseItem(text, line) {
     throw new UrsulaError("A column or card needs a title.", "kanban-title", line);
   return { id: id === "" ? title.trim() : id, title: title.trim(), meta: meta === undefined ? {} : parseMetadata(meta, line) };
 }
-function parseKanban(src, ticketBaseUrl) {
-  const rows = src.split(/\r?\n/);
-  let fromInit;
+function kanbanRowKinds(rows) {
   let headerSeen = false;
   let columnIndent;
+  return rows.map((raw) => {
+    const text = raw.trim();
+    if (text === "" || text.startsWith("%%"))
+      return "skip";
+    if (!headerSeen) {
+      headerSeen = true;
+      return "header";
+    }
+    const indent = indentOf2(raw);
+    columnIndent ??= indent;
+    return indent <= columnIndent ? "column" : "card";
+  });
+}
+function parseKanban(src, ticketBaseUrl) {
+  const rows = src.split(/\r?\n/);
+  const kinds = kanbanRowKinds(rows);
+  let fromInit;
   const columns = [];
   rows.forEach((raw, i) => {
     const line = i + 1;
     const text = raw.trim();
-    if (text === "")
-      return;
-    if (text.startsWith("%%")) {
-      const m = TICKET_URL.exec(raw);
+    const kind = kinds[i];
+    if (kind === "skip") {
+      const m = text.startsWith("%%") ? TICKET_URL.exec(raw) : null;
       if (m)
         fromInit = m[1] ?? m[2];
       return;
     }
-    if (!headerSeen) {
+    if (kind === "header") {
       if (text.split(/\s+/)[0] !== "kanban")
         throw new UrsulaError(`Expected "kanban" but found "${text}".`, "kanban-header", line);
-      headerSeen = true;
       return;
     }
-    const indent = indentOf2(raw);
-    columnIndent ??= indent;
     const item = parseItem(text, line);
-    if (indent <= columnIndent) {
+    if (kind === "column") {
       columns.push({ id: item.id, title: item.title, cards: [], line });
       return;
     }
@@ -25370,7 +25381,7 @@ function parseKanban(src, ticketBaseUrl) {
       throw new UrsulaError("A card needs a column above it.", "kanban-card", line);
     column.cards.push({ id: item.id, title: item.title, ...item.meta, line });
   });
-  if (!headerSeen)
+  if (!kinds.includes("header"))
     throw new UrsulaError('Expected "kanban" as the first line.', "kanban-header", 1);
   if (columns.length === 0)
     throw new UrsulaError("A kanban board needs at least one column.", "kanban-empty");
@@ -39537,19 +39548,23 @@ function metadataFixes(src, err) {
   if (err.code !== "kanban-metadata-alone")
     return [];
   const rows = rowsOf3(blankFrontMatter(src));
+  const kinds = kanbanRowKinds(rows);
   const lone = (row) => row !== undefined && /^@\{.*\}$/.test(row.trim());
   const edits = [];
   rows.forEach((row, i) => {
     if (!lone(row))
       return;
     let above = i - 1;
-    while (above >= 0 && (rows[above].trim() === "" || rows[above].trim().startsWith("%%")))
+    while (above >= 0 && kinds[above] === "skip")
       above--;
-    const owner = above < 0 ? "" : rows[above].trim();
-    if (owner === "" || lone(rows[above]) || owner.includes("@{") || /^kanban(\s|$)/.test(owner))
+    const card = rows[above];
+    if (card === undefined || kinds[above] !== "card" || indentOf2(row) <= indentOf2(card))
       return;
-    const column = rows[above].indexOf(owner) + 1;
-    edits.push({ line: above + 1, column, from: owner, to: `${owner}${row.trim()}`, reason: `the metadata on line ${i + 1} stood on a line of its own; it belongs to the line above it`, emptied: i + 1 });
+    const owner = card.trim();
+    if (lone(card) || owner.includes("@{"))
+      return;
+    const column = card.indexOf(owner) + 1;
+    edits.push({ line: above + 1, column, from: owner, to: `${owner}${row.trim()}`, reason: `the metadata on line ${i + 1} stood on a line of its own; it belongs to the card above it`, emptied: i + 1 });
   });
   return edits;
 }
@@ -40065,7 +40080,7 @@ class ArgumentError extends Error {
 var plain3 = { format: "text", legend: true, color: false, check: false, fix: false };
 var FIX = {
   type: "boolean",
-  description: "Fix what has one reading (a misspelt header or keyword, a flowchart ->, kanban metadata on a line of its own) before drawing. The last text of the result then names each fix and gives the fixed source; keep that source in place of yours."
+  description: "Fix what has one reading (a misspelt header or keyword, a flowchart ->, kanban metadata on a line of its own under its card) before drawing. The last text of the result then names each fix and gives the fixed source; keep that source in place of yours."
 };
 var TOOLS = [
   {
