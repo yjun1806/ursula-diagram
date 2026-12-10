@@ -8,7 +8,7 @@ import { bandClusters, flattenedNote, layoutClusters } from './clusters.ts';
 import { layoutC4Grid } from '../c4/grid.ts';
 import type { LegendOption } from './legend.ts';
 import { compactColumns } from './text-compact.ts';
-import { closeSpareRows, openTextColumns, openTextRows } from './text-room.ts';
+import { closeSpareRows, openColumnBefore, openRowBefore, openTextColumns, openTextRows } from './text-room.ts';
 import { endTextsClear } from './text-ends.ts';
 import { clearUprightLabels, closeTextColumns, closeTextRows, cutLeftLabels, cutPastLimit, labelsInSight, openTextLabels, packParts, shrinkDots } from './text-tidy.ts';
 import { withLegend } from './legend.ts';
@@ -20,8 +20,9 @@ import { layeredRuler, layoutLayered } from '../layered/index.ts';
 import { sharing } from '../layered/ports.ts';
 import type { TextCost } from './text-cost.ts';
 import { costsMore, textCost, writtenOf } from './text-cost.ts';
-import type { Breaks } from './text-intact.ts';
+import type { Beside, Breaks } from './text-intact.ts';
 import { adjacentOf, breaksMore, breaksOf } from './text-intact.ts';
+import { movedAside } from './text-apart.ts';
 import { renderTextLayout } from '../render/text.ts';
 
 export interface LayoutOptions {
@@ -125,12 +126,54 @@ export function layoutWith(graph: Graph, given: Ruler, opts: EngineOptions = {})
   // and breaks nothing more than the one with boxes of one width (see `breaksOf`), lines and arrowheads side by side
   // among them, and crosses no more lines. A note beside a box and the box it stands by keep their width. A quick
   // drawing and the others a caller chooses a setting on keep boxes of one width: the arrangement is made with them.
-  if (opts.ownWidths === false) return spaced.layout;
+  if (opts.ownWidths === false) return layoutApart(spaced.layout, labels, limit);
   const beside = new Set(graph.nodes.flatMap((n) => (n.attach === undefined ? [] : [n.id, n.attach.to])));
   const own = ownWidths(spaced.layout, layeredRuler(given), spaced.wide ? given.nodePadX + 1 : given.nodePadX, beside);
-  if (own === spaced.layout || own.width > spaced.layout.width || textCost(own).crossings > textCost(spaced.layout).crossings) return spaced.layout;
+  if (own === spaced.layout || own.width > spaced.layout.width || textCost(own).crossings > textCost(spaced.layout).crossings) return layoutApart(spaced.layout, labels, limit);
   const [mine, theirs] = [breaksIn(own, labels, limit), breaksIn(spaced.layout, labels, limit)];
-  return (Object.keys(mine) as Array<keyof Breaks>).every((k) => mine[k] <= theirs[k]) ? own : spaced.layout;
+  return layoutApart((Object.keys(mine) as Array<keyof Breaks>).every((k) => mine[k] <= theirs[k]) ? own : spaced.layout, labels, limit);
+}
+
+/**
+ * The drawing with what stands side by side taken apart. Where a line stands upright in the cell beside a side of a
+ * box it does not end on, or beside another upright line or arrowhead, a blank column is put in between the two, along
+ * a seam that cuts no box and no text; so is a blank row between a level line and the side of a box it runs along.
+ * Where a box stands in the way of that, the stretch of the line, or its end on the side of a box, moves a cell aside
+ * instead, every end staying on its side clear of the corners; and where a level line can do neither, the row goes in
+ * through a box, which grows a row taller. A step is kept when fewer things stand side by side after it (see `Beside`),
+ * and the drawing still fits the width, crosses no more lines and breaks nothing more (see `breaksOf`).
+ * Level lines in neighbouring rows stay: rows stand further apart than columns, and such lines read as two.
+ */
+function layoutApart(given: Layout, labels: readonly string[], limit: number | undefined): Layout {
+  if (given.clusters !== undefined || besideIn(given, labels, limit).length === 0) return given;
+  const fits = (l: Layout): boolean => limit === undefined || !Number.isFinite(limit) || (l.width <= limit && textCost(l).width <= limit);
+  const adjacent = (l: Layout): number => adjacentOf(breaksIn(l, labels, limit));
+  let now = given;
+  // Every step takes one pair apart at the least, so the turns end.
+  for (let turn = 0, most = 2 * besideIn(given, labels, limit).length; turn < most; turn++) {
+    const spots = besideIn(now, labels, limit);
+    const better = (l: Layout): boolean => l !== now && fits(l) && besideIn(l, labels, limit).length < spots.length && adjacent(l) <= adjacent(now) && keeps(l, now, labels, limit);
+    const opened = new Set<string>();
+    let next: Layout | undefined;
+    for (const spot of spots) {
+      if (spot.level && spot.kind !== 'box') continue;
+      const line = `${spot.level ? spot.y : spot.x}|${spot.level}`;
+      if (!opened.has(line)) {
+        opened.add(line);
+        const open = spot.level ? openRowBefore(now, spot.y + 1, spot.x, spot.x) : openColumnBefore(now, spot.x + 1, spot.y, spot.y, limit);
+        if (better(open)) next = open;
+      }
+      next ??= movedAside(now, spot).find(better);
+      if (next === undefined && spot.level) {
+        const taller = openRowBefore(now, spot.y + 1, spot.x, spot.x, true);
+        if (better(taller)) next = taller;
+      }
+      if (next !== undefined) break;
+    }
+    if (next === undefined) break;
+    now = next;
+  }
+  return now;
 }
 
 /** The drawing with a blank cell between ports and tracks where that takes lines and arrowheads apart, and whether its boxes were made wider for it. */
@@ -215,15 +258,18 @@ function worthIt(other: Layout, usual: Layout, labels: readonly string[], limit:
   return !breaksMore(breaksIn(other, labels, limit), breaksIn(usual, labels, limit));
 }
 
-/** The breaks of a terminal drawing as it is written out, counted once for every drawing. */
-const counted = new WeakMap<Layout, Breaks>();
-function breaksIn(l: Layout, labels: readonly string[], limit: number | undefined): Breaks {
+/** The breaks of a terminal drawing as it is written out, and what stands side by side in it, counted once for every drawing. */
+const counted = new WeakMap<Layout, { breaks: Breaks; beside: Beside[] }>();
+function countedIn(l: Layout, labels: readonly string[], limit: number | undefined): { breaks: Breaks; beside: Beside[] } {
   const known = counted.get(l);
   if (known !== undefined) return known;
-  const found = breaksOf(l, writtenOut(l, limit), labels);
+  const beside: Beside[] = [];
+  const found = { breaks: breaksOf(l, writtenOut(l, limit), labels, undefined, beside), beside };
   counted.set(l, found);
   return found;
 }
+const breaksIn = (l: Layout, labels: readonly string[], limit: number | undefined): Breaks => countedIn(l, labels, limit).breaks;
+const besideIn = (l: Layout, labels: readonly string[], limit: number | undefined): Beside[] => countedIn(l, labels, limit).beside;
 
 /** The rows a terminal drawing is written in, as it is given out. */
 const written = new WeakMap<Layout, string[]>();
