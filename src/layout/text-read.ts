@@ -2,7 +2,7 @@
  * Reading a terminal drawing from the rows it is written in: its boxes, the rules of its bands, the room its arrowheads
  * and bands ask for, and the labels it shows in full.
  */
-import { cellWidthOf } from '../metrics.ts';
+import { cellClusters, clusterWidth } from '../metrics.ts';
 import { E, N, RUNS, S, W } from '../text/lines.ts';
 
 /** Arrowheads that say which way they point: the step back to the cell behind them, and the way that cell has to run on. */
@@ -47,13 +47,13 @@ export interface RoomViolations {
   close: string[];
 }
 
-/** The rows of a drawing as cells: a wide character takes two, the second one empty. */
+/** The rows of a drawing as cells: a wide character or emoji takes two, the second one empty. */
 export function cellsOf(lines: readonly string[]): string[][] {
   return lines.map((line) => {
     const row: string[] = [];
-    for (const ch of line) {
+    for (const ch of cellClusters(line)) {
       row.push(ch);
-      if (cellWidthOf(ch.codePointAt(0) ?? 0) === 2) row.push('');
+      if (clusterWidth(ch) === 2) row.push('');
     }
     return row;
   });

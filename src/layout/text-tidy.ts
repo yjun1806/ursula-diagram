@@ -1,4 +1,4 @@
-import { cellWidth, cellWidthOf } from '../metrics.ts';
+import { cellClusters, cellWidth, clusterWidth } from '../metrics.ts';
 import type { Layout, LayoutEdge, LayoutNode, Point } from '../types.ts';
 import type { LaneNamePlace } from './lane-names.ts';
 import { placeLaneName } from './lane-names.ts';
@@ -8,8 +8,8 @@ function cut(text: string, cells: number): string {
   if (cellWidth(text) <= cells) return text;
   let out = '';
   let w = 0;
-  for (const ch of text) {
-    const cw = cellWidthOf(ch.codePointAt(0) ?? 0);
+  for (const ch of cellClusters(text)) {
+    const cw = clusterWidth(ch);
     if (w + cw > cells - 1) break;
     out += ch;
     w += cw;

@@ -1,4 +1,4 @@
-import { cellWidth } from '../metrics.ts';
+import { cellClusters, cellWidth, clusterWidth } from '../metrics.ts';
 import { cut, padEnd, span } from '../text/terminal.ts';
 import { UrsulaError } from '../types.ts';
 import type { TextSpan, TextTone } from '../types.ts';
@@ -96,8 +96,9 @@ export function layoutGanttText(model: Gantt, maxWidth: number | undefined): Row
   const blank = (n: number): Cell[] => Array.from({ length: n }, () => ({ ch: ' ', tone: 'normal' as TextTone }));
   const put = (cells: Cell[], at: number, text: string, tone: TextTone): void => {
     let col = at;
-    for (const ch of text) {
-      const w = cellWidth(ch);
+    for (const ch of cellClusters(text)) {
+      const w = clusterWidth(ch);
+      if (w === 0) continue;
       if (col + w > cells.length) return;
       cells[col] = { ch, tone };
       for (let k = 1; k < w; k++) cells[col + k] = { ch: '', tone };

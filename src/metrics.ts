@@ -1,3 +1,5 @@
+import { EMOJI_TEXT, EMOJI_WIDE } from './text/emoji-ranges.ts';
+
 export type TextRole = 'title' | 'line' | 'edge' | 'lane';
 
 /**
@@ -198,18 +200,91 @@ function isWide(cp: number): boolean {
   return false;
 }
 
-/** Display width in terminal cells of one code point. */
-export function cellWidthOf(cp: number): number {
-  return isWide(cp) ? 2 : 1;
+/** True when `cp` lies in one of the ranges of `table`, a flat ascending list of first and last code points. */
+function inRanges(table: readonly number[], cp: number): boolean {
+  let lo = 0;
+  let hi = table.length / 2 - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (cp < (table[mid * 2] as number)) hi = mid - 1;
+    else if (cp > (table[mid * 2 + 1] as number)) lo = mid + 1;
+    else return true;
+  }
+  return false;
+}
+
+const TEXT_STYLE = 0xfe0e;
+const EMOJI_STYLE = 0xfe0f;
+const JOINER = 0x200d;
+const KEYCAP = 0x20e3;
+const isRegional = (cp: number): boolean => cp >= 0x1f1e6 && cp <= 0x1f1ff;
+const isSkinTone = (cp: number): boolean => cp >= 0x1f3fb && cp <= 0x1f3ff;
+const isTag = (cp: number): boolean => cp >= 0xe0020 && cp <= 0xe007f;
+/** A code point a terminal draws no cell of its own for: it changes or joins the one before it. */
+const isMark = (cp: number): boolean => cp === TEXT_STYLE || cp === EMOJI_STYLE || cp === JOINER || cp === KEYCAP || isTag(cp);
+const isEmoji = (cp: number): boolean => cp >= FIRST_WIDE && (inRanges(EMOJI_WIDE, cp) || inRanges(EMOJI_TEXT, cp) || isRegional(cp));
+/** Emoji that turn into a picture when U+FE0F follows; the digits, # and * (below U+0080) only do so as a keycap. */
+const takesEmojiStyle = (cp: number): boolean => cp >= 0x80 && (inRanges(EMOJI_TEXT, cp) || inRanges(EMOJI_WIDE, cp));
+
+/** True when every UTF-16 unit of `text` is below the first wide code point: one unit, one cell. */
+function allNarrow(text: string): boolean {
+  for (let i = 0; i < text.length; i++) if (text.charCodeAt(i) >= FIRST_WIDE) return false;
+  return true;
+}
+
+/**
+ * The pieces of `text` a terminal draws as one glyph each: a code point with what changes or joins it (a variation
+ * selector, a skin tone, a keycap, tag characters, a zero-width joiner and the emoji after it), and the two regional
+ * indicators of a flag. Text is cut and placed by these pieces, so a piece is never split.
+ */
+export function cellClusters(text: string): Iterable<string> {
+  if (allNarrow(text)) return text;
+  const chars = Array.from(text);
+  const out: string[] = [];
+  for (let i = 0; i < chars.length; ) {
+    let cluster = chars[i++] as string;
+    const base = cluster.codePointAt(0) ?? 0;
+    const next = (): number => chars[i]?.codePointAt(0) ?? -1;
+    if (isRegional(base)) {
+      if (isRegional(next())) cluster += chars[i++];
+    } else if (!isMark(base)) {
+      for (;;) {
+        const cp = next();
+        if (isMark(cp) && cp !== JOINER) cluster += chars[i++];
+        else if (isSkinTone(cp) && isEmoji(base)) cluster += chars[i++];
+        else if (cp === JOINER && isEmoji(base) && isEmoji(chars[i + 1]?.codePointAt(0) ?? -1)) cluster += `${chars[i++]}${chars[i++]}`;
+        else break;
+      }
+    }
+    out.push(cluster);
+  }
+  return out;
+}
+
+/**
+ * Display width in terminal cells of one piece from `cellClusters`: 2 for a wide character (Hangul, CJK, full-width
+ * forms), for an emoji drawn as a picture, for a flag and for a joined emoji sequence; 0 for a mark that stands
+ * alone; 1 for everything else. An emoji that is text by default (U+26A0, U+2764) is one cell and takes two with
+ * U+FE0F after it, the way most terminals draw it.
+ */
+export function clusterWidth(cluster: string): number {
+  const cp = cluster.codePointAt(0) ?? 0;
+  if (cp < FIRST_WIDE && cluster.length === 1) return 1;
+  const single = cluster.length === (cp > 0xffff ? 2 : 1);
+  const base = isWide(cp) || inRanges(EMOJI_WIDE, cp) ? 2 : 1;
+  if (single) return isMark(cp) ? 0 : base;
+  if (isRegional(cp)) return 2;
+  if (cluster.includes('\ufe0e')) return isWide(cp) ? 2 : 1;
+  if (cluster.includes('\u200d')) return 2;
+  if (cluster.includes('\ufe0f')) return takesEmojiStyle(cp) || cluster.includes('\u20e3') ? 2 : base;
+  return base;
 }
 
 export function cellWidth(text: string): number {
   // Most text has no wide character: it is as wide as it is long. A surrogate (0xd800 and up) is past the first wide code point.
-  let narrow = true;
-  for (let i = 0; narrow && i < text.length; i++) narrow = text.charCodeAt(i) < FIRST_WIDE;
-  if (narrow) return text.length;
+  if (allNarrow(text)) return text.length;
   let total = 0;
-  for (const ch of text) total += cellWidthOf(ch.codePointAt(0) ?? 0);
+  for (const cluster of cellClusters(text)) total += clusterWidth(cluster);
   return total;
 }
 

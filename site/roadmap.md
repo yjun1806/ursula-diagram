@@ -20,7 +20,6 @@ All open roadmap items: [issues labelled `roadmap`](https://github.com/yjun1806/
   - A `--check` that counts the crossings and bends of the terminal drawing itself, not of the SVG layout.
 - Tidier terminal drawings. [#30](https://github.com/yjun1806/ursula-diagram/issues/30)
   - Boxes sized to their own text.
-  - Emoji counted as two cells.
   - No side-by-side arrowheads in the C4 examples at 80 columns or the actor column of use case diagrams.
 - Theme presets as CSS-variable sets, such as `monochrome` and `blueprint`. [#31](https://github.com/yjun1806/ursula-diagram/issues/31)
 
