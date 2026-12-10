@@ -62,16 +62,21 @@ describe('terminal cells of emoji', () => {
 
 describe('a terminal drawing with emoji in its labels', () => {
   const src = 'flowchart LR\n  A[🚀 Deploy] --> B[✅ Checks pass] --> C[⚠️ Warning]\n';
+  const draw = (): string[] => {
+    const out = renderText(src, 100);
+    if (!('lines' in out)) throw new Error('not drawn');
+    return out.lines;
+  };
 
   it('keeps every row of a box as wide as its top border', () => {
-    const { lines } = renderText(src);
+    const lines = draw();
     const boxRows = lines.filter((l) => /[╭│╰]/u.test(l));
     expect(boxRows.length).toBeGreaterThanOrEqual(3);
     expect(new Set(boxRows.map(cellWidth)).size).toBe(1);
   });
 
   it('puts the right border of each box in the same column on every row', () => {
-    const { lines } = renderText(src);
+    const lines = draw();
     const columnsOf = (line: string, marks: string): number[] => {
       const out: number[] = [];
       let column = 0;
@@ -88,7 +93,7 @@ describe('a terminal drawing with emoji in its labels', () => {
   });
 
   it('keeps its columns in ASCII', () => {
-    const { lines } = renderText(src);
+    const lines = draw();
     expect(toAscii(lines).map(cellWidth)).toEqual(lines.map(cellWidth));
   });
 });
