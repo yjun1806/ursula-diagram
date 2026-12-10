@@ -51,6 +51,11 @@ const png = await renderPng(src, { onWarning: (message) => console.warn(message)
 
 `fontDirs`로 시스템 글꼴 폴더 밖의 글꼴 폴더를 더 줄 수 있습니다.
 
+## 문서 빌드 플러그인
+
+`ursula-diagram/markdown-it`과 `ursula-diagram/remark`는 문서 사이트의 ```` ```mermaid ```` 블록을 빌드할 때 그립니다.
+자세한 내용은 [문서 빌드 플러그인](/ko/guide/docs-plugins)에 있습니다.
+
 ## 옵션
 
 `renderText`, `renderTextSpans`, `renderTextSvg`는 셋째 인자로 명령의 옵션을 받습니다. `charset`(`'unicode'` 또는

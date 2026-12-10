@@ -38,6 +38,16 @@
   --ursula-tint-chip: #262523;
 }
 
+/* A drawing the markdown-it plugin put on a page (a `drawing` fence): centred, and never wider than the text. */
+.ursula-diagram {
+  margin: 16px 0;
+  text-align: center;
+}
+.ursula-diagram svg {
+  max-width: 100%;
+  height: auto;
+}
+
 /* Pictures on the documentation pages: the SVG files pick light or dark by the page's colour scheme. */
 html { color-scheme: light; }
 html.dark { color-scheme: dark; }

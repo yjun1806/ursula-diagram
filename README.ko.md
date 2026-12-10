@@ -82,6 +82,7 @@ claude mcp add ursula -- npx -y ursula-diagram mcp
 - [터미널에서](https://yjun1806.github.io/ursula-diagram/ko/guide/terminal): 글자 그림, 오류, 종료 코드, ASCII 출력
 - [출력 형식](https://yjun1806.github.io/ursula-diagram/ko/guide/output-formats): `svg`, `text`, `text-svg`, `html`, `png`, `json`, `check`, `fixed`와 모든 옵션
 - [라이브러리](https://yjun1806.github.io/ursula-diagram/ko/guide/library): `render`, `renderText`와 나머지 API
+- [문서 빌드 플러그인](https://yjun1806.github.io/ursula-diagram/ko/guide/docs-plugins): VitePress, Docusaurus, Astro, Next.js 사이트의 Mermaid 블록을 빌드할 때 그립니다
 - [에이전트 스킬과 MCP](https://yjun1806.github.io/ursula-diagram/ko/guide/agent-skill): 스킬 설치, MCP 서버와 그 설정
 - [색 바꾸기](https://yjun1806.github.io/ursula-diagram/ko/guide/colours): 그림의 CSS 변수
 - [다른 도구와 비교](https://yjun1806.github.io/ursula-diagram/ko/guide/compared): mermaid-cli, Pele, termaid, beautiful-mermaid, mmdflux, mermaid-ascii

@@ -167,28 +167,19 @@ for (const file of readdirSync('diagrams').filter((f) => f.endsWith('.mmd'))) {
 }
 ```
 
-A site built with markdown-it, such as VitePress, can draw each ```` ```mermaid ```` block at build time by
-replacing the fence rule. The page then holds the SVG and loads no script:
+A docs site can draw each ```` ```mermaid ```` block at build time with the plugins the package carries, one for
+markdown-it and one for remark. The page then holds the SVG and loads no script. In VitePress:
 
-```js [mermaid-fence.mjs]
-import { render } from 'ursula-diagram';
+```js [.vitepress/config.mjs]
+import { defineConfig } from 'vitepress';
+import markdownItUrsula from 'ursula-diagram/markdown-it';
 
-export function ursulaMermaid(md) {
-  const fence = md.renderer.rules.fence;
-  md.renderer.rules.fence = (tokens, idx, options, env, self) => {
-    const token = tokens[idx];
-    if (token.info.trim() !== 'mermaid') return fence(tokens, idx, options, env, self);
-    try {
-      return `<div class="diagram">${render(token.content)}</div>`;
-    } catch (error) {
-      return `<pre>${md.utils.escapeHtml(error.message)}</pre>`;
-    }
-  };
-}
+export default defineConfig({
+  markdown: { config: (md) => md.use(markdownItUrsula) },
+});
 ```
 
-In VitePress, pass it in `.vitepress/config.mjs` as `markdown: { config: (md) => md.use(ursulaMermaid) }`. Ready-made
-plugins for markdown-it and remark are planned in [#26](https://github.com/yjun1806/ursula-diagram/issues/26).
+Docusaurus, Astro and Next.js MDX, the options and the colours in dark mode: [Docs build plugins](/guide/docs-plugins).
 Every function and its options: [Library](/guide/library).
 
 ## In a web app
