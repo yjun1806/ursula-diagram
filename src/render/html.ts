@@ -1,5 +1,6 @@
 import type { Layout } from '../types.ts';
-import { COLORS } from './colors.ts';
+import { colorsOf, presetNamed } from './colors.ts';
+import type { PresetName } from './colors.ts';
 import { escapeXml, FONT_STACK } from './svg.ts';
 
 export type Theme = 'auto' | 'light' | 'dark';
@@ -9,20 +10,29 @@ export interface HtmlOptions {
   title?: string;
   /** Light or dark of the page; `auto` follows the viewer's system setting. */
   theme?: Theme;
+  /** The colour preset the page declares its colour variables from; give the drawing the same preset. */
+  preset?: PresetName;
 }
 
 /** The page behind a drawing, light and dark; a PNG paints it too. */
 export const PAPER: readonly [string, string] = ['#ffffff', '#16181d'];
 
+/** The page colour behind a drawing in `preset`: the preset's own, or `PAPER`. */
+export function paperOf(preset: PresetName | undefined): readonly [string, string] {
+  return preset === undefined ? PAPER : (presetNamed(preset)['paper'] ?? PAPER);
+}
+
 /**
  * Declarations of one colour scheme: every colour of a drawing and the page background. The background of a drawing
  * is left out, so that the page shows through a drawing that paints none.
  */
-function variables(mode: 0 | 1): string {
-  const colours = Object.entries(COLORS)
-    .filter(([name]) => name !== 'bg')
+function variables(mode: 0 | 1, preset?: PresetName): string {
+  // A preset that paints the ground of a drawing says so with `bg`; without one the page shows through.
+  const grounded = preset !== undefined && presetNamed(preset)['bg'] !== undefined;
+  const colours = Object.entries(colorsOf(preset))
+    .filter(([name]) => name !== 'paper' && (name !== 'bg' || grounded))
     .map(([name, pair]) => `--ursula-${name}:${pair[mode]}`);
-  return [...colours, `--ursula-paper:${PAPER[mode]}`].join(';');
+  return [...colours, `--ursula-paper:${paperOf(preset)[mode]}`].join(';');
 }
 
 /**
@@ -51,11 +61,12 @@ export function fileBase(title: string | undefined): string {
   return slug === '' ? 'diagram' : slug;
 }
 
-const STYLE = `
+function style(preset?: PresetName): string {
+  return `
 *{box-sizing:border-box}
-:root{${variables(0)};color-scheme:light}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){${variables(1)};color-scheme:dark}}
-:root[data-theme="dark"]{${variables(1)};color-scheme:dark}
+:root{${variables(0, preset)};color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){${variables(1, preset)};color-scheme:dark}}
+:root[data-theme="dark"]{${variables(1, preset)};color-scheme:dark}
 body{margin:0;padding:16px;background:var(--ursula-paper);color:var(--ursula-fg);font-family:${FONT_STACK}}
 h1{margin:0 0 8px;font-size:16px;font-weight:600}
 .ursula-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 12px}
@@ -68,8 +79,9 @@ h1{margin:0 0 8px;font-size:16px;font-weight:600}
 [data-node]{cursor:pointer}
 svg[data-focus] [data-node]:not([data-on]),svg[data-focus] [data-from]:not([data-on]){opacity:.25}
 #ursula-raw{margin:12px 0 0;padding:8px;white-space:pre-wrap;border:1px solid var(--ursula-border);border-radius:6px;background:var(--ursula-surface);color:var(--ursula-fg);font-size:12px}
-@media print{:root,:root:not([data-theme="light"]),:root[data-theme="dark"]{${variables(0)};color-scheme:light}.ursula-tools,#ursula-raw,#ursula-note{display:none}svg[data-focus] [data-node]:not([data-on]),svg[data-focus] [data-from]:not([data-on]){opacity:1}}
+@media print{:root,:root:not([data-theme="light"]),:root[data-theme="dark"]{${variables(0, preset)};color-scheme:light}.ursula-tools,#ursula-raw,#ursula-note{display:none}svg[data-focus] [data-node]:not([data-on]),svg[data-focus] [data-from]:not([data-on]){opacity:1}}
 `.trim();
+}
 
 const SCRIPT = `
 (function () {
@@ -254,7 +266,7 @@ export function renderHtmlDocument(svg: string, layout: Layout | undefined, sour
     '<meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
     `<title>${escapeXml(title)}</title>`,
-    `<style>${STYLE}</style>`,
+    `<style>${style(opts.preset)}</style>`,
     '</head>',
     `<body data-file="${escapeXml(fileBase(opts.title))}">`,
     ...(opts.title === undefined ? [] : [`<h1>${escapeXml(opts.title)}</h1>`]),

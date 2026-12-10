@@ -4,6 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { GRIDS } from '../theme/compare/pictures.js';
 import { colourRows } from '../theme/colours/colours.mjs';
+import { SUMMARIES } from '../theme/colours/presets.mjs';
 import { readRendered } from '../examples/pages.mjs';
 import { TYPES } from '../examples/types.mjs';
 import { HOME_STRINGS } from '../theme/home/strings.js';
@@ -85,6 +86,10 @@ function colourTable() {
   return table(['Variable', 'What it colours', 'Light', 'Dark'], rows.map((r) => [`\`${r.variable}\``, r.en, `\`${r.light}\``, `\`${r.dark}\``]));
 }
 
+function presetDrawings({ name }) {
+  return `${SUMMARIES[name].en} On the web page it is drawn in light and in dark; \`ursula-diagram flow.mmd --preset ${name}\` draws the same.`;
+}
+
 function exampleTypes(_, url) {
   const rendered = readRendered();
   const rows = TYPES.map((type) => {
@@ -129,6 +134,7 @@ export function componentMarkdown(name, props, url) {
     BenchmarkBars: benchmarkBars,
     PicGrid: picGrid,
     ColourTable: colourTable,
+    PresetDrawings: presetDrawings,
     ExampleTypes: exampleTypes,
     AgentCards: agentCards,
     TypeGrid: typeGrid,

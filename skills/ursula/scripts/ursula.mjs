@@ -62,6 +62,46 @@ function closest(word, candidates, most = 2) {
   return tied ? undefined : best;
 }
 
+// src/types.ts
+class UrsulaError extends Error {
+  code;
+  line;
+  column;
+  hint;
+  suggestion;
+  example;
+  minWidth;
+  constructor(message, code, line, advice = {}) {
+    super(line === undefined ? message : `line ${line}: ${message}`);
+    this.name = "UrsulaError";
+    this.code = code;
+    if (line !== undefined)
+      this.line = line;
+    if (advice.column !== undefined)
+      this.column = advice.column;
+    if (advice.hint !== undefined)
+      this.hint = advice.hint;
+    if (advice.suggestion !== undefined)
+      this.suggestion = advice.suggestion;
+    if (advice.example !== undefined)
+      this.example = advice.example;
+    if (advice.minWidth !== undefined)
+      this.minWidth = advice.minWidth;
+  }
+  get bare() {
+    return this.line === undefined ? this.message : this.message.slice(`line ${this.line}: `.length);
+  }
+  get advice() {
+    return {
+      ...this.column === undefined ? {} : { column: this.column },
+      ...this.hint === undefined ? {} : { hint: this.hint },
+      ...this.suggestion === undefined ? {} : { suggestion: this.suggestion },
+      ...this.example === undefined ? {} : { example: this.example },
+      ...this.minWidth === undefined ? {} : { minWidth: this.minWidth }
+    };
+  }
+}
+
 // src/render/colors.ts
 var COLORS = {
   fg: ["#201f1e", "#efeeec"],
@@ -102,6 +142,107 @@ var COLORS = {
 };
 function fillColors(rule, mode) {
   return rule.replace(/\$([a-z][a-z0-9-]*)/g, (_, name) => `var(--ursula-${name},${COLORS[name]?.[mode] ?? "inherit"})`);
+}
+var PRESET_NAMES = ["monochrome", "blueprint"];
+var MONOCHROME = {
+  fg: ["#111111", "#f2f2f2"],
+  muted: ["#4a4a4a", "#bdbdbd"],
+  faint: ["#6b6b6b", "#999999"],
+  line: ["#3a3a3a", "#c4c4c4"],
+  border: ["#222222", "#dddddd"],
+  hair: ["#dcdcdc", "#333333"],
+  surface: ["#ffffff", "#0d0d0d"],
+  lane: ["#eeeeee", "#1c1c1c"],
+  "chip-fill": ["#f1f1f1", "#1f1f1f"],
+  accent: ["#000000", "#ffffff"],
+  "start-fill": ["#161616", "#f2f2f2"],
+  "accent-tint": ["#e3e3e3", "#2e2e2e"],
+  "on-accent": ["#ffffff", "#0d0d0d"],
+  bar: ["#bdbdbd", "#4d4d4d"],
+  "tint-outer": ["#f6f6f6", "#141414"],
+  "tint-inner": ["#f3f3f3", "#121212"],
+  "tint-chip": ["#e9e9e9", "#222222"],
+  s1: ["#0e0e0e", "#f3f3f3"],
+  "s1-tint": ["#c0c0c0", "#696969"],
+  s2: ["#737373", "#6f6f6f"],
+  "s2-tint": ["#dbdbdb", "#343434"],
+  s3: ["#373737", "#b9b9b9"],
+  "s3-tint": ["#cbcbcb", "#525252"],
+  s4: ["#545454", "#939393"],
+  "s4-tint": ["#d3d3d3", "#434343"],
+  s5: ["#1c1c1c", "#dfdfdf"],
+  "s5-tint": ["#c4c4c4", "#616161"],
+  s6: ["#636363", "#818181"],
+  "s6-tint": ["#d6d6d6", "#3b3b3b"],
+  s7: ["#292929", "#cccccc"],
+  "s7-tint": ["#c7c7c7", "#595959"],
+  s8: ["#454545", "#a6a6a6"],
+  "s8-tint": ["#cfcfcf", "#4a4a4a"],
+  paper: ["#ffffff", "#0d0d0d"]
+};
+var BLUEPRINT = {
+  fg: ["#0b2545", "#eaf4ff"],
+  muted: ["#2c4b78", "#b7d3f0"],
+  faint: ["#3f5f8c", "#8fb5e0"],
+  line: ["#1d4a82", "#bcd8f5"],
+  border: ["#103a70", "#d9ebff"],
+  hair: ["#b3cbe6", "#2c5b94"],
+  surface: ["#e8f1fb", "#0b2d56"],
+  lane: ["#d6e5f6", "#12407a"],
+  "chip-fill": ["#dae7f6", "#12407a"],
+  accent: ["#0a5aa8", "#7fdcff"],
+  "start-fill": ["#12407a", "#cfe6ff"],
+  "accent-tint": ["#c9def5", "#1a4c8c"],
+  "on-accent": ["#f4f9ff", "#0b2d56"],
+  bg: ["#e8f1fb", "#0b2d56"],
+  bar: ["#9db9d9", "#3f6ca6"],
+  "tint-outer": ["#dfeaf8", "#0e3566"],
+  "tint-inner": ["#e3edf9", "#0d3260"],
+  "tint-chip": ["#d2e1f3", "#143f78"],
+  s1: ["#0a5aa8", "#7fdcff"],
+  "s1-tint": ["#bcd3ea", "#3c769d"],
+  s2: ["#a14500", "#ffd36b"],
+  "s2-tint": ["#dacfc9", "#71735f"],
+  s3: ["#8a1f78", "#ff9fc0"],
+  "s3-tint": ["#d5c7e1", "#715d83"],
+  s4: ["#17703f", "#8fe6a6"],
+  "s4-tint": ["#bed7d5", "#427b78"],
+  s5: ["#5236b0", "#c2b2ff"],
+  "s5-tint": ["#caccec", "#58659d"],
+  s6: ["#a3202f", "#ffab80"],
+  "s6-tint": ["#dac7d2", "#716268"],
+  s7: ["#3b4f63", "#bccade"],
+  "s7-tint": ["#c5d1dd", "#69819d"],
+  s8: ["#6b5a00", "#8aa6cc"],
+  "s8-tint": ["#cfd3c9", "#49678c"],
+  paper: ["#e8f1fb", "#0b2d56"]
+};
+var PRESETS = { monochrome: MONOCHROME, blueprint: BLUEPRINT };
+function presetNamed(name) {
+  const found = typeof name === "string" && PRESET_NAMES.includes(name) ? PRESETS[name] : undefined;
+  if (found !== undefined)
+    return found;
+  const near = typeof name === "string" ? closest(name, PRESET_NAMES) : undefined;
+  throw new UrsulaError(`unknown preset ${JSON.stringify(name)}; the presets are ${PRESET_NAMES.join(", ")}`, "preset", undefined, near === undefined ? {} : { suggestion: near });
+}
+function colorsOf(preset) {
+  return preset === undefined ? COLORS : { ...COLORS, ...presetNamed(preset) };
+}
+var DARK_RULES_AT = `
+@media (prefers-color-scheme: dark){
+`;
+function withPreset(svg, preset) {
+  if (preset === undefined)
+    return svg;
+  const table = presetNamed(preset);
+  const swap = (css, mode) => css.replace(/var\(--ursula-([a-z0-9-]+),([^)]*)\)/g, (whole, name) => {
+    const value = table[name]?.[mode];
+    return value === undefined ? whole : `var(--ursula-${name},${value})`;
+  });
+  return svg.replace(/<style>([\s\S]*?)<\/style>/g, (_, css) => {
+    const at = css.indexOf(DARK_RULES_AT);
+    return `<style>${at < 0 ? swap(css, 0) : `${swap(css.slice(0, at), 0)}${swap(css.slice(at), 1)}`}</style>`;
+  });
 }
 
 // src/text/language.ts
@@ -10650,7 +10791,7 @@ function legendSvg(legend, margin) {
   }
   return `<g class="ursula-legend">${parts.join("")}</g>`;
 }
-function renderSvg(input, opts = {}) {
+function drawSvg(input, opts) {
   const layout = opts.legend === undefined ? input : withLegend(input, pixelRuler(), opts.legend);
   const heading = opts.drawTitle === undefined || opts.drawTitle === "" ? undefined : opts.drawTitle;
   const rowH = heading === undefined ? 0 : TITLE_ROW;
@@ -10690,12 +10831,19 @@ function renderSvg(input, opts = {}) {
     "</svg>"
   ].join("");
 }
+function renderSvg(input, opts = {}) {
+  return withPreset(drawSvg(input, opts), opts.preset);
+}
 
 // src/render/html.ts
 var PAPER = ["#ffffff", "#16181d"];
-function variables(mode) {
-  const colours = Object.entries(COLORS).filter(([name]) => name !== "bg").map(([name, pair]) => `--ursula-${name}:${pair[mode]}`);
-  return [...colours, `--ursula-paper:${PAPER[mode]}`].join(";");
+function paperOf(preset) {
+  return preset === undefined ? PAPER : presetNamed(preset)["paper"] ?? PAPER;
+}
+function variables(mode, preset) {
+  const grounded = preset !== undefined && presetNamed(preset)["bg"] !== undefined;
+  const colours = Object.entries(colorsOf(preset)).filter(([name]) => name !== "paper" && (name !== "bg" || grounded)).map(([name, pair]) => `--ursula-${name}:${pair[mode]}`);
+  return [...colours, `--ursula-paper:${paperOf(preset)[mode]}`].join(";");
 }
 var BAKE_SOURCE = `function ursulaBake(text, get) {
   return text.replace(/var\\(--ursula-([a-z0-9-]+)\\s*(?:,[^)]*)?\\)/g, function (_, name) { return get(name); });
@@ -10707,11 +10855,12 @@ function fileBase(title) {
   const slug = (title ?? "").toLowerCase().replace(/[^a-z0-9ㄱ-ㆎ가-힣]+/g, "-").replace(/^-+|-+$/g, "");
   return slug === "" ? "diagram" : slug;
 }
-var STYLE = `
+function style(preset) {
+  return `
 *{box-sizing:border-box}
-:root{${variables(0)};color-scheme:light}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){${variables(1)};color-scheme:dark}}
-:root[data-theme="dark"]{${variables(1)};color-scheme:dark}
+:root{${variables(0, preset)};color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){${variables(1, preset)};color-scheme:dark}}
+:root[data-theme="dark"]{${variables(1, preset)};color-scheme:dark}
 body{margin:0;padding:16px;background:var(--ursula-paper);color:var(--ursula-fg);font-family:${FONT_STACK}}
 h1{margin:0 0 8px;font-size:16px;font-weight:600}
 .ursula-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 12px}
@@ -10724,8 +10873,9 @@ h1{margin:0 0 8px;font-size:16px;font-weight:600}
 [data-node]{cursor:pointer}
 svg[data-focus] [data-node]:not([data-on]),svg[data-focus] [data-from]:not([data-on]){opacity:.25}
 #ursula-raw{margin:12px 0 0;padding:8px;white-space:pre-wrap;border:1px solid var(--ursula-border);border-radius:6px;background:var(--ursula-surface);color:var(--ursula-fg);font-size:12px}
-@media print{:root,:root:not([data-theme="light"]),:root[data-theme="dark"]{${variables(0)};color-scheme:light}.ursula-tools,#ursula-raw,#ursula-note{display:none}svg[data-focus] [data-node]:not([data-on]),svg[data-focus] [data-from]:not([data-on]){opacity:1}}
+@media print{:root,:root:not([data-theme="light"]),:root[data-theme="dark"]{${variables(0, preset)};color-scheme:light}.ursula-tools,#ursula-raw,#ursula-note{display:none}svg[data-focus] [data-node]:not([data-on]),svg[data-focus] [data-from]:not([data-on]){opacity:1}}
 `.trim();
+}
 var SCRIPT = `
 (function () {
   ${BAKE_SOURCE}
@@ -10903,7 +11053,7 @@ function renderHtmlDocument(svg, layout, source, opts = {}) {
     '<meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
     `<title>${escapeXml(title)}</title>`,
-    `<style>${STYLE}</style>`,
+    `<style>${style(opts.preset)}</style>`,
     "</head>",
     `<body data-file="${escapeXml(fileBase(opts.title))}">`,
     ...opts.title === undefined ? [] : [`<h1>${escapeXml(opts.title)}</h1>`],
@@ -10945,9 +11095,10 @@ function turnStartMarkers(svg) {
   });
   return ids.reduce((text, id) => text.split(`marker-start="url(#${id})"`).join(`marker-start="url(#${id}-start-turned)"`), fixed);
 }
-function bakeSvg(svg, theme) {
+function bakeSvg(svg, theme, preset) {
   const mode = theme === "dark" ? 1 : 0;
-  return turnStartMarkers(svg).replace(DARK_RULES, "").replace(VARIABLE, (whole, name, fallback) => COLORS[name]?.[mode] ?? fallback?.trim() ?? whole).replace(FONT_FAMILY, (_, list) => `font-family:${list.replace(/'/g, "")}`);
+  const colors = colorsOf(preset);
+  return turnStartMarkers(svg).replace(DARK_RULES, "").replace(VARIABLE, (whole, name, fallback) => colors[name]?.[mode] ?? fallback?.trim() ?? whole).replace(FONT_FAMILY, (_, list) => `font-family:${list.replace(/'/g, "")}`);
 }
 function validScale(scale) {
   return Number.isFinite(scale) && scale > 0 && scale <= MAX_SCALE;
@@ -10957,9 +11108,9 @@ function svgToPng(svg, resvg, opts = {}) {
   const scale = opts.scale ?? DEFAULT_SCALE;
   if (!validScale(scale))
     throw new RangeError(`scale must be above 0 and at most ${MAX_SCALE}; got ${scale}`);
-  const drawn = new resvg.Resvg(bakeSvg(svg, theme), {
+  const drawn = new resvg.Resvg(bakeSvg(svg, theme, opts.preset), {
     fitTo: { mode: "zoom", value: scale },
-    background: PAPER[theme === "dark" ? 1 : 0],
+    background: paperOf(opts.preset)[theme === "dark" ? 1 : 0],
     font: fontOptions(opts.fonts ?? { system: true, ...opts.fontDirs === undefined ? {} : { dirs: opts.fontDirs } })
   });
   return drawn.render().asPng();
@@ -10982,6 +11133,7 @@ var OPTIONS = [
   { name: "--color", help: "text with ANSI colours", apply: (req) => ({ ...req, color: true }) },
   { name: "--title", value: "TEXT", help: "the page title of html", apply: (req, v) => ({ ...req, title: v }) },
   { name: "--theme", value: "T", choices: ["auto", "light", "dark"], help: "the starting theme of html, or the colours of png (auto is light): auto, light, dark", apply: choice("theme", ["auto", "light", "dark"]) },
+  { name: "--preset", value: "P", choices: PRESET_NAMES, help: `a colour preset of svg, text-svg, html and png: ${PRESET_NAMES.join(", ")}; the terminal text keeps its tones`, apply: choice("preset", PRESET_NAMES) },
   {
     name: "--scale",
     value: "N",
@@ -16941,46 +17093,6 @@ function arrange(graph, ruler, opts) {
   return layoutLayered(graph, ruler, { ...rest, ...legend === undefined ? {} : { legend }, ...composition === undefined ? {} : { composition }, ...refine === undefined ? {} : { refine }, ...questions === undefined ? {} : { questions }, ...fold === undefined ? {} : { fold }, ...quick === undefined ? {} : { quick }, ...quality === undefined ? {} : { quality }, ...nested === undefined ? {} : { nested }, ...nestedSpread === undefined ? {} : { nestedSpread }, ...spreadProbe === undefined ? {} : { spreadProbe } });
 }
 
-// src/types.ts
-class UrsulaError extends Error {
-  code;
-  line;
-  column;
-  hint;
-  suggestion;
-  example;
-  minWidth;
-  constructor(message, code, line, advice = {}) {
-    super(line === undefined ? message : `line ${line}: ${message}`);
-    this.name = "UrsulaError";
-    this.code = code;
-    if (line !== undefined)
-      this.line = line;
-    if (advice.column !== undefined)
-      this.column = advice.column;
-    if (advice.hint !== undefined)
-      this.hint = advice.hint;
-    if (advice.suggestion !== undefined)
-      this.suggestion = advice.suggestion;
-    if (advice.example !== undefined)
-      this.example = advice.example;
-    if (advice.minWidth !== undefined)
-      this.minWidth = advice.minWidth;
-  }
-  get bare() {
-    return this.line === undefined ? this.message : this.message.slice(`line ${this.line}: `.length);
-  }
-  get advice() {
-    return {
-      ...this.column === undefined ? {} : { column: this.column },
-      ...this.hint === undefined ? {} : { hint: this.hint },
-      ...this.suggestion === undefined ? {} : { suggestion: this.suggestion },
-      ...this.example === undefined ? {} : { example: this.example },
-      ...this.minWidth === undefined ? {} : { minWidth: this.minWidth }
-    };
-  }
-}
-
 // src/parse.ts
 var IMPLICIT_LANE = "_";
 var ID = /[\p{L}\p{N}_]+/uy;
@@ -18770,7 +18882,11 @@ function selectFrontEnd(src) {
   };
   return {
     ...found,
-    svg: guard((s, o) => found.svg(blankFrontMatter(s), head(s, o))),
+    svg: (s, o) => {
+      if (o.preset !== undefined)
+        presetNamed(o.preset);
+      return withPreset(guard((t, p) => found.svg(blankFrontMatter(t), head(t, p)))(s, o), o.preset);
+    },
     textLines: guard((s, w, o) => {
       const lines = found.textLines(blankFrontMatter(s), w, head(s, o));
       return o.charset === "ascii" ? toAscii(lines, ascii) : lines;
@@ -35516,7 +35632,7 @@ var SIZE = String.raw`(?:\s*:\s*(\S+))?`;
 var SET = new RegExp(String.raw`^set\s+(${ID8})${LABEL}${SIZE}\s*$`, "u");
 var UNION = new RegExp(String.raw`^union\s+((?:${ID8})(?:\s*,\s*(?:${ID8}))+)${LABEL}${SIZE}\s*$`, "u");
 var TEXT = new RegExp(String.raw`^text\s+(${ID8})${LABEL}\s*$`, "u");
-var STYLE2 = new RegExp(String.raw`^style\s+((?:${ID8})(?:\s*,\s*(?:${ID8}))*)\s+(.+)$`, "u");
+var STYLE = new RegExp(String.raw`^style\s+((?:${ID8})(?:\s*,\s*(?:${ID8}))*)\s+(.+)$`, "u");
 var NUMBER5 = /^\d+(?:\.\d+)?$/u;
 var unquote8 = (id) => id.startsWith('"') ? id.slice(1, -1) : id;
 function splitIds(list) {
@@ -35603,7 +35719,7 @@ function parseVenn(src, heading) {
       current.texts.push(node);
       continue;
     }
-    const style = STYLE2.exec(s);
+    const style = STYLE.exec(s);
     if (style !== null) {
       styleLines.push({ ids: splitIds(style[1] ?? ""), props: style[2] ?? "", line });
       continue;
@@ -38231,7 +38347,7 @@ function rules() {
     ".ursula-ts--accent{fill:$accent}"
   ];
 }
-function renderTextSvg(lines) {
+function renderTextSvg(lines, opts = {}) {
   const cells = grid(lines);
   const columns = Math.max(0, ...cells.map((row) => row.length));
   const width = columns * CW + 2 * PAD5;
@@ -38315,14 +38431,14 @@ function renderTextSvg(lines) {
     ...[...outlines].map(([tone, d]) => `<path class="ursula-tl ursula-tl--round${toneClass("ursula-tl", tone)}" d="${d}"/>`),
     ...[...fills].map(([tone, d]) => `<path class="ursula-ts${toneClass("ursula-ts", tone)}" d="${d}"/>`)
   ];
-  return [
+  return withPreset([
     `<svg xmlns="http://www.w3.org/2000/svg" class="ursula ursula-text" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img">`,
     `<title>Text drawing: ${cells.length} rows, ${columns} columns</title>`,
     `<style>${styleSheet(rules())}</style>`,
     ...paths,
     `<g class="ursula-tt">${texts.join("")}</g>`,
     "</svg>"
-  ].join("");
+  ].join(""), opts.preset);
 }
 // src/layered/details.ts
 var MOST2 = 5;
@@ -38565,11 +38681,11 @@ function fixSource(src) {
 // src/html.ts
 function renderHtml(src, opts = {}) {
   const frontEnd = selectFrontEnd(src);
-  const svgOpts = { ...opts.maxWidth === undefined ? {} : { maxWidth: opts.maxWidth }, ...opts.title === undefined ? {} : { title: opts.title } };
+  const svgOpts = { ...opts.maxWidth === undefined ? {} : { maxWidth: opts.maxWidth }, ...opts.title === undefined ? {} : { title: opts.title }, ...opts.preset === undefined ? {} : { preset: opts.preset } };
   const svg = frontEnd.svg(src, svgOpts);
   const laid = frontEnd.json(src, "svg", svgOpts);
   const layout = typeof laid === "object" && laid !== null && "nodes" in laid && "edges" in laid ? laid : undefined;
-  return renderHtmlDocument(svg, layout, src, { ...opts.title === undefined ? {} : { title: opts.title }, ...opts.theme === undefined ? {} : { theme: opts.theme } });
+  return renderHtmlDocument(svg, layout, src, { ...opts.title === undefined ? {} : { title: opts.title }, ...opts.theme === undefined ? {} : { theme: opts.theme }, ...opts.preset === undefined ? {} : { preset: opts.preset } });
 }
 
 // src/command/report.ts
@@ -38663,6 +38779,9 @@ function layoutOptions4(req) {
     ...req.charset === undefined ? {} : { charset: req.charset }
   };
 }
+function colourOptions(req) {
+  return req.preset === undefined ? {} : { preset: req.preset };
+}
 function graphReport(laid, src) {
   return [...checkLines(laid), ...checkDetails(laid, src)];
 }
@@ -38687,7 +38806,7 @@ function terminal3(src, req, width) {
   if (req.format === "text-svg" || req.color && frontEnd.textSpans) {
     const spans = frontEnd.textSpans ? frontEnd.textSpans(src, width, opts) : frontEnd.textLines(src, width, opts).map((text) => [{ text, tone: "normal" }]);
     const rows = spans.map((line) => line.map((s) => s.text).join(""));
-    return { rows, out: req.format === "text-svg" ? `${renderTextSvg(spans)}
+    return { rows, out: req.format === "text-svg" ? `${renderTextSvg(spans, colourOptions(req))}
 ` : `${spans.map(spansToAnsi).join(`
 `)}
 ` };
@@ -38729,7 +38848,7 @@ function drawing(src, req) {
   const width = req.width;
   switch (req.format) {
     case "html":
-      return renderHtml(src, { ...req.title === undefined ? {} : { title: req.title }, ...width === undefined ? {} : { maxWidth: width }, ...req.theme === undefined ? {} : { theme: req.theme } });
+      return renderHtml(src, { ...req.title === undefined ? {} : { title: req.title }, ...width === undefined ? {} : { maxWidth: width }, ...req.theme === undefined ? {} : { theme: req.theme }, ...colourOptions(req) });
     case "check":
       return checkReport(src, req);
     case "text":
@@ -38739,7 +38858,7 @@ function drawing(src, req) {
       return `${JSON.stringify(frontEnd.json(src, "svg", opts), null, 2)}
 `;
     default:
-      return `${frontEnd.svg(src, opts)}
+      return `${frontEnd.svg(src, { ...opts, ...colourOptions(req) })}
 `;
   }
 }
@@ -38761,10 +38880,11 @@ function png(src, req, host) {
   if (resvg === undefined)
     return { stdout: "", stderr: `error: ${PNG_HINT}
 `, code: 2 };
-  const svg = selectFrontEnd(src).svg(src, layoutOptions4(req));
+  const svg = selectFrontEnd(src).svg(src, { ...layoutOptions4(req), ...colourOptions(req) });
   const chosen = host.pngFonts?.(svg);
   const bytes = svgToPng(svg, resvg, {
     theme: req.theme === "dark" ? "dark" : "light",
+    ...colourOptions(req),
     ...req.scale === undefined ? {} : { scale: req.scale },
     ...chosen === undefined ? {} : { fonts: chosen.fonts }
   });
@@ -38840,8 +38960,7 @@ Errors
   'fixed: line 1: flowchrt → flowchart'; make the same change in your text.
 
 Network
-  Only 'update' uses the network. Drawing reads nothing but the text and draws
-  the same picture every time, offline.
+  Only 'update' uses the network; drawing is offline and the same every time.
 
 Exit codes
   0 drawn   1 the text has an error   2 wrong options   3 too narrow   4 engine failure
@@ -39052,6 +39171,7 @@ var TOOLS = [
         source: { type: "string", description: 'The Mermaid text, header first (for example "flowchart LR").' },
         format: { type: "string", enum: ["text", "text-svg", "svg", "html", "png"], description: "What to draw; text by default." },
         theme: { type: "string", enum: ["light", "dark"], description: "The colours of png; light by default." },
+        preset: { type: "string", enum: [...PRESET_NAMES], description: "A colour preset of svg, text-svg, html and png: monochrome (greys only) or blueprint (blue ground, pale lines). The plain colours by default; the terminal text keeps its tones." },
         width: { type: "integer", minimum: 1, description: "Columns for text and text-svg; 100 by default." },
         charset: { type: "string", enum: ["unicode", "ascii"], description: "Box-drawing characters (unicode, the default) or ascii only." },
         check: { type: "boolean", description: "Also return the engine's check report (counts, crossing lines, questions) as a second text. Beside text and text-svg the report counts the terminal drawing itself; beside the other formats it counts the svg layout." },
@@ -39112,6 +39232,7 @@ function render3(args, host) {
   const { src, note } = fixedSource(args);
   const format = oneOf(args, "format", ["text", "text-svg", "svg", "html", "png"]) ?? "text";
   const theme = oneOf(args, "theme", ["light", "dark"]);
+  const preset = oneOf(args, "preset", PRESET_NAMES);
   const charset = oneOf(args, "charset", ["unicode", "ascii"]);
   const width = args["width"];
   if (width !== undefined && (typeof width !== "number" || !Number.isInteger(width) || width < 1))
@@ -39126,6 +39247,7 @@ function render3(args, host) {
     ...terminal ? { width: width ?? 100 } : {},
     ...charset === undefined ? {} : { charset },
     ...theme === undefined ? {} : { theme },
+    ...preset === undefined ? {} : { preset },
     check: check === true
   };
   const out = drawCommand(src, req, host);

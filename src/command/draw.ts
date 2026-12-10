@@ -44,6 +44,11 @@ function layoutOptions(req: DrawRequest) {
   };
 }
 
+/** The options of a request that colour a picture. */
+function colourOptions(req: DrawRequest) {
+  return req.preset === undefined ? {} : { preset: req.preset };
+}
+
 /** The report on a graph: the counts, then the lines that cross and the lines that bend most. */
 function graphReport(laid: Layout, src: string): string[] {
   return [...checkLines(laid), ...checkDetails(laid, src)];
@@ -85,7 +90,7 @@ function terminal(src: string, req: DrawRequest, width: number | undefined): { r
   if (req.format === 'text-svg' || (req.color && frontEnd.textSpans)) {
     const spans = frontEnd.textSpans ? frontEnd.textSpans(src, width, opts) : frontEnd.textLines(src, width, opts).map((text) => [{ text, tone: 'normal' as const }]);
     const rows = spans.map((line) => line.map((s) => s.text).join(''));
-    return { rows, out: req.format === 'text-svg' ? `${spansToSvg(spans)}\n` : `${spans.map(spansToAnsi).join('\n')}\n` };
+    return { rows, out: req.format === 'text-svg' ? `${spansToSvg(spans, colourOptions(req))}\n` : `${spans.map(spansToAnsi).join('\n')}\n` };
   }
   const rows = frontEnd.textLines(src, width, opts);
   return { rows, out: `${rows.join('\n')}\n` };
@@ -125,7 +130,7 @@ function drawing(src: string, req: DrawRequest): string {
   const width = req.width;
   switch (req.format) {
     case 'html':
-      return renderHtml(src, { ...(req.title === undefined ? {} : { title: req.title }), ...(width === undefined ? {} : { maxWidth: width }), ...(req.theme === undefined ? {} : { theme: req.theme }) });
+      return renderHtml(src, { ...(req.title === undefined ? {} : { title: req.title }), ...(width === undefined ? {} : { maxWidth: width }), ...(req.theme === undefined ? {} : { theme: req.theme }), ...colourOptions(req) });
     case 'check':
       return checkReport(src, req);
     case 'text':
@@ -134,7 +139,7 @@ function drawing(src: string, req: DrawRequest): string {
     case 'json':
       return `${JSON.stringify(frontEnd.json(src, 'svg', opts), null, 2)}\n`;
     default:
-      return `${frontEnd.svg(src, opts)}\n`;
+      return `${frontEnd.svg(src, { ...opts, ...colourOptions(req) })}\n`;
   }
 }
 
@@ -157,10 +162,11 @@ export function drawCommand(src: string, req: DrawRequest, host: Host = {}): Out
 function png(src: string, req: DrawRequest, host: Host): Outcome {
   const resvg = host.loadPng?.();
   if (resvg === undefined) return { stdout: '', stderr: `error: ${PNG_HINT}\n`, code: 2 };
-  const svg = selectFrontEnd(src).svg(src, layoutOptions(req));
+  const svg = selectFrontEnd(src).svg(src, { ...layoutOptions(req), ...colourOptions(req) });
   const chosen = host.pngFonts?.(svg);
   const bytes = svgToPng(svg, resvg, {
     theme: req.theme === 'dark' ? 'dark' : 'light',
+    ...colourOptions(req),
     ...(req.scale === undefined ? {} : { scale: req.scale }),
     ...(chosen === undefined ? {} : { fonts: chosen.fonts }),
   });

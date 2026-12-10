@@ -59,7 +59,8 @@ ursula-diagram flow.mmd --format fixed > flow-fixed.mmd
 
 파일을 주지 않으면 명령은 표준 입력에서 글을 읽습니다. `--theme auto|light|dark`는 `html` 페이지의 밝은·어두운
 모드를 정하고, `auto`는 시스템 설정을 따릅니다. `png`에서는 그림에 박을 색을 고르고 배경을 한 색으로 칠합니다.
-여기서 `auto`는 밝은 모드입니다.
+여기서 `auto`는 밝은 모드입니다. `--preset monochrome|blueprint`는 `svg`, `text-svg`, `html`, `png`에 색 프리셋을
+입힙니다([색 바꾸기](/ko/guide/colours#presets)). `text`는 제 색조를 그대로 둡니다.
 
 `png`는 선택 설치 패키지 `@resvg/resvg-js`로 SVG를 그립니다. `ursula-diagram`을 설치해도 이 패키지는 따라오지 않습니다.
 글자는 그 컴퓨터에 설치된 글꼴로 그리므로, 한글·중국어·일본어 라벨에는 그런 글꼴이 있어야 합니다. macOS에는 있고,

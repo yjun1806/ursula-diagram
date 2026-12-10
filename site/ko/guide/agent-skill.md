@@ -49,9 +49,9 @@ npx skills update
 ## MCP로
 
 셸이 없는 에이전트에서는 `ursula-diagram mcp`가 같은 명령을 표준 입출력 MCP 서버로 띄웁니다. 도구는 셋입니다.
-`render`(`format`, `width`, `charset`, 점검 결과를 함께 받는 `check`, `fix`), `check`(`fix`), `syntax`. `render`는 따로 정하지 않으면
+`render`(`format`, `theme`, `preset`, `width`, `charset`, 점검 결과를 함께 받는 `check`, `fix`), `check`(`fix`), `syntax`. `render`는 따로 정하지 않으면
 `text` 형식을 `width` 100으로 그립니다. `format`은 `text`, `text-svg`, `svg`, `html`, `png` 가운데 하나입니다. `fix: true`를 주면
-결과 끝에 고친 곳과 고친 글이 붙습니다. `format: "png"`(`theme`은 light나 dark)는 그림을 이미지 내용으로 돌려줘서, 이미지를
+결과 끝에 고친 곳과 고친 글이 붙습니다. `preset`(`monochrome` 또는 `blueprint`)은 `svg`, `text-svg`, `html`, `png`의 색을 바꿉니다. `format: "png"`(`theme`은 light나 dark)는 그림을 이미지 내용으로 돌려줘서, 이미지를
 보여 주는 클라이언트에서 그림이 바로 보입니다. `@resvg/resvg-js`가 있어야 하고, 없으면 설치 명령을 담은 오류가 돌아옵니다.
 글꼴이 없으면 이미지와 함께 어떤 글자가 빠졌는지 적은 `warning: …` 한 줄이 돌아옵니다.
 

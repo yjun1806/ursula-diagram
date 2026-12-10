@@ -1,8 +1,9 @@
 // A PNG of a drawing. The engine has no rasterizer of its own: the optional package @resvg/resvg-js draws the SVG, and
 // whoever asks for a PNG hands its module in. A PNG cannot follow CSS variables or the viewer's colour scheme, so
 // every colour is fixed to one scheme before it is drawn.
-import { COLORS } from './colors.ts';
-import { PAPER } from './html.ts';
+import { colorsOf } from './colors.ts';
+import type { PresetName } from './colors.ts';
+import { paperOf } from './html.ts';
 
 export type PngTheme = 'light' | 'dark';
 
@@ -32,6 +33,8 @@ export interface PngOptions {
   scale?: number;
   /** The colours the picture is drawn in; light by default. */
   theme?: PngTheme;
+  /** The colour preset the drawing was drawn with; the colours and the page behind it are the preset's. */
+  preset?: PresetName;
   /** Folders of fonts to load besides the system fonts the renderer finds by itself. */
   fontDirs?: readonly string[];
 }
@@ -82,11 +85,12 @@ function turnStartMarkers(svg: string): string {
  * turns them. The quotes around font names go too: the renderer's style reader drops the closing quote of a quoted
  * name, and then no font of the list matches.
  */
-export function bakeSvg(svg: string, theme: PngTheme): string {
+export function bakeSvg(svg: string, theme: PngTheme, preset?: PresetName): string {
   const mode = theme === 'dark' ? 1 : 0;
+  const colors = colorsOf(preset);
   return turnStartMarkers(svg)
     .replace(DARK_RULES, '')
-    .replace(VARIABLE, (whole, name: string, fallback: string | undefined) => COLORS[name]?.[mode] ?? fallback?.trim() ?? whole)
+    .replace(VARIABLE, (whole, name: string, fallback: string | undefined) => colors[name]?.[mode] ?? fallback?.trim() ?? whole)
     .replace(FONT_FAMILY, (_, list: string) => `font-family:${list.replace(/'/g, '')}`);
 
 }
@@ -104,9 +108,9 @@ export function svgToPng(svg: string, resvg: ResvgModule, opts: PngOptions & { f
   const theme = opts.theme ?? 'light';
   const scale = opts.scale ?? DEFAULT_SCALE;
   if (!validScale(scale)) throw new RangeError(`scale must be above 0 and at most ${MAX_SCALE}; got ${scale}`);
-  const drawn = new resvg.Resvg(bakeSvg(svg, theme), {
+  const drawn = new resvg.Resvg(bakeSvg(svg, theme, opts.preset), {
     fitTo: { mode: 'zoom', value: scale },
-    background: PAPER[theme === 'dark' ? 1 : 0],
+    background: paperOf(opts.preset)[theme === 'dark' ? 1 : 0],
     font: fontOptions(opts.fonts ?? { system: true, ...(opts.fontDirs === undefined ? {} : { dirs: opts.fontDirs }) }),
   });
   return drawn.render().asPng();

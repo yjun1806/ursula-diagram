@@ -59,7 +59,8 @@ ursula-diagram flow.mmd --format fixed > flow-fixed.mmd
 
 The command reads standard input when no file is given. `--theme auto|light|dark` sets the light or dark of an
 `html` page; `auto` follows the system setting. For `png` it picks the colours written into the image, on a solid
-page colour; `auto` is light there.
+page colour; `auto` is light there. `--preset monochrome|blueprint` gives `svg`, `text-svg`, `html` and `png` a colour
+preset ([Colours](/guide/colours#presets)); `text` keeps its tones.
 
 `png` draws the SVG with the optional package `@resvg/resvg-js`, which `ursula-diagram` does not install. The text
 is set in the fonts installed on the machine, so Korean, Chinese or Japanese labels need such a font. macOS has
