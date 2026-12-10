@@ -19,7 +19,7 @@ const NAME = String.raw`(?:` + '`[^`]+`' + String.raw`|[^\s"` + '`' + String.raw
 const REL = String.raw`(?:<\||\*|o|<|\(\))?(?:--|\.\.)(?:\|>|\*|o|>|\(\))?`;
 const RELATION = new RegExp(`^(${NAME})(?:\\s+"([^"]*)")?\\s+(${REL})\\s+(?:"([^"]*)"\\s+)?(${NAME})(?:\\s*:\\s*(.*))?$`, 'u');
 const CLASS_DECL = new RegExp(
-  String.raw`^class\s+(` + '`[^`]+`' + String.raw`|[^\s"` + '`' + String.raw`:{\[<]+)\s*(?:\[\s*"([^"]*)"\s*\])?\s*(?::::[\w-]+)?\s*(?:<<\s*([^>]*?)\s*>>)?\s*(\{)?\s*(\})?\s*$`,
+  String.raw`^class\s+(` + '`[^`]+`' + String.raw`|[^\s"` + '`' + String.raw`:{\[<~]+~[^"` + '`' + String.raw`:{\[<]*~|[^\s"` + '`' + String.raw`:{\[<]+)\s*(?:\[\s*"([^"]*)"\s*\])?\s*(?::::[\w-]+)?\s*(?:<<\s*([^>]*?)\s*>>)?\s*(\{)?\s*(\})?\s*$`,
   'u',
 );
 const ANNOTATION_LINE = /^<<\s*([^>]*?)\s*>>\s*(\S.*)?$/u;

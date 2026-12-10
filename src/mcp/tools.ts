@@ -20,7 +20,7 @@ const plain: DrawRequest = { format: 'text', legend: true, color: false, check: 
 const FIX = {
   type: 'boolean',
   description:
-    'Fix what has one reading (a misspelt header or keyword, a flowchart ->) before drawing. The last text of the result then names each fix and gives the fixed source; keep that source in place of yours.',
+    'Fix what has one reading (a misspelt header or keyword, a flowchart ->, kanban metadata on a line of its own) before drawing. The last text of the result then names each fix and gives the fixed source; keep that source in place of yours.',
 } as const;
 
 export const TOOLS = [

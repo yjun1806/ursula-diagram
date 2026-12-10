@@ -10976,7 +10976,7 @@ var OPTIONS = [
     help: "columns for text and text-svg; fails with code 3 when the drawing cannot fit",
     apply: (req, v) => v.trim() !== "" && Number.isFinite(Number(v)) ? { ...req, width: Number(v) } : undefined
   },
-  { name: "--fix", help: "fix a misspelt header or keyword and a flowchart ->, draw, and name each fix on stderr", apply: (req) => ({ ...req, fix: true }) },
+  { name: "--fix", help: "fix a misspelt header or keyword, a flowchart -> and kanban metadata on its own line, draw, and name each fix on stderr", apply: (req) => ({ ...req, fix: true }) },
   { name: "--check", help: "with a drawing format: the drawing to stdout, the check report to stderr (beside text or text-svg it counts the terminal drawing, else the svg layout)", apply: (req) => ({ ...req, check: true }) },
   { name: "--charset", value: "C", choices: ["unicode", "ascii"], help: "text in box-drawing characters (unicode, the default) or ascii only", apply: choice("charset", ["unicode", "ascii"]) },
   { name: "--color", help: "text with ANSI colours", apply: (req) => ({ ...req, color: true }) },
@@ -18838,7 +18838,7 @@ var LANE3 = "_";
 var NAME2 = String.raw`(?:` + "`[^`]+`" + String.raw`|[^\s"` + "`" + String.raw`:]+)(?::::[\w-]+)?`;
 var REL = String.raw`(?:<\||\*|o|<|\(\))?(?:--|\.\.)(?:\|>|\*|o|>|\(\))?`;
 var RELATION = new RegExp(`^(${NAME2})(?:\\s+"([^"]*)")?\\s+(${REL})\\s+(?:"([^"]*)"\\s+)?(${NAME2})(?:\\s*:\\s*(.*))?$`, "u");
-var CLASS_DECL = new RegExp(String.raw`^class\s+(` + "`[^`]+`" + String.raw`|[^\s"` + "`" + String.raw`:{\[<]+)\s*(?:\[\s*"([^"]*)"\s*\])?\s*(?::::[\w-]+)?\s*(?:<<\s*([^>]*?)\s*>>)?\s*(\{)?\s*(\})?\s*$`, "u");
+var CLASS_DECL = new RegExp(String.raw`^class\s+(` + "`[^`]+`" + String.raw`|[^\s"` + "`" + String.raw`:{\[<~]+~[^"` + "`" + String.raw`:{\[<]*~|[^\s"` + "`" + String.raw`:{\[<]+)\s*(?:\[\s*"([^"]*)"\s*\])?\s*(?::::[\w-]+)?\s*(?:<<\s*([^>]*?)\s*>>)?\s*(\{)?\s*(\})?\s*$`, "u");
 var ANNOTATION_LINE = /^<<\s*([^>]*?)\s*>>\s*(\S.*)?$/u;
 var MEMBER = new RegExp(`^(${NAME2})\\s*:(?!:)\\s*(.+)$`, "u");
 var NAMESPACE = /^namespace\s+([^\s["{]+)\s*(?:\[\s*"([^"]*)"\s*\])?\s*\{\s*(\})?\s*$/u;
@@ -24217,6 +24217,8 @@ function parseMetadata(body, line) {
   return found;
 }
 function parseItem(text, line) {
+  if (text.startsWith("@{"))
+    throw new UrsulaError('Metadata "@{ … }" stands on a line of its own; write it at the end of the line of its card or column.', "kanban-metadata-alone", line);
   if (text.includes("@{") && !text.endsWith("}"))
     throw new UrsulaError('Metadata opened with "@{" is not closed with "}".', "kanban-metadata", line);
   const withBrackets = ITEM2.exec(text);
@@ -38226,7 +38228,7 @@ function applied(src, e) {
   const rows = rowsOf3(src);
   const row = rows[e.line - 1] ?? "";
   const at = e.column - 1;
-  return rows.map((r, i) => i === e.line - 1 ? `${row.slice(0, at)}${e.to}${row.slice(at + e.from.length)}` : r).join(`
+  return rows.map((r, i) => i === e.line - 1 ? `${row.slice(0, at)}${e.to}${row.slice(at + e.from.length)}` : i + 1 === e.emptied ? r.endsWith("\r") ? "\r" : "" : r).join(`
 `);
 }
 function headerFix(src) {
@@ -38298,6 +38300,26 @@ function hintedFix(src, err) {
   const indent = row.length - row.trimStart().length;
   return { line: err.line, column: indent + change.at + 1, from: change.from, to: change.to, reason: found.hint ?? "the hint table puts this line right" };
 }
+function metadataFixes(src, err) {
+  if (err.code !== "kanban-metadata-alone")
+    return [];
+  const rows = rowsOf3(blankFrontMatter(src));
+  const lone = (row) => row !== undefined && /^@\{.*\}$/.test(row.trim());
+  const edits = [];
+  rows.forEach((row, i) => {
+    if (!lone(row))
+      return;
+    let above = i - 1;
+    while (above >= 0 && (rows[above].trim() === "" || rows[above].trim().startsWith("%%")))
+      above--;
+    const owner = above < 0 ? "" : rows[above].trim();
+    if (owner === "" || lone(rows[above]) || owner.includes("@{") || /^kanban(\s|$)/.test(owner))
+      return;
+    const column = rows[above].indexOf(owner) + 1;
+    edits.push({ line: above + 1, column, from: owner, to: `${owner}${row.trim()}`, reason: `the metadata on line ${i + 1} stood on a line of its own; it belongs to the line above it`, emptied: i + 1 });
+  });
+  return edits;
+}
 function holds2(err, e, after) {
   if (after === undefined)
     return true;
@@ -38311,16 +38333,18 @@ function fixSource(src) {
   let source = src;
   const fixes = [];
   let err = failure(source);
-  while (fixes.length < MOST_FIXES && err instanceof UrsulaError && !/width$/.test(err.code)) {
-    const edit = headerFix(source) ?? keywordFix(source, err) ?? hintedFix(source, err);
-    if (edit === undefined)
+  for (let round = 0;round < MOST_FIXES && err instanceof UrsulaError && !/width$/.test(err.code); round++) {
+    const one = headerFix(source) ?? keywordFix(source, err) ?? hintedFix(source, err);
+    const edits = one === undefined ? metadataFixes(source, err) : [one];
+    const first = edits[0];
+    if (first === undefined)
       break;
-    const next = applied(source, edit);
+    const next = edits.reduce(applied, source);
     const after = failure(next);
-    if (!holds2(err, edit, after))
+    if (!holds2(err, first, after))
       break;
     source = next;
-    fixes.push(edit);
+    fixes.push(...edits);
     err = after;
   }
   return { source, fixes };
@@ -38802,7 +38826,7 @@ class ArgumentError extends Error {
 var plain3 = { format: "text", legend: true, color: false, check: false, fix: false };
 var FIX = {
   type: "boolean",
-  description: "Fix what has one reading (a misspelt header or keyword, a flowchart ->) before drawing. The last text of the result then names each fix and gives the fixed source; keep that source in place of yours."
+  description: "Fix what has one reading (a misspelt header or keyword, a flowchart ->, kanban metadata on a line of its own) before drawing. The last text of the result then names each fix and gives the fixed source; keep that source in place of yours."
 };
 var TOOLS = [
   {
