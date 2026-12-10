@@ -71,3 +71,13 @@ export function svgTree(svg: string): SvgElement {
   if (only === undefined || only.type !== 'element' || rest.length > 0) throw new Error('svgTree: expected one element');
   return only;
 }
+
+const escape = (text: string): string => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/** The tree written as the engine writes SVG: attributes in their order, text and values escaped, the style sheet as it is. */
+export function svgText(node: SvgElement | SvgText, raw = false): string {
+  if (node.type === 'text') return raw ? node.value : escape(node.value);
+  const attributes = Object.entries(node.properties).map(([name, value]) => ` ${name}="${escape(value)}"`).join('');
+  if (node.children.length === 0) return `<${node.tagName}${attributes}/>`;
+  return `<${node.tagName}${attributes}>${node.children.map((child) => svgText(child, node.tagName === 'style')).join('')}</${node.tagName}>`;
+}
