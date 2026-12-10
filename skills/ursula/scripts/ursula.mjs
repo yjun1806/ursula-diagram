@@ -15335,10 +15335,8 @@ function columnsOpened(l, limit, only) {
     return l;
   const flat = turned(l);
   const rules = rulesOf(l);
-  const items = l.legend?.items ?? [];
-  const captions = items.map((item) => ({ x: Math.floor(item.y), y: Math.round(item.x), w: 1, h: Math.ceil(item.captionX) + cellWidth(item.caption) - Math.round(item.x) }));
   const reach = Math.max(-1, ...rules.map((r) => Math.min(r.x + r.w, Math.ceil(l.width)) - 1));
-  const done = opened(flat, { bars: [], names: rules.length === 0, fixed: captions, least: (marks) => marks === 0 ? 0 : marks + 1, grow: false, reach, most: limit === undefined || !Number.isFinite(limit) ? Number.MAX_SAFE_INTEGER : Math.floor(limit) }, only);
+  const done = opened(flat, { bars: [], names: rules.length === 0, fixed: [], least: (marks) => marks === 0 ? 0 : marks + 1, grow: false, reach, most: limit === undefined || !Number.isFinite(limit) ? Number.MAX_SAFE_INTEGER : Math.floor(limit) }, only);
   if (done.layout === flat)
     return l;
   const back = turned(done.layout);
@@ -15348,8 +15346,7 @@ function columnsOpened(l, limit, only) {
   });
   if (l.legend === undefined)
     return { ...back, lanes };
-  const right = (i) => done.fixed[i].y - captions[i].y;
-  return { ...back, lanes, legend: { ...l.legend, base: { ...l.legend.base, width: l.legend.base.width + back.width - l.width }, items: l.legend.items.map((item, i) => ({ ...item, x: item.x + right(i), captionX: item.captionX + right(i) })) } };
+  return { ...back, lanes, legend: { ...l.legend, base: { ...l.legend.base, width: l.legend.base.width + back.width - l.width } } };
 }
 function withoutRow(l, y) {
   const v = (c) => c > y ? c - 1 : c;
@@ -17176,7 +17173,8 @@ function runsOf2(edge, nodes) {
   toward(edge.points.length - 1, edge.to);
   return { cells, bits };
 }
-var together = (a, b) => a.from === b.from || a.to === b.to || a.sharedPort !== undefined && a.sharedPort.id === b.sharedPort?.id || a.trunk !== undefined && a.trunk.id === b.trunk?.id;
+var asOne = (a, b) => a.sharedPort !== undefined && a.sharedPort.id === b.sharedPort?.id || a.trunk !== undefined && a.trunk.id === b.trunk?.id;
+var together = (a, b) => a.from === b.from || a.to === b.to || asOne(a, b);
 function spotOf(l) {
   const x = Math.round(l.x);
   const w = cellWidth(l.text);
@@ -17188,14 +17186,14 @@ function written(grid, x, y, text) {
   const row = grid[y] ?? [];
   return want.every((ch, k) => (row[x + k] ?? " ") === ch);
 }
-function breaksOf(layout, lines, labels, notes, beside) {
+function breaksOf(layout, lines, labels, notes, beside, sharing) {
   const note = (what) => {
     notes?.push(what);
   };
   const grid = cellsOf(lines);
   const at = (x, y) => grid[y]?.[x] ?? " ";
-  const sideBySide = (kind, x, y, x2, y2, level) => {
-    beside?.push({ x: Math.min(x, x2), y: Math.min(y, y2), level, kind });
+  const sideBySide = (kind, x, y, x2, y2, level, of) => {
+    beside?.push({ x: Math.min(x, x2), y: Math.min(y, y2), level, kind, of });
   };
   const nodes = new Map(layout.nodes.map((n) => [n.id, n]));
   const drawn = layout.edges.filter((e) => e.invisible !== true && e.points.length >= 2);
@@ -17264,6 +17262,8 @@ function breaksOf(layout, lines, labels, notes, beside) {
       if (a === LEVEL && b === UPRIGHT3 || a === UPRIGHT3 && b === LEVEL)
         return;
       root[find(i)] = find(j);
+      if (sharing !== undefined && !asOne(drawn[i], drawn[j]))
+        sharing.push(i < j ? `${i}|${j}` : `${j}|${i}`);
     }));
   }
   let tangled = 0;
@@ -17471,7 +17471,7 @@ function breaksOf(layout, lines, labels, notes, beside) {
           hugged.add(`${i}|${box.id}`);
           hugging++;
           note(`line ${e.from}->${e.to} along box ${box.id}`);
-          sideBySide("box", x, y, nx, ny, b === LEVEL);
+          sideBySide("box", x, y, nx, ny, b === LEVEL, `${i}|box ${box.id}`);
         }
         for (const j of byCell.get(`${nx},${ny}`) ?? []) {
           const pair = i < j ? `${i}|${j}` : `${j}|${i}`;
@@ -17483,7 +17483,7 @@ function breaksOf(layout, lines, labels, notes, beside) {
           hugged.add(pair);
           hugging++;
           note(`lines ${e.from}->${e.to} and ${drawn[j]?.from}->${drawn[j]?.to} run side by side`);
-          sideBySide("line", x, y, nx, ny, b === LEVEL);
+          sideBySide("line", x, y, nx, ny, b === LEVEL, pair);
         }
       }
     }
@@ -17510,7 +17510,7 @@ function breaksOf(layout, lines, labels, notes, beside) {
         paired.add(pair);
         adjacentLines++;
         note(`lines ${drawn[i]?.from}->${drawn[i]?.to} and ${drawn[j]?.from}->${drawn[j]?.to} run in neighbouring cells`);
-        sideBySide("line", x, y, x + dx, y + dy, b === LEVEL);
+        sideBySide("line", x, y, x + dx, y + dy, b === LEVEL, pair);
       }
     }
   });
@@ -17519,7 +17519,7 @@ function breaksOf(layout, lines, labels, notes, beside) {
     if (UPRIGHT_HEADS.has(ch) && at(x + 1, y) === ch || LEVEL_HEADS.has(ch) && at(x, y + 1) === ch) {
       adjacentHeads++;
       note(`arrowheads ${ch} side by side at ${x},${y}`);
-      sideBySide("heads", x, y, x, y, LEVEL_HEADS.has(ch));
+      sideBySide("heads", x, y, x, y, LEVEL_HEADS.has(ch), `${x},${y}`);
     }
   }));
   const walls = new Map;
@@ -17542,7 +17542,7 @@ function breaksOf(layout, lines, labels, notes, beside) {
         if (box !== undefined && !close.has(`${i}|${box}`)) {
           close.add(`${i}|${box}`);
           note(`line ${e.from}->${e.to} right beside box ${box} at ${x},${y}`);
-          sideBySide("upright", x, y, nx, y, false);
+          sideBySide("upright", x, y, nx, y, false, `${i}|box ${box}`);
         }
       }
       for (const j of byCell.get(`${x + 1},${y}`) ?? []) {
@@ -17554,7 +17554,7 @@ function breaksOf(layout, lines, labels, notes, beside) {
           continue;
         close.add(pair);
         note(`lines ${e.from}->${e.to} and ${drawn[j]?.from}->${drawn[j]?.to} upright in neighbouring cells at ${x},${y}`);
-        sideBySide("upright", x, y, x + 1, y, false);
+        sideBySide("upright", x, y, x + 1, y, false, pair);
       }
     }
   });
@@ -17675,20 +17675,39 @@ function movedAside(l, spot) {
   const nodes = new Map(l.nodes.map((n) => [n.id, n]));
   const across = spot.level ? "y" : "x";
   const out = [];
-  const taken = l.edges.map((e) => {
-    const cells = new Set;
+  const lines = l.edges.map((e) => {
+    const [all, along] = [new Set, new Set];
     if (e.invisible === true || e.points.length < 2)
-      return cells;
+      return { all, along };
     const corners = e.points.map((_, i) => cellOf(e, nodes, i));
     for (let k = 0;k + 1 < corners.length; k++) {
       const [a, b] = [corners[k], corners[k + 1]];
-      if (spot.level ? a[1] !== b[1] : a[0] !== b[0])
+      if (a[0] !== b[0] && a[1] !== b[1])
         continue;
-      for (let x = Math.min(a[0], b[0]);x <= Math.max(a[0], b[0]); x++)
-        for (let y = Math.min(a[1], b[1]);y <= Math.max(a[1], b[1]); y++)
-          cells.add(`${x},${y}`);
+      const same = spot.level ? a[1] === b[1] : a[0] === b[0];
+      for (let x = Math.min(a[0], b[0]);x <= Math.max(a[0], b[0]); x++) {
+        for (let y = Math.min(a[1], b[1]);y <= Math.max(a[1], b[1]); y++) {
+          all.add(`${x},${y}`);
+          if (same)
+            along.add(`${x},${y}`);
+        }
+      }
     }
-    return cells;
+    for (const c of [corners[0], corners[corners.length - 1]]) {
+      all.add(`${c?.[0]},${c?.[1]}`);
+      along.add(`${c?.[0]},${c?.[1]}`);
+    }
+    return { all, along };
+  });
+  const free = (index, to, lo, hi) => lines.every((other, i) => {
+    if (i === index)
+      return true;
+    for (let n = lo;n <= hi; n++) {
+      const c = spot.level ? `${n},${to}` : `${to},${n}`;
+      if (other.along.has(c) || (n === lo || n === hi) && other.all.has(c))
+        return false;
+    }
+    return true;
   });
   for (const [cell, by] of [[[spot.x, spot.y], -1], [spot.level ? [spot.x, spot.y + 1] : [spot.x + 1, spot.y], 1]]) {
     l.edges.forEach((e, index) => {
@@ -17700,8 +17719,7 @@ function movedAside(l, spot) {
         const [fixed, lo, hi, here, on] = spot.level ? [a[1] === b[1], Math.min(a[0], b[0]), Math.max(a[0], b[0]), cell[0], a[1] === cell[1]] : [a[0] === b[0], Math.min(a[1], b[1]), Math.max(a[1], b[1]), cell[1], a[0] === cell[0]];
         if (!fixed || !on || here < lo || here > hi || lo === hi && k !== 0 && k + 1 !== cells.length - 1)
           continue;
-        const to = (spot.level ? a[1] : a[0]) + by;
-        if (taken.some((other, i) => i !== index && Array.from({ length: hi - lo + 1 }, (_, n) => spot.level ? `${lo + n},${to}` : `${to},${lo + n}`).some((c) => other.has(c))))
+        if (!free(index, (spot.level ? a[1] : a[0]) + by, lo, hi))
           continue;
         const edge = moved2(e, k, by, across, nodes);
         if (edge !== undefined)
@@ -17712,7 +17730,7 @@ function movedAside(l, spot) {
         if (c[0] !== cell[0] || c[1] !== cell[1])
           continue;
         const to = `${c[0] + (spot.level ? 0 : by)},${c[1] + (spot.level ? by : 0)}`;
-        if (taken.some((other, j) => j !== index && other.has(to)))
+        if (lines.some((other, j) => j !== index && other.all.has(to)))
           continue;
         const edge = slid(e, i, by, across, nodes);
         if (edge !== undefined)
@@ -17745,50 +17763,89 @@ function layoutWith(graph, given, opts = {}) {
   const limit = opts.maxWidth ?? given.defaultWidth;
   const spaced = layoutSpaced(graph, given, opts, picked, labels, limit);
   if (opts.ownWidths === false)
-    return layoutApart(spaced.layout, labels, limit);
+    return layoutApart(spaced.layout, labels, limit, opts.apart !== false);
   const beside = new Set(graph.nodes.flatMap((n) => n.attach === undefined ? [] : [n.id, n.attach.to]));
   const own = ownWidths(spaced.layout, layeredRuler(given), spaced.wide ? given.nodePadX + 1 : given.nodePadX, beside);
   if (own === spaced.layout || own.width > spaced.layout.width || textCost(own).crossings > textCost(spaced.layout).crossings)
-    return layoutApart(spaced.layout, labels, limit);
+    return layoutApart(spaced.layout, labels, limit, opts.apart !== false);
   const [mine, theirs] = [breaksIn(own, labels, limit), breaksIn(spaced.layout, labels, limit)];
-  return layoutApart(Object.keys(mine).every((k) => mine[k] <= theirs[k]) ? own : spaced.layout, labels, limit);
+  return layoutApart(Object.keys(mine).every((k) => mine[k] <= theirs[k]) ? own : spaced.layout, labels, limit, opts.apart !== false);
 }
-function layoutApart(given, labels, limit) {
-  if (given.clusters !== undefined || besideIn(given, labels, limit).length === 0)
+function layoutApart(given, labels, limit, on = true) {
+  if (!on || given.clusters !== undefined || besideIn(given, labels, limit).length === 0)
     return given;
-  const fits = (l) => limit === undefined || !Number.isFinite(limit) || l.width <= limit && textCost(l).width <= limit;
-  const adjacent = (l) => adjacentOf(breaksIn(l, labels, limit));
+  const within = (width) => limit === undefined || !Number.isFinite(limit) || width <= limit;
   let now = given;
-  for (let turn = 0, most = 2 * besideIn(given, labels, limit).length;turn < most; turn++) {
-    const spots = besideIn(now, labels, limit);
-    const better = (l) => l !== now && fits(l) && besideIn(l, labels, limit).length < spots.length && adjacent(l) <= adjacent(now) && keeps(l, now, labels, limit);
-    const opened = new Set;
+  let left = APART_CELLS;
+  const stuck = new Set;
+  const shut = new Set;
+  let changed = false;
+  for (;; ) {
+    const here = countedIn(now, labels, limit);
+    const joined = new Set(here.joins);
+    let spent = false;
+    const better = (l) => {
+      if (l === now || !within(l.width))
+        return false;
+      if (left <= 0) {
+        spent = true;
+        return false;
+      }
+      left -= cellsIn(l);
+      takingApart.evaluations++;
+      const there = countedIn(l, labels, limit);
+      if (there.beside.length >= here.beside.length || adjacentOf(there.breaks) > adjacentOf(here.breaks) || breaksMore(there.breaks, here.breaks))
+        return false;
+      if (there.joins.length > here.joins.length || there.joins.some((pair) => !joined.has(pair)))
+        return false;
+      return within(costIn(l).width) && costIn(l).crossings <= costIn(now).crossings;
+    };
     let next;
-    for (const spot of spots) {
+    let shifted = false;
+    for (const spot of here.beside) {
       if (spot.level && spot.kind !== "box")
         continue;
+      const pair = `${spot.kind}|${spot.level}|${spot.of ?? `${spot.x},${spot.y}`}`;
+      if (stuck.has(pair))
+        continue;
+      if (left <= 0)
+        return now;
+      left -= cellsIn(now) >> 4;
       const line = `${spot.level ? spot.y : spot.x}|${spot.level}`;
-      if (!opened.has(line)) {
-        opened.add(line);
+      if (!shut.has(line)) {
         const open = spot.level ? openRowBefore(now, spot.y + 1, spot.x, spot.x) : openColumnBefore(now, spot.x + 1, spot.y, spot.y, limit);
         if (better(open))
-          next = open;
+          [next, shifted] = [open, true];
+        else if (!spent)
+          shut.add(line);
       }
       next ??= movedAside(now, spot).find(better);
       if (next === undefined && spot.level) {
         const taller = openRowBefore(now, spot.y + 1, spot.x, spot.x, true);
         if (better(taller))
-          next = taller;
+          [next, shifted] = [taller, true];
       }
-      if (next !== undefined)
+      if (next !== undefined || spent)
         break;
+      stuck.add(pair);
     }
-    if (next === undefined)
-      break;
+    if (next === undefined) {
+      if (spent || !changed)
+        return now;
+      stuck.clear();
+      shut.clear();
+      changed = false;
+      continue;
+    }
+    if (shifted)
+      shut.clear();
     now = next;
+    changed = true;
   }
-  return now;
 }
+var APART_CELLS = 400000;
+var cellsIn = (l) => Math.ceil(l.width) * Math.ceil(l.height);
+var takingApart = { evaluations: 0 };
 function layoutSpaced(graph, given, opts, picked, labels, limit) {
   const fits = (l) => limit === undefined || !Number.isFinite(limit) || l.width <= limit && textCost(l).width <= limit;
   if (!fits(picked))
@@ -17856,12 +17913,22 @@ function countedIn(l, labels, limit) {
   if (known !== undefined)
     return known;
   const beside = [];
-  const found = { breaks: breaksOf(l, writtenOut(l, limit), labels, undefined, beside), beside };
+  const joins = [];
+  const found = { breaks: breaksOf(l, writtenOut(l, limit), labels, undefined, beside, joins), beside, joins };
   counted.set(l, found);
   return found;
 }
 var breaksIn = (l, labels, limit) => countedIn(l, labels, limit).breaks;
 var besideIn = (l, labels, limit) => countedIn(l, labels, limit).beside;
+var costs = new WeakMap;
+function costIn(l) {
+  const known = costs.get(l);
+  if (known !== undefined)
+    return known;
+  const cost = textCost(l);
+  costs.set(l, cost);
+  return cost;
+}
 var written2 = new WeakMap;
 function writtenOut(l, limit) {
   if (limit === undefined || !Number.isFinite(limit) || l.lanes.every((lane) => lane.label === ""))
@@ -18054,7 +18121,7 @@ function arrange(graph, ruler, opts) {
   }
   if (graph.mirror !== undefined)
     return layoutMirrored(graph, graph.mirror, ruler, opts);
-  const { legend, composition, refine, questions, fold, quick, quality, nested, nestedSpread, spreadProbe, squeeze: _squeeze, clip: _clip, ranked: _ranked, bare: _bare, ownWidths: _ownWidths, ...rest } = opts;
+  const { legend, composition, refine, questions, fold, quick, quality, nested, nestedSpread, spreadProbe, squeeze: _squeeze, clip: _clip, ranked: _ranked, bare: _bare, ownWidths: _ownWidths, apart: _apart, ...rest } = opts;
   return layoutLayered(graph, ruler, { ...rest, ...legend === undefined ? {} : { legend }, ...composition === undefined ? {} : { composition }, ...refine === undefined ? {} : { refine }, ...questions === undefined ? {} : { questions }, ...fold === undefined ? {} : { fold }, ...quick === undefined ? {} : { quick }, ...quality === undefined ? {} : { quality }, ...nested === undefined ? {} : { nested }, ...nestedSpread === undefined ? {} : { nestedSpread }, ...spreadProbe === undefined ? {} : { spreadProbe } });
 }
 
