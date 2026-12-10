@@ -1,5 +1,5 @@
 ---
-description: 'Change the colours of a Mermaid SVG drawn by ursula: every colour is a CSS variable with a light and a dark value, so the drawing follows its page; two presets, monochrome and blueprint, are ready to pick.'
+description: 'Change the colours of a Mermaid SVG drawn by ursula: each colour is a CSS variable with a light and a dark value. Two presets: monochrome and blueprint.'
 ---
 
 # Colours
