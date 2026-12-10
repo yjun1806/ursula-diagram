@@ -268,27 +268,16 @@ export function renderTextSvg(lines: readonly (readonly TextSpan[])[], opts: { p
     ...[...outlines].map(([tone, d]) => `<path class="ursula-tl ursula-tl--round${toneClass('ursula-tl', tone)}" d="${d}"/>`),
     ...[...fills].map(([tone, d]) => `<path class="ursula-ts${toneClass('ursula-ts', tone)}" d="${d}"/>`),
   ];
-<<<<<<< HEAD
   return withPreset(
     [
       `<svg xmlns="http://www.w3.org/2000/svg" class="ursula ursula-text" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img">`,
       `<title>Text drawing: ${cells.length} rows, ${columns} columns</title>`,
-      `<style>${styleSheet(rules())}</style>`,
+      // The accent in bold is the name of a styled box: a drawing without one carries no rule for it.
+      `<style>${styleSheet([...rules(), ...(lines.some((l) => l.some((sp) => sp.tone === 'accent-bold')) ? ['.ursula-tt--accent-bold{fill:$accent;font-weight:700}'] : [])])}</style>`,
       ...paths,
       `<g class="ursula-tt">${texts.join('')}</g>`,
       '</svg>',
     ].join(''),
     opts.preset,
   );
-=======
-  return [
-    `<svg xmlns="http://www.w3.org/2000/svg" class="ursula ursula-text" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img">`,
-    `<title>Text drawing: ${cells.length} rows, ${columns} columns</title>`,
-    // The accent in bold is the name of a styled box: a drawing without one carries no rule for it.
-    `<style>${styleSheet([...rules(), ...(lines.some((l) => l.some((sp) => sp.tone === 'accent-bold')) ? ['.ursula-tt--accent-bold{fill:$accent;font-weight:700}'] : [])])}</style>`,
-    ...paths,
-    `<g class="ursula-tt">${texts.join('')}</g>`,
-    '</svg>',
-  ].join('');
->>>>>>> d1a27f0 (feat: draw Mermaid style lines in the diagrams of the shared layout)
 }
