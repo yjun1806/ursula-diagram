@@ -1,4 +1,4 @@
-import { cellWidthOf } from '../metrics.ts';
+import { cellClusters, clusterWidth } from '../metrics.ts';
 import type { TextSpan } from '../types.ts';
 
 /** The ASCII character of each box-drawing character, U+2500 to U+257F: `-` `|` `+` light, `=` `#` heavy, `.` `:` dashed. */
@@ -74,7 +74,7 @@ function indexAt(row: readonly string[] | undefined, column: number): number {
   for (let i = 0; i < row.length; i++) {
     if (at === column) return i;
     if (at > column) return -1;
-    at += cellWidthOf(row[i]?.codePointAt(0) ?? 0);
+    at += clusterWidth(row[i] ?? '');
   }
   return -1;
 }
@@ -113,7 +113,7 @@ function asciiRows(rows: readonly (readonly string[])[], countBars: boolean, rou
       else if (ch === '▽') bar(r - 1, indexAt(rows[r - 1], column), '-');
       else if (ch === '△') bar(r + 1, indexAt(rows[r + 1], column), '-');
       else if (countBars && ch === '┼' && (atBox(r, column) || (lone(r, column) && (atBox(r - 1, column) || atBox(r + 1, column))))) bar(r, i, '-');
-      column += cellWidthOf(ch.codePointAt(0) ?? 0);
+      column += clusterWidth(ch);
     });
   });
   return out;
@@ -128,16 +128,16 @@ export interface AsciiOptions {
 
 /** Terminal rows drawn with ASCII characters only; the text of the diagram itself is left as it is. */
 export function toAscii(lines: readonly string[], opts: AsciiOptions = {}): string[] {
-  return asciiRows(lines.map((line) => [...line]), opts.countBars === true, opts.roundAsPlus === true).map((row) => row.join(''));
+  return asciiRows(lines.map((line) => [...cellClusters(line)]), opts.countBars === true, opts.roundAsPlus === true).map((row) => row.join(''));
 }
 
 /** `toAscii` for rows of spans; every span keeps its tone and its length. */
 export function spansToAscii(lines: readonly (readonly TextSpan[])[], opts: AsciiOptions = {}): TextSpan[][] {
-  const rows = asciiRows(lines.map((line) => line.flatMap((span) => [...span.text])), opts.countBars === true, opts.roundAsPlus === true);
+  const rows = asciiRows(lines.map((line) => line.flatMap((span) => [...cellClusters(span.text)])), opts.countBars === true, opts.roundAsPlus === true);
   return lines.map((line, r) => {
     let at = 0;
     return line.map((span) => {
-      const length = [...span.text].length;
+      const length = [...cellClusters(span.text)].length;
       const text = (rows[r] ?? []).slice(at, at + length).join('');
       at += length;
       return { ...span, text };

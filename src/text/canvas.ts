@@ -1,9 +1,10 @@
-import { cellWidthOf } from '../metrics.ts';
+import { cellClusters, clusterWidth } from '../metrics.ts';
 import type { TextSpan, TextTone } from '../types.ts';
 
 /**
- * A grid of terminal cells. A wide character takes two cells and leaves an empty string in the second; writing over
- * either half of a wide character clears the other half, so a row never shifts.
+ * A grid of terminal cells. A cell holds one piece of text as `cellClusters` cuts it: a character, or an emoji with
+ * what joins it. A wide piece takes two cells and leaves an empty string in the second; writing over either half of
+ * a wide piece clears the other half, so a row never shifts.
  */
 export class Canvas {
   readonly rows: string[][];
@@ -29,11 +30,13 @@ export class Canvas {
     this.width = width;
   }
 
-  /** Writes one character; wide characters take two cells and never get split. */
+  /** Writes one piece of text; a wide piece takes two cells and never gets split, and a mark that stands alone is left out. */
   put(x: number, y: number, ch: string, tone: TextTone = this.tone): void {
     const row = this.rows[y];
     if (!row || x < 0 || x >= this.width) return;
-    const wide = cellWidthOf(ch.codePointAt(0) ?? 0) === 2;
+    const cells = clusterWidth(ch);
+    if (cells === 0) return;
+    const wide = cells === 2;
     if (wide && x + 1 >= this.width) return;
     if (row[x] === '' && x > 0) row[x - 1] = ' ';
     if (row[x + 1] === '' && !wide) row[x + 1] = ' ';
@@ -53,9 +56,9 @@ export class Canvas {
 
   text(x: number, y: number, s: string, tone: TextTone = this.tone): void {
     let cx = x;
-    for (const ch of s) {
+    for (const ch of cellClusters(s)) {
       this.put(cx, y, ch, tone);
-      cx += cellWidthOf(ch.codePointAt(0) ?? 0);
+      cx += clusterWidth(ch);
     }
   }
 
