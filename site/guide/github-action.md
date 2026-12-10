@@ -93,7 +93,8 @@ jobs:
 `github-actions[bot]`. Block 1 of `README.md` becomes `README.1.svg`, block 2 of `docs/guide.md` becomes
 `docs/guide.2.svg`. With `svg-dir: diagrams` they go into a folder under that of the Markdown file:
 `docs/diagrams/guide.2.svg`. The number is the place of the block in its file, so a block inserted above moves the
-numbers of the blocks below it.
+numbers of the blocks below it. When two Markdown files give the same path, as `docs/a.md` and `docs/a.mdx` do, the
+file read first keeps it; the block of the other gets a warning annotation that names both files, and no SVG.
 
 The Markdown file then shows the picture with an ordinary image, which also works where Mermaid is not drawn:
 
@@ -102,7 +103,9 @@ The Markdown file then shows the picture with an ordinary image, which also work
 ```
 
 Committing needs `contents: write` and a checkout of the branch itself. On a pull request `actions/checkout` checks
-out a merge commit unless it is given the branch:
+out a merge commit unless it is given the branch. The branch of a pull request from a fork is not in this repository,
+and asking for it fails the checkout, so the example gives the branch only when the pull request comes from the
+repository itself:
 
 ```yaml
 name: Diagrams
@@ -116,7 +119,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ github.head_ref }}
+          ref: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref || '' }}
       - uses: yjun1806/ursula-diagram@v0
         with:
           commit: true
@@ -179,10 +182,13 @@ when a commit was pushed).
 
 The token of a pull request from a fork is read-only. The check and its annotations work as usual. The comment and
 the commit are skipped with a notice in the log, and the job succeeds. The same happens when the job lacks the
-permission for the comment.
+permission for the comment. A job that commits must leave the checkout of such a pull request at its default, as the
+example under [Commit SVG files](#commit-svg-files) does.
 
 ## What is read as a Mermaid block
 
 A fenced code block whose first word after the fence is `mermaid`, with backticks or tildes, of any length, also
 indented inside a list item. Mermaid shown inside a longer fence, as an example of Markdown, is left alone. Blocks
-inside block quotes are not read. The runner needs Node 22 or later; the runners GitHub hosts have it.
+inside block quotes are not read. Neither is a block that Markdown does not show as a code block: a fence inside an
+HTML comment (`<!-- … -->`), or one indented four or more spaces past the margin or the text of its list item, which
+is indented code. The runner needs Node 22 or later; the runners GitHub hosts have it.

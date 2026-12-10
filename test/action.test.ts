@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import MarkdownIt from 'markdown-it';
 import { afterAll, describe, expect, it } from 'vitest';
 // @ts-expect-error plain JavaScript run by the action
 import { LIMIT, MARKER, codeBlock, commentBody } from '../action/comment.mjs';
@@ -13,11 +14,13 @@ import { draw } from '../action/draw.mjs';
 // @ts-expect-error plain JavaScript run by the action
 import { fences, markdownLine, mermaidBlocks } from '../action/fences.mjs';
 // @ts-expect-error plain JavaScript run by the action
-import { globToRegExp, isMarkdown, patterns, select, svgPath, svgWrites } from '../action/files.mjs';
+import { globToRegExp, isMarkdown, patterns, select, svgPath, svgTargets, svgWrites } from '../action/files.mjs';
 // @ts-expect-error plain JavaScript run by the action
 import { git } from '../action/git.mjs';
 // @ts-expect-error plain JavaScript run by the action
-import { annotation, blockError, parseReport, relocateReport } from '../action/report.mjs';
+import { github } from '../action/github.mjs';
+// @ts-expect-error plain JavaScript run by the action
+import { annotation, blockError, parseReport, plainLine, relocateReport } from '../action/report.mjs';
 // @ts-expect-error plain JavaScript run by the action
 import { run } from '../action/run.mjs';
 
@@ -71,6 +74,87 @@ describe('mermaidBlocks', () => {
   it('does not take inline code with three backticks for a fence', () => {
     expect(fences('```mermaid``` is how a block starts\n\ntext\n')).toEqual([]);
   });
+
+  it('skips a fence inside an HTML comment, and reads the one after it', () => {
+    const text = ['<!--', '```mermaid', 'flowchart LR', '  A --x> B[', '```', '-->', '', '<!-- one line -->', '```mermaid', 'pie', '```', '', '- <!-- in an item', '  ```mermaid', '  nonsense', '  ```', '  -->'].join('\n');
+    expect(blocks(text)).toEqual([{ index: 1, line: 9, source: 'pie\n' }]);
+  });
+
+  it('reads a fence after text that only mentions a comment, as Markdown shows it', () => {
+    expect(blocks(['Write `<!--` to open a comment.', '```mermaid', 'pie', '```'].join('\n')).map((b) => b.line)).toEqual([2]);
+  });
+
+  it('skips a fence indented four or more columns outside a list: that is an indented code block', () => {
+    const text = ['Text.', '', '    ```mermaid', '    flowchart LR', '    Q --x> R[', '    ```', '', '\t```mermaid', '\tnonsense', '\t```', '', '   ```mermaid', '   pie', '   ```'].join('\n');
+    expect(blocks(text)).toEqual([{ index: 1, line: 12, source: 'pie\n' }]);
+  });
+
+  it('counts the indentation of a fence from the text of its list item', () => {
+    const text = [
+      '1. Step',
+      '',
+      '    ```mermaid',
+      '    pie',
+      '    ```',
+      '',
+      '- outer',
+      '  - inner',
+      '',
+      '      ```mermaid',
+      '      flowchart LR',
+      '      ```',
+      '',
+      '          ```mermaid',
+      '          nonsense',
+      '          ```',
+      '',
+      'Back at the margin.',
+      '',
+      '    ```mermaid',
+      '    nonsense',
+      '    ```',
+    ].join('\n');
+    expect(blocks(text)).toEqual([
+      { index: 1, line: 3, source: 'pie\n' },
+      { index: 2, line: 10, source: 'flowchart LR\n' },
+    ]);
+  });
+
+  it('reads the same fences as a Markdown parser in documents put together at random', () => {
+    const parser = new MarkdownIt({ html: true });
+    const shown = (text: string): number[] =>
+      parser
+        .parse(text, {})
+        .filter((t) => t.type === 'fence' && t.info.trim().split(/\s+/)[0]!.toLowerCase() === 'mermaid')
+        .map((t) => t.map![0] + 1);
+    let seed = 7;
+    const pick = (n: number): number => {
+      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+      return seed % n;
+    };
+    const indent = (): string => ' '.repeat([0, 0, 0, 1, 2, 3, 4, 4, 5, 6, 8, 10][pick(12)]!);
+    const fenced = (fence: string, info: string) => (): string[] => {
+      const i = indent();
+      return [`${i}${fence}${info}`, `${i}pie`, `${i}${fence}`];
+    };
+    const one = ['', '', 'text here', '- item', '1. step', '  - nested', '    - deep', '# Heading', '<!--', '-->', '<!-- one -->', '- - -', '***'];
+    const more = ['text <!-- c', '10. ten', '-   wide', '+ plus', '   - three', '-      far', '-', '2)', '  lazy text', '\tTabbed', '- <!-- c', '  -->', '      text deep'];
+    const parts: (() => string[])[] = [
+      ...[...one, ...more].map((l) => () => [l]),
+      () => [`${indent()}text here`],
+      fenced('```', 'mermaid'),
+      fenced('~~~', 'mermaid'),
+      fenced('```', 'js'),
+    ];
+    for (let n = 0; n < 4000; n++) {
+      const text = Array.from({ length: 2 + pick(9) }, () => parts[pick(parts.length)]!()).flat().join('\n');
+      expect(blocks(text).map((b) => b.line), JSON.stringify(text)).toEqual(shown(text));
+    }
+  });
+
+  it('does not take a thematic break for a list item', () => {
+    expect(blocks(['- - -', '', '    ```mermaid', '    nonsense', '    ```'].join('\n'))).toEqual([]);
+  });
 });
 
 describe('the line of an error in the Markdown file', () => {
@@ -118,6 +202,31 @@ describe('the error report', () => {
   });
 });
 
+describe('a plain line of the log', () => {
+  const line = (text: string): string => plainLine(text);
+
+  it('is left as it is when it holds nothing the runner reads', () => {
+    expect(line('wrote docs/guide.1.svg')).toBe('wrote docs/guide.1.svg');
+    expect(line('2 Mermaid blocks in a::b.md')).toBe('2 Mermaid blocks in a::b.md');
+  });
+
+  it('never starts with ::, which the runner reads as a workflow command, with or without spaces before it', () => {
+    expect(line('::warning title=FAKE::x')).not.toMatch(/^\s*::/);
+    expect(line('  \t::stop-commands::t')).not.toMatch(/^\s*::/);
+    expect(line('::warning title=FAKE::x')).toContain('warning title=FAKE');
+  });
+
+  it('stays one line: a line break inside it would start a line of its own', () => {
+    expect(line('a\n::stop-commands::t.md')).toBe('a%0A::stop-commands::t.md');
+    expect(line('a\r\n::add-mask::x')).toBe('a%0D%0A::add-mask::x');
+  });
+
+  it('holds no ##[, the older form of a workflow command, which the runner reads anywhere in a line', () => {
+    expect(line('wrote a ##[error]b.1.svg')).not.toContain('##[');
+    expect(line('###[warning]x')).not.toContain('##[');
+  });
+});
+
 describe('the files', () => {
   it('are Markdown by their extension', () => {
     expect(['a.md', 'b.MD', 'c.markdown', 'd.mdx', 'e.txt', 'md'].filter(isMarkdown)).toEqual(['a.md', 'b.MD', 'c.markdown', 'd.mdx']);
@@ -139,6 +248,24 @@ describe('the files', () => {
     expect(svgPath('docs/guide.md', 1, '../assets')).toBe('assets/guide.1.svg');
     expect(() => svgPath('README.md', 1, '../out')).toThrow(/leaves the repository/);
     expect(() => svgPath('README.md', 1, '/tmp')).toThrow(/leaves the repository/);
+  });
+
+  it('give a path to the first block that asks for it, and name the blocks that lose it', () => {
+    const block = (index: number): Block => ({ index, line: index * 10, source: '' });
+    const drawn = [
+      { file: 'docs/a.md', block: block(1), svg: null },
+      { file: 'docs/a.md', block: block(2), svg: '<svg>md 2</svg>' },
+      { file: 'docs/a.mdx', block: block(1), svg: '<svg>mdx 1</svg>' },
+      { file: 'docs/a.mdx', block: block(2), svg: '<svg>mdx 2</svg>' },
+      { file: 'docs/a.mdx', block: block(3), svg: '<svg>mdx 3</svg>' },
+    ];
+    const { kept, collisions } = svgTargets(drawn, '') as { kept: { path: string; file: string }[]; collisions: { path: string; file: string; first: string }[] };
+    expect(kept.map((k) => `${k.file} -> ${k.path}`)).toEqual(['docs/a.md -> docs/a.2.svg', 'docs/a.mdx -> docs/a.3.svg']);
+    // The block with an error keeps its path: the SVG it had is not replaced by the drawing of another file.
+    expect(collisions.map((c) => `${c.file} loses ${c.path} to ${c.first}`)).toEqual(['docs/a.mdx loses docs/a.1.svg to docs/a.md', 'docs/a.mdx loses docs/a.2.svg to docs/a.md']);
+    expect(svgWrites(drawn, '', () => null).map((w: { path: string; content: string }) => `${w.path}=${w.content}`)).toEqual(['docs/a.2.svg=<svg>md 2</svg>', 'docs/a.3.svg=<svg>mdx 3</svg>']);
+    const up = svgTargets([{ file: 'docs/x/guide.md', block: block(1), svg: 'x' }, { file: 'docs/y/guide.md', block: block(1), svg: 'y' }], '..');
+    expect(up.collisions).toHaveLength(1);
   });
 
   it('are written only when their bytes differ, so a second run writes nothing', () => {
@@ -219,19 +346,27 @@ describe('a run of the action', () => {
 
   const eventPath = join(root, 'event.json');
   writeFileSync(eventPath, JSON.stringify({ pull_request: { number: 7, head: { ref: 'topic', sha: 'abc', repo: { full_name: 'o/r' } } } }));
-  type Comment = { id: number; body: string };
+  type Comment = { id: number; body: string; user: { login: string; type: string } };
+  const BOT_USER = { login: 'github-actions[bot]', type: 'Bot' };
   type Result = { code: number; blocks: number; errors: number; committed: boolean; commented: boolean };
   const state = { comments: [] as Comment[], writable: true };
   const api = {
     pullFiles: async () => ['README.md', 'docs/guide.md', 'docs/gone.md', 'src/x.ts'],
     compareFiles: async () => [],
-    findComment: async (_r: string, _n: number, marker: string) => state.comments.find((c) => c.body.includes(marker)),
+    // What the client returns: the comments holding the marker, those of a bot first.
+    findComments: async (_r: string, _n: number, marker: string) => {
+      const found = state.comments.filter((c) => c.body.includes(marker));
+      return [...found.filter((c) => c.user.type === 'Bot'), ...found.filter((c) => c.user.type !== 'Bot')];
+    },
     createComment: async (_r: string, _n: number, body: string) => {
       if (!state.writable) throw Object.assign(new Error('POST: 403 Resource not accessible by integration'), { status: 403 });
-      state.comments.push({ id: state.comments.length + 1, body });
+      state.comments.push({ id: state.comments.length + 1, body, user: BOT_USER });
     },
+    // GitHub lets the token of a job change only the comments it wrote.
     updateComment: async (_r: string, id: number, body: string) => {
-      state.comments = state.comments.map((c) => (c.id === id ? { id, body } : c));
+      const mine = state.comments.find((c) => c.id === id)?.user.login === BOT_USER.login;
+      if (!mine) throw Object.assign(new Error('PATCH: 403 Resource not accessible by integration'), { status: 403 });
+      state.comments = state.comments.map((c) => (c.id === id ? { ...c, body } : c));
     },
   };
   const go = async (inputs: Record<string, string>) => {
@@ -275,6 +410,23 @@ describe('a run of the action', () => {
     expect(body).toContain('error: line 13: unsupported syntax');
   });
 
+  it('leaves a comment someone else wrote with the marker alone: it creates its own and updates that one', async () => {
+    const planted = { id: 1, body: `${MARKER}\nplanted by a user`, user: { login: 'someone', type: 'User' } };
+    state.comments = [planted];
+    const first = await go({ INPUT_COMMENT: 'true', INPUT_WIDTH: '60' });
+    expect(first.commented).toBe(true);
+    expect(first.lines.some((l) => l.includes('No comment'))).toBe(false);
+    expect(state.comments).toHaveLength(2);
+    expect(state.comments[0]).toEqual(planted);
+    expect(state.comments[1]).toMatchObject({ user: BOT_USER });
+    expect(state.comments[1]!.body).toContain('Drawn at 60 columns');
+
+    expect((await go({ INPUT_COMMENT: 'true', INPUT_WIDTH: '80' })).commented).toBe(true);
+    expect(state.comments).toHaveLength(2);
+    expect(state.comments[0]).toEqual(planted);
+    expect(state.comments[1]!.body).toContain('Drawn at 80 columns');
+  });
+
   it('commits one SVG per drawn block to the branch, and nothing on the second run', async () => {
     const before = sh(remote, 'rev-parse', 'topic').trim();
     const first = await go({ INPUT_COMMIT: 'true', 'INPUT_SVG-DIR': 'diagrams' });
@@ -311,5 +463,112 @@ describe('a run of the action', () => {
     expect(fork.committed).toBe(false);
     expect(fork.lines.some((l) => l.startsWith('::notice') && l.includes('fork'))).toBe(true);
     expect(sh(remote, 'rev-parse', 'topic').trim()).toBe(head);
+  });
+});
+
+describe('the GitHub client', () => {
+  it('finds the comments that hold the marker, those written by a bot first', async () => {
+    const comments = [
+      { id: 1, body: 'hello', user: { login: 'a', type: 'User' } },
+      { id: 2, body: `${MARKER} planted`, user: { login: 'someone', type: 'User' } },
+      { id: 3, body: `${MARKER} drawn`, user: { login: 'github-actions[bot]', type: 'Bot' } },
+      { id: 4, body: null, user: null },
+    ];
+    const fetch = async (url: string) => {
+      expect(url).toContain('/repos/o/r/issues/7/comments');
+      return { ok: true, status: 200, json: async () => comments };
+    };
+    const found: { id: number }[] = await github({ token: 't', apiUrl: 'https://api.example.test', fetch }).findComments('o/r', 7, MARKER);
+    expect(found.map((c) => c.id)).toEqual([3, 2]);
+  });
+});
+
+describe('a run over names and comments an author controls', () => {
+  const roots: string[] = [];
+  afterAll(() => roots.forEach((r) => rmSync(r, { recursive: true, force: true })));
+  const FLOW = (label: string): string => ['```mermaid', 'flowchart LR', `  A[${label}] --> B`, '```', ''].join('\n');
+  /** A folder with `files`; a name the platform refuses is left out. Returns the folder and the names written. */
+  const folder = (files: Record<string, string>): { cwd: string; names: string[] } => {
+    const cwd = mkdtempSync(join(tmpdir(), 'ursula-action-names-'));
+    roots.push(cwd);
+    const names = Object.entries(files).flatMap(([name, content]) => {
+      try {
+        mkdirSync(join(cwd, name, '..'), { recursive: true });
+        writeFileSync(join(cwd, name), content);
+        return [name];
+      } catch {
+        return [];
+      }
+    });
+    return { cwd, names };
+  };
+  /** git that tracks `names` on `branch` and accepts every commit, so a run needs no repository. */
+  const fakeGit = (names: string[], branch: string) => ({
+    tracked: () => names,
+    branch: () => branch,
+    stage: () => ({ ok: true, stdout: '', stderr: '', changed: true }),
+    commit: () => ({ ok: true, stdout: '', stderr: '' }),
+    push: () => ({ ok: true, stdout: '', stderr: '' }),
+  });
+  const noApi = {
+    pullFiles: async () => [],
+    compareFiles: async () => [],
+    findComments: async () => [],
+    createComment: async () => undefined,
+    updateComment: async () => undefined,
+  };
+  // The only lines that may start a workflow command: the annotations the action writes itself.
+  const OWN = /^::(error|warning|notice) (file=[^:\r\n]*,line=\d+,)?title=(Mermaid error|Mermaid block not drawn|SVG not written|ursula-diagram)::/;
+
+  it('prints no line that the runner would read as a command of the author', async () => {
+    const { cwd, names } = folder({
+      '::warning title=FAKE::x.md': FLOW('One'),
+      'a\n::stop-commands::t.md': FLOW('Two'),
+      'b ##[error]c.md': FLOW('Three'),
+      '::error::bad.md': '```mermaid\nflowchart LR\n  A --x> B[\n```\n',
+    });
+    expect(names).toContain('::warning title=FAKE::x.md');
+    const lines: string[] = [];
+    const env = { GITHUB_REPOSITORY: 'o/r', GITHUB_EVENT_NAME: 'push', INPUT_COMMIT: 'true' };
+    const result = await run({ env, cwd, api: noApi, git: fakeGit(names, '::warning title=FAKE::topic\n::add-mask::x'), draw, print: (l: string) => lines.push(l) });
+    expect(result).toMatchObject({ blocks: names.length, errors: 1, committed: true });
+    expect(lines.filter((l) => l.startsWith('wrote '))).toHaveLength(names.length - 1);
+    expect(lines.some((l) => l.startsWith('Committed '))).toBe(true);
+    for (const l of lines) {
+      expect(l).not.toMatch(/[\r\n]/);
+      expect(l).not.toContain('##[');
+      if (/^\s*::/.test(l)) expect(l).toMatch(OWN);
+    }
+    expect(lines.filter((l) => l.includes('FAKE') && /^\s*::/.test(l))).toEqual([]);
+  });
+
+  it('does not let a second file write over the SVG of the first: it warns with both names', async () => {
+    const { cwd, names } = folder({ 'docs/a.md': FLOW('FromMd'), 'docs/a.mdx': FLOW('FromMdx') });
+    const lines: string[] = [];
+    const staged: string[][] = [];
+    const fake = { ...fakeGit(names, 'main'), stage: (paths: string[]) => (staged.push(paths), { ok: true, stdout: '', stderr: '', changed: true }) };
+    const env = { GITHUB_REPOSITORY: 'o/r', GITHUB_EVENT_NAME: 'push', INPUT_COMMIT: 'true' };
+    await run({ env, cwd, api: noApi, git: fake, draw, print: (l: string) => lines.push(l) });
+    expect(readFileSync(join(cwd, 'docs/a.1.svg'), 'utf8')).toContain('FromMd<');
+    expect(lines.filter((l) => l.startsWith('wrote '))).toEqual(['wrote docs/a.1.svg']);
+    expect(staged).toEqual([['docs/a.1.svg']]);
+    const warnings = lines.filter((l) => l.startsWith('::warning'));
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toMatch(/^::warning file=docs\/a\.mdx,line=1,title=SVG not written::/);
+    expect(warnings[0]).toContain('docs/a.1.svg');
+    expect(warnings[0]).toContain('docs/a.md');
+  });
+
+  it('links a file whose name holds # or ? so that the address still names the file', async () => {
+    const { cwd, names } = folder({ 'docs/q#1?.md': FLOW('One'), 'docs/한 글.md': FLOW('Two') });
+    const eventPath = join(cwd, 'event.json');
+    writeFileSync(eventPath, JSON.stringify({ pull_request: { number: 7, head: { ref: 'topic', sha: 'abc', repo: { full_name: 'o/r' } } } }));
+    const bodies: string[] = [];
+    const api = { ...noApi, pullFiles: async () => names, createComment: async (_r: string, _n: number, body: string) => void bodies.push(body) };
+    const env = { GITHUB_REPOSITORY: 'o/r', GITHUB_EVENT_NAME: 'pull_request', GITHUB_EVENT_PATH: eventPath, INPUT_COMMENT: 'true' };
+    await run({ env, cwd, api, git: fakeGit(names, 'topic'), draw, print: () => undefined });
+    expect(bodies).toHaveLength(1);
+    expect(bodies[0]).toContain('(https://github.com/o/r/blob/abc/docs/q%231%3F.md#L1)');
+    expect(bodies[0]).toContain(`(https://github.com/o/r/blob/abc/docs/${encodeURIComponent('한 글.md')}#L1)`);
   });
 });

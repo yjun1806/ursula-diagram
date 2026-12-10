@@ -36,9 +36,15 @@ export function github({ token, apiUrl, fetch = globalThis.fetch }) {
     pullFiles: async (repo, number) => present(await pages(`/repos/${repo}/pulls/${number}/files`)),
     /** The files added or changed between two commits. */
     compareFiles: async (repo, base, head) => present(await pages(`/repos/${repo}/compare/${base}...${head}`, (c) => c.files ?? [])),
-    /** The comment of the pull request that holds `marker`, or undefined. */
-    findComment: async (repo, number, marker) =>
-      (await pages(`/repos/${repo}/issues/${number}/comments`)).find((c) => (c.body ?? '').includes(marker)),
+    /**
+     * The comments of the pull request that hold `marker`, those a bot wrote first. Anyone can write the marker in a
+     * comment of their own, so the first of these is not always one the token of the job may change.
+     */
+    findComments: async (repo, number, marker) => {
+      const found = (await pages(`/repos/${repo}/issues/${number}/comments`)).filter((c) => (c.body ?? '').includes(marker));
+      const bot = (c) => c.user?.type === 'Bot';
+      return [...found.filter(bot), ...found.filter((c) => !bot(c))];
+    },
     createComment: (repo, number, body) => request('POST', `/repos/${repo}/issues/${number}/comments`, { body }),
     updateComment: (repo, id, body) => request('PATCH', `/repos/${repo}/issues/comments/${id}`, { body }),
   };
