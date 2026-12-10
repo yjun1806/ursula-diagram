@@ -38,6 +38,9 @@ registerFrontEnd({
     const { layout: laid, shown } = draw(src, 'text', maxWidth);
     return titledSpans(renderTextLayoutSpans(laid), shown === undefined || shown === '' ? opts.heading : shown, maxWidth);
   },
+  textLayout(src, maxWidth) {
+    return draw(src, 'text', maxWidth).layout;
+  },
   json(src, mode, opts) {
     return draw(src, mode, opts.maxWidth).layout;
   },

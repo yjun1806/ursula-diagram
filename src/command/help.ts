@@ -30,8 +30,8 @@ Which format
   png       an image file, in the colours of --theme; needs the optional
             package @resvg/resvg-js (npm i -g @resvg/resvg-js)
   json      boxes, lines and labels with coordinates, for a program
-  check     the engine's report on the svg layout, without the drawing; a
-            terminal drawing routes its lines on its own grid and can differ
+  check     the engine's report on the svg layout, without the drawing; for
+            the report on a terminal drawing, add --check to text
   fixed     the text with the fixes of --fix made, to save in place of it
 
 Options

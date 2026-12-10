@@ -194,6 +194,9 @@ registerFrontEnd({
     const drawn = drawText(src, maxWidth, opts);
     return titledSpans(layoutSpans(drawn.layout, drawn.lines), opts.heading, maxWidth);
   },
+  textLayout(src, maxWidth, opts) {
+    return drawText(src, maxWidth, opts).layout;
+  },
   json(src, mode, opts) {
     return layout(parse(src), mode === 'text' ? cellRuler() : pixelRuler(), layoutOptionsOf(opts));
   },

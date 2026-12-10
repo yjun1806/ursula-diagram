@@ -52,9 +52,10 @@ The home page's flowchart at `--width 20`:
 ```
 
 `--check` with any drawing format adds the engine's report on standard error; `--format check` prints the report
-alone. It holds the counts, the lines that cross with their source line numbers, and sometimes questions. The report
-counts the svg layout; a terminal drawing routes its lines on its own grid, so its crossings can differ. The report on
-the home page's flowchart:
+alone. It holds the counts, the lines that cross with their source line numbers, and sometimes questions. Beside
+`text` and `text-svg` the report counts the terminal drawing itself, at the width it was drawn in; beside the other
+formats, and with `--format check`, it counts the svg layout. A terminal drawing routes its lines on a grid of its
+own, so the two can differ. The report on the home page's flowchart:
 
 ```ursula-output input=home --format check
 ```

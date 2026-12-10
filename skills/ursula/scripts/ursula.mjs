@@ -10977,7 +10977,7 @@ var OPTIONS = [
     apply: (req, v) => v.trim() !== "" && Number.isFinite(Number(v)) ? { ...req, width: Number(v) } : undefined
   },
   { name: "--fix", help: "fix a misspelt header or keyword and a flowchart ->, draw, and name each fix on stderr", apply: (req) => ({ ...req, fix: true }) },
-  { name: "--check", help: "with a drawing format: the drawing to stdout, the check report to stderr (the report counts the svg layout)", apply: (req) => ({ ...req, check: true }) },
+  { name: "--check", help: "with a drawing format: the drawing to stdout, the check report to stderr (beside text or text-svg it counts the terminal drawing, else the svg layout)", apply: (req) => ({ ...req, check: true }) },
   { name: "--charset", value: "C", choices: ["unicode", "ascii"], help: "text in box-drawing characters (unicode, the default) or ascii only", apply: choice("charset", ["unicode", "ascii"]) },
   { name: "--color", help: "text with ANSI colours", apply: (req) => ({ ...req, color: true }) },
   { name: "--title", value: "TEXT", help: "the page title of html", apply: (req, v) => ({ ...req, title: v }) },
@@ -18541,6 +18541,7 @@ function selectFrontEnd(src) {
     }
   };
   const spans = found.textSpans;
+  const layoutOf = found.textLayout?.bind(found);
   const ascii = { countBars: found.name === "er", roundAsPlus: !ROUND_BENDS.has(found.name) };
   const head = (s, o) => {
     const front = readFrontMatter(s);
@@ -18562,6 +18563,7 @@ function selectFrontEnd(src) {
       return o.charset === "ascii" ? toAscii(lines, ascii) : lines;
     }),
     json: guard((s, m, o) => found.json(blankFrontMatter(s), m, head(s, o))),
+    ...layoutOf ? { textLayout: guard((s, w, o) => layoutOf(blankFrontMatter(s), w, head(s, o))) } : {},
     ...spans ? {
       textSpans: guard((s, w, o) => {
         const lines = spans.call(found, blankFrontMatter(s), w, head(s, o));
@@ -18762,6 +18764,9 @@ registerFrontEnd({
   textSpans(src, maxWidth, opts) {
     const drawn = drawText(src, maxWidth, opts);
     return titledSpans(layoutSpans(drawn.layout, drawn.lines), opts.heading, maxWidth);
+  },
+  textLayout(src, maxWidth, opts) {
+    return drawText(src, maxWidth, opts).layout;
   },
   json(src, mode, opts) {
     return layout(parse(src), mode === "text" ? cellRuler() : pixelRuler(), layoutOptionsOf(opts));
@@ -19147,6 +19152,9 @@ registerFrontEnd({
   textSpans(src, maxWidth, opts) {
     return titledSpans(renderTextLayoutSpans(terminal(src, maxWidth, opts.config).layout), opts.heading, maxWidth);
   },
+  textLayout(src, maxWidth, opts) {
+    return terminal(src, maxWidth, opts.config).layout;
+  },
   json(src, mode, opts) {
     return layout(read(src, opts.config), mode === "text" ? cellRuler() : pixelRuler(), { ...layoutOptionsOf(opts), legend: false });
   }
@@ -19449,6 +19457,9 @@ registerFrontEnd({
   },
   textSpans(src, maxWidth, opts) {
     return titledSpans(renderTextLayoutSpans(terminal2(src, maxWidth, opts).layout), opts.heading, maxWidth);
+  },
+  textLayout(src, maxWidth, opts) {
+    return terminal2(src, maxWidth, opts).layout;
   },
   json(src, mode, opts) {
     const model = parseEr(src, opts.heading);
@@ -29039,6 +29050,10 @@ var requirementFrontEnd = {
     const laid = layout(requirementGraph(parseRequirement(src), ruler), ruler, layoutOptionsOf({ maxWidth, quality: opts.quality }));
     return titledSpans(renderTextLayoutSpans(laid), opts.heading, maxWidth);
   },
+  textLayout(src, maxWidth, opts) {
+    const ruler = cellRuler();
+    return layout(requirementGraph(parseRequirement(src), ruler), ruler, layoutOptionsOf({ maxWidth, quality: opts.quality }));
+  },
   json(src, mode, opts) {
     const ruler = mode === "text" ? cellRuler() : pixelRuler();
     return layout(requirementGraph(parseRequirement(src), ruler), ruler, layoutOptionsOf({ maxWidth: opts.maxWidth, quality: opts.quality }));
@@ -32719,6 +32734,9 @@ registerFrontEnd({
   textSpans(src, maxWidth, opts) {
     return titledSpans(renderTextLayoutSpans(drawn3(src, cellRuler(), { ...opts, ...maxWidth === undefined ? {} : { maxWidth } }).layout), opts.heading, maxWidth);
   },
+  textLayout(src, maxWidth, opts) {
+    return drawn3(src, cellRuler(), { ...opts, ...maxWidth === undefined ? {} : { maxWidth } }).layout;
+  },
   json(src, mode, opts) {
     return drawn3(src, mode === "text" ? cellRuler() : pixelRuler(), opts).layout;
   }
@@ -35804,6 +35822,9 @@ registerFrontEnd({
     const { layout: laid, shown } = draw(src, "text", maxWidth);
     return titledSpans(renderTextLayoutSpans(laid), shown === undefined || shown === "" ? opts.heading : shown, maxWidth);
   },
+  textLayout(src, maxWidth) {
+    return draw(src, "text", maxWidth).layout;
+  },
   json(src, mode, opts) {
     return draw(src, mode, opts.maxWidth).layout;
   }
@@ -38405,14 +38426,19 @@ function layoutOptions4(req) {
     ...req.charset === undefined ? {} : { charset: req.charset }
   };
 }
-var TERMINAL_NOTE = "note: this check reads the svg layout; the terminal drawing routes its lines on a grid of its own, so its crossings and bends can differ";
-function graphReport(laid, src, terminal) {
-  const details = checkDetails(laid, src);
-  return [...checkLines(laid), ...details, ...terminal && details.length > 0 ? [TERMINAL_NOTE] : []];
+function graphReport(laid, src) {
+  return [...checkLines(laid), ...checkDetails(laid, src)];
+}
+function terminalLayout(src, req) {
+  const laid = selectFrontEnd(src).textLayout?.(src, req.width, layoutOptions4(req));
+  if (laid === undefined)
+    return;
+  const shown = laid.edges.filter((e) => e.invisible !== true);
+  return { ...laid, diagnostics: [...laid.diagnostics.filter((d) => d.kind !== "crossing"), ...crossings2(shown)] };
 }
 function checkReport(src, req, terminal = false) {
-  const laid = selectFrontEnd(src).json(src, "svg", layoutOptions4(req));
-  const lines = "edges" in laid && "diagnostics" in laid ? graphReport(laid, src, terminal) : ("messages" in laid) ? sequenceCheckLines(laid) : ["no checks for this kind of diagram"];
+  const laid = (terminal ? terminalLayout(src, req) : undefined) ?? selectFrontEnd(src).json(src, "svg", layoutOptions4(req));
+  const lines = "edges" in laid && "diagnostics" in laid ? graphReport(laid, src) : ("messages" in laid) ? sequenceCheckLines(laid) : ["no checks for this kind of diagram"];
   const notes = "notes" in laid && Array.isArray(laid.notes) ? laid.notes.filter((n) => typeof n === "string").map((n) => `note: ${n}`) : [];
   return `${[...lines, ...notes].join(`
 `)}
@@ -38455,8 +38481,10 @@ ${need.sure ? widthHint(need.width) : "hint: shorten the names, or split the dia
 `, code: 3 };
 }
 function sideReport(src, req) {
+  if (req.format === "text" || req.format === "text-svg")
+    return checkReport(src, req, true);
   const { width: _width, ...rest } = req;
-  return checkReport(src, rest, req.format === "text" || req.format === "text-svg");
+  return checkReport(src, rest);
 }
 function drawing(src, req) {
   const frontEnd = selectFrontEnd(src);
@@ -38558,8 +38586,8 @@ Which format
   png       an image file, in the colours of --theme; needs the optional
             package @resvg/resvg-js (npm i -g @resvg/resvg-js)
   json      boxes, lines and labels with coordinates, for a program
-  check     the engine's report on the svg layout, without the drawing; a
-            terminal drawing routes its lines on its own grid and can differ
+  check     the engine's report on the svg layout, without the drawing; for
+            the report on a terminal drawing, add --check to text
   fixed     the text with the fixes of --fix made, to save in place of it
 
 Options
@@ -38789,7 +38817,7 @@ var TOOLS = [
         theme: { type: "string", enum: ["light", "dark"], description: "The colours of png; light by default." },
         width: { type: "integer", minimum: 1, description: "Columns for text and text-svg; 100 by default." },
         charset: { type: "string", enum: ["unicode", "ascii"], description: "Box-drawing characters (unicode, the default) or ascii only." },
-        check: { type: "boolean", description: "Also return the engine's check report (counts, crossing lines, questions) as a second text. The report counts the svg layout; a text drawing routes its lines on its own grid, so its crossings can differ." },
+        check: { type: "boolean", description: "Also return the engine's check report (counts, crossing lines, questions) as a second text. Beside text and text-svg the report counts the terminal drawing itself; beside the other formats it counts the svg layout." },
         fix: FIX
       },
       required: ["source"]
