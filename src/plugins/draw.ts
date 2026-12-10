@@ -2,6 +2,9 @@
 import '../index.ts';
 import { selectFrontEnd } from '../registry.ts';
 import type { SvgOptions } from '../render/svg.ts';
+import { scopeDrawing } from './scope.ts';
+import { svgTree } from './svg-tree.ts';
+import type { SvgElement } from './svg-tree.ts';
 
 /** The options of the markdown-it and the remark plugin. */
 export interface DocsPluginOptions {
@@ -41,15 +44,17 @@ function failure(error: unknown, place: BlockPlace): string {
 }
 
 /**
- * The SVG of one block, or undefined when it cannot be drawn and `onError` is `'warn'`: the warning is printed and the
- * caller leaves the code block as it is.
+ * The drawing of one block as a tree of elements, or undefined when it cannot be drawn and `onError` is `'warn'`: the
+ * warning is printed and the caller leaves the code block as it is. `scopeOf` names the drawing on its page
+ * (`scopeNames`), so that its style sheet and its ids stay its own beside the other drawings of the page.
  */
-export function drawBlock(source: string, options: DocsPluginOptions, place: BlockPlace): string | undefined {
+export function drawBlock(source: string, options: DocsPluginOptions, place: BlockPlace, scopeOf: (svg: string) => string): SvgElement | undefined {
   try {
-    return selectFrontEnd(source).svg(source, {
+    const svg = selectFrontEnd(source).svg(source, {
       ...(options.maxWidth === undefined ? {} : { maxWidth: options.maxWidth }),
       ...(options.legend === undefined ? {} : { legend: options.legend }),
     });
+    return scopeDrawing(svgTree(svg), scopeOf(svg));
   } catch (error) {
     const line = failure(error, place);
     if (options.onError === 'throw') throw new Error(line, { cause: error });

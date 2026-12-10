@@ -5,7 +5,8 @@ const TICKET_URL = /ticketBaseUrl["']?\s*:\s*(?:"([^"]+)"|'([^']+)')/;
 const ITEM = /^(?:([^\s[\]@]*)\s*)?\[(.*?)\]\s*(?:@\{(.*)\})?$/;
 const BARE = /^(.*?)\s*(?:@\{(.*)\})?$/;
 
-function indentOf(raw: string): number {
+/** How far a row is indented, as the parser counts it: a space is one, a tab four. */
+export function indentOf(raw: string): number {
   let n = 0;
   for (const ch of raw) {
     if (ch === ' ') n += 1;
@@ -74,32 +75,52 @@ function parseItem(text: string, line: number): Item {
   return { id: id === '' ? title.trim() : id, title: title.trim(), meta: meta === undefined ? {} : parseMetadata(meta, line) };
 }
 
+/** What a row of a kanban text is. `skip` is an empty line or a `%%` line. */
+export type KanbanRowKind = 'skip' | 'header' | 'column' | 'card';
+
+/**
+ * What each row is, by the one rule of the format: the first row with text is the header, the next one is a column
+ * and sets the indentation of the columns, and every later row is a column when it is indented no deeper than that
+ * and a card when it is deeper. A row is told by its place alone, whatever is written on it.
+ */
+export function kanbanRowKinds(rows: readonly string[]): KanbanRowKind[] {
+  let headerSeen = false;
+  let columnIndent: number | undefined;
+  return rows.map((raw) => {
+    const text = raw.trim();
+    if (text === '' || text.startsWith('%%')) return 'skip';
+    if (!headerSeen) {
+      headerSeen = true;
+      return 'header';
+    }
+    const indent = indentOf(raw);
+    columnIndent ??= indent;
+    return indent <= columnIndent ? 'column' : 'card';
+  });
+}
+
 /** `ticketBaseUrl` is the front-matter setting; a `%%{init}%%` directive in the source overrides it. */
 export function parseKanban(src: string, ticketBaseUrl?: string): Kanban {
   const rows = src.split(/\r?\n/);
+  const kinds = kanbanRowKinds(rows);
   let fromInit: string | undefined;
-  let headerSeen = false;
-  let columnIndent: number | undefined;
   const columns: KanbanColumn[] = [];
 
   rows.forEach((raw, i) => {
     const line = i + 1;
     const text = raw.trim();
-    if (text === '') return;
-    if (text.startsWith('%%')) {
-      const m = TICKET_URL.exec(raw);
+    const kind = kinds[i];
+    if (kind === 'skip') {
+      const m = text.startsWith('%%') ? TICKET_URL.exec(raw) : null;
       if (m) fromInit = m[1] ?? m[2];
       return;
     }
-    if (!headerSeen) {
+    if (kind === 'header') {
       if (text.split(/\s+/)[0] !== 'kanban') throw new UrsulaError(`Expected "kanban" but found "${text}".`, 'kanban-header', line);
-      headerSeen = true;
       return;
     }
-    const indent = indentOf(raw);
-    columnIndent ??= indent;
     const item = parseItem(text, line);
-    if (indent <= columnIndent) {
+    if (kind === 'column') {
       columns.push({ id: item.id, title: item.title, cards: [], line });
       return;
     }
@@ -108,7 +129,7 @@ export function parseKanban(src: string, ticketBaseUrl?: string): Kanban {
     column.cards.push({ id: item.id, title: item.title, ...item.meta, line });
   });
 
-  if (!headerSeen) throw new UrsulaError('Expected "kanban" as the first line.', 'kanban-header', 1);
+  if (!kinds.includes('header')) throw new UrsulaError('Expected "kanban" as the first line.', 'kanban-header', 1);
   if (columns.length === 0) throw new UrsulaError('A kanban board needs at least one column.', 'kanban-empty');
   const base = fromInit ?? ticketBaseUrl;
   return { columns, ...(base === undefined ? {} : { ticketBaseUrl: base }) };

@@ -4,6 +4,8 @@
 //   md.use(markdownItUrsula);
 import { DEFAULT_CLASS, drawBlock, isDrawn } from './plugins/draw.ts';
 import type { DocsPluginOptions } from './plugins/draw.ts';
+import { scopeNames } from './plugins/scope.ts';
+import { svgText } from './plugins/svg-tree.ts';
 
 export type { DocsPluginOptions } from './plugins/draw.ts';
 
@@ -46,19 +48,22 @@ function html(svg: string, className: string, vue: boolean): string {
 
 /**
  * Draws every code block of the language `mermaid` as an inline SVG inside `<div class="ursula-diagram">`. A block that
- * cannot be drawn prints a warning with the file, the line and the error, and stays a code block.
+ * cannot be drawn prints a warning with the file, the line and the error, and stays a code block. Each drawing's style
+ * sheet and ids are scoped to it, so several drawings on a page do not affect each other.
  */
 export default function markdownItUrsula(md: MarkdownIt, options: DocsPluginOptions = {}): void {
   md.core.ruler.after('block', 'ursula-diagram', (state) => {
+    // One run of the rule is one page: the names of its drawings start anew.
+    const scopeOf = scopeNames();
     for (const token of state.tokens) {
       if (token.type !== 'fence' || !isDrawn(token.info, options)) continue;
       const file = fileOf(state.env);
-      const svg = drawBlock(token.content, options, { file, line: token.map ? token.map[0] + 1 : undefined });
+      const svg = drawBlock(token.content, options, { file, line: token.map ? token.map[0] + 1 : undefined }, scopeOf);
       if (svg === undefined) continue;
       token.type = 'html_block';
       token.tag = '';
       token.info = '';
-      token.content = html(svg, options.className ?? DEFAULT_CLASS, isVue(state.env));
+      token.content = html(svgText(svg), options.className ?? DEFAULT_CLASS, isVue(state.env));
     }
   });
 }

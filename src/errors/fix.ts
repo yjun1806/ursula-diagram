@@ -1,6 +1,7 @@
 // Fixes the errors that have one reading only: a misspelt header, a misspelt keyword with one suggestion, a flowchart
-// `->`, and kanban metadata on a line of its own. Nothing is invented and no line is added or taken away, so line
+// `->`, and kanban metadata on a line of its own under its card. Nothing is invented and no line is added or taken away, so line
 // numbers stay those of the source.
+import { indentOf, kanbanRowKinds } from '../kanban/parse.ts';
 import { blankFrontMatter, firstWord, registeredFrontEnds, selectFrontEnd } from '../registry.ts';
 import { UrsulaError } from '../types.ts';
 import { hintFor } from './hints.ts';
@@ -122,23 +123,30 @@ function hintedFix(src: string, err: UrsulaError): Edit | undefined {
 }
 
 /**
- * Kanban: every metadata block that stands on a line of its own, moved to the end of the card or column on the line
- * above it; its own line is left empty. The same mistake on several lines is one round of fixes. A block is left where
- * it is when the line above is the header or has metadata already.
+ * Kanban: every metadata block that stands on a line of its own, indented under the card above it, moved to the end
+ * of that card; its own line is left empty. The same mistake on several lines is one round of fixes.
+ *
+ * Only that shape has one reading. A block is left where it is, for the error to name, when the line above is a
+ * column (a column shows no metadata, so the block would be lost without a word) or the header, when the block is
+ * indented no deeper than the card above it (between two cards it may belong to either), and when that card has
+ * metadata already.
  */
 function metadataFixes(src: string, err: UrsulaError): Edit[] {
   if (err.code !== 'kanban-metadata-alone') return [];
   const rows = rowsOf(blankFrontMatter(src));
+  const kinds = kanbanRowKinds(rows);
   const lone = (row: string | undefined): boolean => row !== undefined && /^@\{.*\}$/.test(row.trim());
   const edits: Edit[] = [];
   rows.forEach((row, i) => {
     if (!lone(row)) return;
     let above = i - 1;
-    while (above >= 0 && ((rows[above] as string).trim() === '' || (rows[above] as string).trim().startsWith('%%'))) above--;
-    const owner = above < 0 ? '' : (rows[above] as string).trim();
-    if (owner === '' || lone(rows[above]) || owner.includes('@{') || /^kanban(\s|$)/.test(owner)) return;
-    const column = (rows[above] as string).indexOf(owner) + 1;
-    edits.push({ line: above + 1, column, from: owner, to: `${owner}${row.trim()}`, reason: `the metadata on line ${i + 1} stood on a line of its own; it belongs to the line above it`, emptied: i + 1 });
+    while (above >= 0 && kinds[above] === 'skip') above--;
+    const card = rows[above];
+    if (card === undefined || kinds[above] !== 'card' || indentOf(row) <= indentOf(card)) return;
+    const owner = card.trim();
+    if (lone(card) || owner.includes('@{')) return;
+    const column = card.indexOf(owner) + 1;
+    edits.push({ line: above + 1, column, from: owner, to: `${owner}${row.trim()}`, reason: `the metadata on line ${i + 1} stood on a line of its own; it belongs to the card above it`, emptied: i + 1 });
   });
   return edits;
 }
@@ -153,8 +161,8 @@ function holds(err: UrsulaError, e: Edit, after: unknown): boolean {
 
 /**
  * The source with the errors that have one reading fixed, one at a time, in `MOST_FIXES` rounds at most: a misspelt
- * header, a misspelt keyword with one suggestion, `->` in a flowchart, and kanban metadata on a line of its own (every
- * such line in one round). Each fix is kept only when the text then draws or
+ * header, a misspelt keyword with one suggestion, `->` in a flowchart, and kanban metadata on a line of its own under
+ * its card (every such line in one round). Each fix is kept only when the text then draws or
  * fails elsewhere. A label, a name or a bracket is never invented and a line is never added or taken away.
  */
 export function fixSource(src: string): FixedSource {

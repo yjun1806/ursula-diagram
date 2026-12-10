@@ -32,6 +32,9 @@ flowchart LR
   Build -->|error| Warn[Warning, block stays code]
 ```
 
+한 페이지에 그림을 몇 개든 넣을 수 있습니다. 플러그인이 그림마다 스타일시트와 id를 그 그림 안으로 한정하므로, 한 페이지의
+여러 그림이 서로 영향을 주지 않습니다.
+
 ## VitePress
 
 ```js [.vitepress/config.mjs]

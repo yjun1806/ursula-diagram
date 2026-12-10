@@ -5,7 +5,7 @@
 //   unified().use(remarkParse).use(remarkUrsula).use(remarkRehype).use(rehypeStringify)
 import { DEFAULT_CLASS, drawBlock, isDrawn } from './plugins/draw.ts';
 import type { DocsPluginOptions } from './plugins/draw.ts';
-import { svgTree } from './plugins/svg-tree.ts';
+import { scopeNames } from './plugins/scope.ts';
 import type { SvgElement } from './plugins/svg-tree.ts';
 
 export type { DocsPluginOptions } from './plugins/draw.ts';
@@ -53,16 +53,19 @@ function drawing(node: Node, svg: SvgElement, className: string): Node {
 /**
  * Draws every code block of the language `mermaid` as an SVG inside `<div class="ursula-diagram">`. The drawing is a
  * tree of elements, not a string of HTML, so it passes through MDX. A block that cannot be drawn prints a warning with
- * the file, the line and the error, and stays a code block.
+ * the file, the line and the error, and stays a code block. Each drawing's style sheet and ids are scoped to it, so
+ * several drawings on a page do not affect each other.
  */
 export default function remarkUrsula(options: DocsPluginOptions = {}): (tree: Node, file?: File) => Node {
   const className = options.className ?? DEFAULT_CLASS;
   return (tree, file) => {
+    // One run is one page: the names of its drawings start anew.
+    const scopeOf = scopeNames();
     // A node is copied only when something under it changed; the rest of the tree is shared with the one given.
     const walk = (node: Node): Node => {
       if (node.type === 'code' && isDrawn(node.lang, options)) {
-        const svg = drawBlock(node.value ?? '', options, { file: fileOf(file), line: node.position?.start.line });
-        return svg === undefined ? node : drawing(node, svgTree(svg), className);
+        const svg = drawBlock(node.value ?? '', options, { file: fileOf(file), line: node.position?.start.line }, scopeOf);
+        return svg === undefined ? node : drawing(node, svg, className);
       }
       if (!node.children) return node;
       const children = node.children.map(walk);
