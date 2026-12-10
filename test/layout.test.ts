@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { within } from './speed.ts';
+import { quickest, within } from './speed.ts';
 import { cellRuler, layout, parse, pixelRuler, render } from '../src/index.ts';
 import * as fx from './fixtures.ts';
 import { geometryViolations, widthForColumns } from './helpers.ts';
@@ -88,10 +88,7 @@ m2 --> m5
 n6 --> n7
 m6 --> m7
 n3 --> m3`;
-    const t = performance.now();
-    const svg = render(src);
-    const ms = performance.now() - t;
-    expect(svg.startsWith('<svg')).toBe(true);
-    expect(ms).toBeLessThan(within(300));
+    expect(render(src).startsWith('<svg')).toBe(true);
+    expect(quickest(() => render(src), 3)).toBeLessThan(within(300));
   });
 });

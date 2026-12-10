@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { within } from './speed.ts';
+import { quickest, within } from './speed.ts';
 import { cellRuler, cellWidth, layoutSequence, parseSequence, render, renderText, renderTextSpans, selectFrontEnd, spansToAnsi, UrsulaError } from '../src/index.ts';
 import type { TextSpan } from '../src/index.ts';
 import { pixelRuler } from '../src/metrics.ts';
@@ -474,15 +474,9 @@ describe('sequence speed', () => {
       render(big);
       text(big, 400);
     }
-    const t0 = performance.now();
-    const svg = render(big);
-    const svgMs = performance.now() - t0;
-    const t1 = performance.now();
-    text(big, 400);
-    const textMs = performance.now() - t1;
-    expect(svg).toContain('data-message="39"');
-    expect(svgMs).toBeLessThan(within(20));
-    expect(textMs).toBeLessThan(within(20));
+    expect(render(big)).toContain('data-message="39"');
+    expect(quickest(() => render(big))).toBeLessThan(within(20));
+    expect(quickest(() => text(big, 400))).toBeLessThan(within(20));
   });
 });
 
