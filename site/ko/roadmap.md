@@ -12,7 +12,6 @@ ursula가 앞으로 지원할 계획입니다. 항목마다 GitHub 이슈가 하
 
 ## 계획
 
-- Mermaid의 `themeVariables`(`%%{init}%%` 줄이나 front matter의 `config`에 적은 것)를 그림의 색에 맞춥니다. 지금은 읽기만 하고 무시합니다. [#24](https://github.com/yjun1806/ursula-diagram/issues/24)
 - 터미널 그림을 다듬습니다. [#30](https://github.com/yjun1806/ursula-diagram/issues/30)
   - use case의 행위자 아래처럼 이웃한 두 행을 나란히 달리는 가로선 사이에 빈 행을 둡니다.
 

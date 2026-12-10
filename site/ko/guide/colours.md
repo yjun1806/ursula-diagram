@@ -153,3 +153,68 @@ flowchart LR
   draft[Draft]:::faded --> ship[Ship]
   classDef faded fill:#dcefdc,opacity:0.6
 ```
+
+## 테마 변수 {#theme-variables}
+
+Mermaid 다이어그램은 그림 전체의 색을 `themeVariables`에 적을 수 있습니다. front matter의 `config`나 `%%{init: …}%%`
+줄에 적고, 둘이 같은 변수를 적으면 `%%{init}%%` 줄이 이깁니다. ursula는 제 색과 뜻이 같은 변수만 받습니다.
+
+| Mermaid 변수 | 그림의 색 | 색을 입히는 곳 |
+| --- | --- | --- |
+| `primaryColor` | `--ursula-surface` | 상자의 면 |
+| `primaryTextColor` | `--ursula-fg` | 이름과 본문 |
+| `textColor` | `--ursula-fg` | 위와 같습니다. `primaryTextColor`를 적지 않았을 때만 씁니다 |
+| `primaryBorderColor` | `--ursula-border` | 상자의 테두리 |
+| `lineColor` | `--ursula-line` | 상자를 잇는 선과 화살촉 |
+| `background` | `--ursula-bg` | 상자와 선으로 그리는 다이어그램의 바탕 |
+
+```mermaid
+---
+config:
+  themeVariables:
+    primaryColor: '#dcefdc'
+    primaryBorderColor: '#437746'
+    lineColor: '#437746'
+---
+flowchart LR
+  draft[Draft] -->|send| review{Review} --> ship[Ship]
+```
+
+```drawing
+---
+config:
+  themeVariables:
+    primaryColor: '#dcefdc'
+    primaryBorderColor: '#437746'
+    lineColor: '#437746'
+---
+flowchart LR
+  draft[Draft] -->|send| review{Review} --> ship[Ship]
+```
+
+값은 스타일 줄과 같은 색입니다. 16진수 색, 색 이름, `rgb()`, `hsl()`을 받습니다. 색은 그림 자체에 적습니다. 그래서 테마
+변수를 적은 다이어그램은 그 색이 밝은 화면과 어두운 화면에서 같게 보이고, [프리셋](#presets)과 페이지 CSS에 적은 변수보다
+우선합니다. `svg`, `html`, `png`에 적용하고 터미널 그림은 바뀌지 않습니다.
+
+`primaryColor`를 적으면 모든 상자의 면이 고정됩니다. 그러면 그 위와 옆에 놓이는 색도 화면 모드를 따를 수 없습니다.
+ursula는 다이어그램이 따로 적지 않은 나머지를 거기에 맞춰 고정합니다.
+
+- 글자는 `primaryTextColor`를 쓰고, 없으면 밝은 글자색과 어두운 글자색 중 그 면 위에서 읽히는 쪽(4.5:1 이상)을 씁니다.
+- 바탕, 선, 테두리, 둘째 줄 글자는 그 글자색이 속한 화면의 값을 씁니다. 어두운 글자면 밝은 화면의 값, 밝은 글자면 어두운
+  화면의 값입니다.
+- 머리 띠와 라벨 칩은 글자가 여전히 읽히는 범위에서 면과 한 단계 다른 색이 됩니다.
+
+나머지 변수는 읽기만 하고 적용하지 않으며, 점검 결과가 줄 번호와 함께 알려 줍니다. `git0`, `cScale0`,
+`pieOuterStrokeWidth`, `xyChart.plotColorPalette`처럼 다이어그램 종류 하나에만 쓰는 변수와 `fontFamily`가 여기에 듭니다.
+그림은 제 글꼴로 크기를 재기 때문입니다. radar chart는 `cScale0`부터 이어지는 변수와 `radar.curveOpacity`를 직접 읽습니다.
+
+```ursula-output --format check
+---
+config:
+  themeVariables:
+    lineColor: '#437746'
+    fontFamily: Georgia
+---
+flowchart LR
+  draft[Draft] --> ship[Ship]
+```

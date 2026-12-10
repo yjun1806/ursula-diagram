@@ -245,6 +245,476 @@ function withPreset(svg, preset) {
   });
 }
 
+// src/front-matter.ts
+function frontMatterRows(rows) {
+  const start = rows.findIndex((r) => r.trim() !== "" && !r.trim().startsWith("%%"));
+  if (start < 0 || rows[start]?.trim() !== "---")
+    return;
+  const end = rows.findIndex((r, i) => i > start && r.trim() === "---");
+  return end < 0 ? undefined : [start, end];
+}
+function scalar(text) {
+  const t = text.trim();
+  const quoted = /^(["'])(.*)\1$/.exec(t);
+  if (quoted)
+    return quoted[2] ?? "";
+  if (t === "true")
+    return true;
+  if (t === "false")
+    return false;
+  if (t === "null" || t === "~" || t === "")
+    return null;
+  if (/^-?\d+(\.\d+)?$/.test(t))
+    return Number(t);
+  return t;
+}
+function readFrontMatter(src) {
+  const rows = src.split(/\r?\n/);
+  const span = frontMatterRows(rows);
+  const root = {};
+  if (!span)
+    return root;
+  const stack = [{ indent: -1, map: root }];
+  for (let i = span[0] + 1;i < span[1]; i++) {
+    const row = rows[i] ?? "";
+    if (row.trim() === "" || row.trim().startsWith("#"))
+      continue;
+    const m = /^(\s*)([^:#\s][^:]*?)\s*:(.*)$/.exec(row);
+    if (!m)
+      continue;
+    const indent = (m[1] ?? "").length;
+    while (stack.length > 1 && (stack[stack.length - 1]?.indent ?? -1) >= indent)
+      stack.pop();
+    const parent = stack[stack.length - 1]?.map ?? root;
+    const key = (m[2] ?? "").trim().replace(/^(["'])(.*)\1$/, "$2");
+    const rest = (m[3] ?? "").replace(/\s+#.*$/, "");
+    if (rest.trim() === "") {
+      const child = {};
+      parent[key] = child;
+      stack.push({ indent, map: child });
+    } else {
+      parent[key] = scalar(rest);
+    }
+  }
+  return root;
+}
+
+// src/style/colour.ts
+var NAMED = new Map(("aliceblue:f0f8ff antiquewhite:faebd7 aqua:00ffff aquamarine:7fffd4 azure:f0ffff beige:f5f5dc bisque:ffe4c4 black:000000 blanchedalmond:ffebcd blue:0000ff " + "blueviolet:8a2be2 brown:a52a2a burlywood:deb887 cadetblue:5f9ea0 chartreuse:7fff00 chocolate:d2691e coral:ff7f50 cornflowerblue:6495ed cornsilk:fff8dc " + "crimson:dc143c cyan:00ffff darkblue:00008b darkcyan:008b8b darkgoldenrod:b8860b darkgray:a9a9a9 darkgreen:006400 darkgrey:a9a9a9 darkkhaki:bdb76b " + "darkmagenta:8b008b darkolivegreen:556b2f darkorange:ff8c00 darkorchid:9932cc darkred:8b0000 darksalmon:e9967a darkseagreen:8fbc8f darkslateblue:483d8b " + "darkslategray:2f4f4f darkslategrey:2f4f4f darkturquoise:00ced1 darkviolet:9400d3 deeppink:ff1493 deepskyblue:00bfff dimgray:696969 dimgrey:696969 " + "dodgerblue:1e90ff firebrick:b22222 floralwhite:fffaf0 forestgreen:228b22 fuchsia:ff00ff gainsboro:dcdcdc ghostwhite:f8f8ff gold:ffd700 goldenrod:daa520 " + "gray:808080 green:008000 greenyellow:adff2f grey:808080 honeydew:f0fff0 hotpink:ff69b4 indianred:cd5c5c indigo:4b0082 ivory:fffff0 khaki:f0e68c " + "lavender:e6e6fa lavenderblush:fff0f5 lawngreen:7cfc00 lemonchiffon:fffacd lightblue:add8e6 lightcoral:f08080 lightcyan:e0ffff lightgoldenrodyellow:fafad2 " + "lightgray:d3d3d3 lightgreen:90ee90 lightgrey:d3d3d3 lightpink:ffb6c1 lightsalmon:ffa07a lightseagreen:20b2aa lightskyblue:87cefa lightslategray:778899 " + "lightslategrey:778899 lightsteelblue:b0c4de lightyellow:ffffe0 lime:00ff00 limegreen:32cd32 linen:faf0e6 magenta:ff00ff maroon:800000 " + "mediumaquamarine:66cdaa mediumblue:0000cd mediumorchid:ba55d3 mediumpurple:9370db mediumseagreen:3cb371 mediumslateblue:7b68ee mediumspringgreen:00fa9a " + "mediumturquoise:48d1cc mediumvioletred:c71585 midnightblue:191970 mintcream:f5fffa mistyrose:ffe4e1 moccasin:ffe4b5 navajowhite:ffdead navy:000080 " + "oldlace:fdf5e6 olive:808000 olivedrab:6b8e23 orange:ffa500 orangered:ff4500 orchid:da70d6 palegoldenrod:eee8aa palegreen:98fb98 paleturquoise:afeeee " + "palevioletred:db7093 papayawhip:ffefd5 peachpuff:ffdab9 peru:cd853f pink:ffc0cb plum:dda0dd powderblue:b0e0e6 purple:800080 rebeccapurple:663399 " + "red:ff0000 rosybrown:bc8f8f royalblue:4169e1 saddlebrown:8b4513 salmon:fa8072 sandybrown:f4a460 seagreen:2e8b57 seashell:fff5ee sienna:a0522d " + "silver:c0c0c0 skyblue:87ceeb slateblue:6a5acd slategray:708090 slategrey:708090 snow:fffafa springgreen:00ff7f steelblue:4682b4 tan:d2b48c teal:008080 " + "thistle:d8bfd8 tomato:ff6347 turquoise:40e0d0 violet:ee82ee wheat:f5deb3 white:ffffff whitesmoke:f5f5f5 yellow:ffff00 yellowgreen:9acd32").split(" ").map((pair) => pair.split(":")));
+var HEX = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/;
+var NUMBER = String.raw`[+-]?(?:\d+\.?\d*|\.\d+)`;
+var FUNCTION = new RegExp(String.raw`^(rgb|hsl)a?\(\s*(${NUMBER})(%|deg)?\s*[,\s]\s*(${NUMBER})(%)?\s*[,\s]\s*(${NUMBER})(%)?\s*(?:[,/]\s*(${NUMBER})(%)?\s*)?\)$`);
+var clamp = (v, most) => Math.min(most, Math.max(0, v));
+function hexColour(hex) {
+  const digits = hex.length <= 4 ? [...hex].map((d) => d + d).join("") : hex;
+  const part = (at) => Number.parseInt(digits.slice(at, at + 2), 16);
+  return { r: part(0), g: part(2), b: part(4), a: digits.length === 8 ? part(6) / 255 : 1 };
+}
+function hslColour(h, s, l, a) {
+  const hue = (h % 360 + 360) % 360 / 30;
+  const chroma = s * Math.min(l, 1 - l);
+  const channel = (n) => {
+    const k = (n + hue) % 12;
+    return Math.round(255 * (l - chroma * Math.max(-1, Math.min(k - 3, 9 - k, 1))));
+  };
+  return { r: channel(0), g: channel(8), b: channel(4), a };
+}
+function readColour(value) {
+  const text = value.trim().toLowerCase();
+  if (HEX.test(text))
+    return hexColour(text.slice(1));
+  const named = NAMED.get(text);
+  if (named !== undefined)
+    return hexColour(named);
+  const m = FUNCTION.exec(text);
+  if (m === null)
+    return;
+  const alpha = m[8] === undefined ? 1 : clamp(Number(m[8]) / (m[9] === "%" ? 100 : 1), 1);
+  if (m[1] === "hsl") {
+    if (m[5] !== "%" || m[7] !== "%")
+      return;
+    return hslColour(Number(m[2]), clamp(Number(m[4]) / 100, 1), clamp(Number(m[6]) / 100, 1), alpha);
+  }
+  if (m[3] === "deg")
+    return;
+  const channel = (n, percent) => Math.round(clamp(percent === "%" ? Number(n) * 255 / 100 : Number(n), 255));
+  return { r: channel(m[2], m[3]), g: channel(m[4], m[5]), b: channel(m[6], m[7]), a: alpha };
+}
+function luminance(c) {
+  const linear = (v) => {
+    const s = v / 255;
+    return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * linear(c.r) + 0.7152 * linear(c.g) + 0.0722 * linear(c.b);
+}
+function contrast(a, b) {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((p, q) => q - p);
+  return (hi + 0.05) / (lo + 0.05);
+}
+function over(top, under) {
+  const mix = (t, u) => Math.round(t * top.a + u * (1 - top.a));
+  return { r: mix(top.r, under.r), g: mix(top.g, under.g), b: mix(top.b, under.b), a: 1 };
+}
+var READABLE = 4.5;
+var pair = (name) => {
+  const [light, dark] = COLORS[name];
+  return [readColour(light), readColour(dark)];
+};
+function readableOn(fill) {
+  const [surfaceLight, surfaceDark] = pair("surface");
+  const [fgLight, fgDark] = pair("fg");
+  const faces = [over(fill, surfaceLight), over(fill, surfaceDark)];
+  if (fill.a < 1 && contrast(fgLight, faces[0]) >= READABLE && contrast(fgDark, faces[1]) >= READABLE)
+    return;
+  const least = (text) => Math.min(contrast(text, faces[0]), contrast(text, faces[1]));
+  const best = (names) => names.reduce((a, b) => least(readColour(b)) > least(readColour(a)) ? b : a);
+  const own = best([COLORS["fg"]?.[0] ?? "#000000", COLORS["fg"]?.[1] ?? "#ffffff"]);
+  return least(readColour(own)) >= READABLE ? own : best(["#000000", "#ffffff"]);
+}
+function readsOnBand(colour) {
+  return pair("lane").every((band) => contrast(over(colour, band), band) >= READABLE);
+}
+
+// src/style/book.ts
+var DEFAULT = "default";
+var MARKS = new Set(["start-dot", "end-dot", "bar"]);
+var quote = (text) => `'${text}'`;
+var LENGTH = /^(\d+\.?\d*|\.\d+)(?:px)?$/;
+function colourValue(value, allowNone) {
+  const text = value.trim().toLowerCase();
+  if (text === "none" || text === "transparent")
+    return allowNone ? "none" : undefined;
+  return readColour(text) === undefined ? undefined : text.replace(/\s+/g, " ");
+}
+function dashValue(value) {
+  const text = value.trim().toLowerCase();
+  if (text === "none" || text === "0")
+    return "none";
+  const parts = text.split(/[\s,]+/).filter((p) => p !== "");
+  const lengths = parts.map((p) => LENGTH.exec(p)?.[1]);
+  if (parts.length === 0 || parts.length > 8 || lengths.some((l) => l === undefined))
+    return;
+  return lengths.map((l) => String(Number(l))).join(" ");
+}
+function boldValue(value) {
+  const text = value.trim().toLowerCase();
+  if (text === "bold" || text === "bolder")
+    return true;
+  if (text === "normal" || text === "lighter")
+    return false;
+  return /^[1-9]00$/.test(text) ? Number(text) >= 600 : undefined;
+}
+var WIDEST = 24;
+function readDeclarations(body) {
+  const pieces = body.replace(/;\s*$/, "").split(",");
+  const pairs = [];
+  const dropped = [];
+  for (const piece of pieces) {
+    const m = /^\s*([A-Za-z-]+)\s*:(.*)$/s.exec(piece);
+    const last = pairs[pairs.length - 1];
+    if (m !== null)
+      pairs.push([m[1].toLowerCase(), m[2].trim()]);
+    else if (last !== undefined)
+      last[1] = `${last[1].replace(/\\$/, "")},${piece.trim()}`;
+    else if (piece.trim() !== "")
+      dropped.push(`${quote(piece.trim())} is not applied: not a property and a value`);
+  }
+  let paint = {};
+  for (const [name, value] of pairs) {
+    const bad = (kind) => void dropped.push(`${quote(`${name}: ${value}`)} is not applied: not ${kind}`);
+    if (name === "fill" || name === "stroke" || name === "color") {
+      const colour = colourValue(value, name !== "color");
+      if (colour === undefined)
+        bad("a colour");
+      else
+        paint = { ...paint, [name]: colour };
+    } else if (name === "stroke-width") {
+      const width = LENGTH.exec(value.trim().toLowerCase())?.[1];
+      if (width === undefined)
+        bad("a number of pixels");
+      else
+        paint = { ...paint, strokeWidth: Math.min(WIDEST, Number(width)) };
+    } else if (name === "stroke-dasharray") {
+      const dash = dashValue(value);
+      if (dash === undefined)
+        bad("a list of dash lengths");
+      else
+        paint = { ...paint, dash };
+    } else if (name === "font-weight") {
+      const bold = boldValue(value);
+      if (bold === undefined)
+        bad("a font weight");
+      else
+        paint = { ...paint, bold };
+    } else
+      dropped.push(`${quote(name)} is not applied`);
+  }
+  return { paint, dropped };
+}
+var names = (list) => list.split(",").map((n) => n.trim().replace(/^"(.*)"$/, "$1")).filter((n) => n !== "");
+function styleBook() {
+  const classes = new Map;
+  const assignments = [];
+  const directs = [];
+  const links = [];
+  const notes = [];
+  let used = false;
+  const note = (line, text) => {
+    used = true;
+    notes.push({ line, text });
+  };
+  const read = (body, line) => {
+    used = true;
+    const { paint, dropped } = readDeclarations(body);
+    for (const text of dropped)
+      note(line, text);
+    return paint;
+  };
+  return {
+    define(list, body, line) {
+      const paint = read(body, line);
+      for (const name of names(list))
+        classes.set(name, { paint: { ...classes.get(name)?.paint ?? {}, ...paint }, line });
+    },
+    assign(targets, classNames, line) {
+      used = true;
+      assignments.push({ targets, classes: classNames, line });
+    },
+    direct(targets, body, line) {
+      directs.push({ targets, paint: read(body, line), line });
+    },
+    link(which, body, line) {
+      const old = /^interpolate\s+\S+\s*(.*)$/.exec(body);
+      if (old !== null)
+        note(line, `${quote("interpolate")} is not applied`);
+      links.push({ which, paint: read(old === null ? body : old[1], line), line });
+    },
+    note,
+    get used() {
+      return used;
+    },
+    resolve(graph, counted = graph.edges) {
+      if (!used)
+        return;
+      const all = [...notes];
+      const boxes = new Map;
+      for (const n of graph.nodes)
+        if (!MARKS.has(n.shape))
+          boxes.set(n.id, n.shape === "actor" ? "actor" : "box");
+      for (const c of graph.clusters ?? [])
+        boxes.set(c.id, "box");
+      for (const l of graph.lanes)
+        if (l.label !== "")
+          boxes.set(l.id, "box");
+      const edgeIds = new Map;
+      graph.edges.forEach((e, i) => {
+        if (e.id !== undefined)
+          edgeIds.set(e.id, [...edgeIds.get(e.id) ?? [], i]);
+      });
+      const nodes = new Map;
+      const edges = new Map;
+      const onEdge = (paint, line) => {
+        const { fill, ...rest } = paint;
+        if (fill !== undefined && fill !== "none")
+          all.push({ line, text: `${quote("fill")} is not applied to a line` });
+        return rest;
+      };
+      const onBox = (id, paint, line) => {
+        if (boxes.get(id) !== "actor" || paint.fill === undefined)
+          return paint;
+        const { fill: _fill, ...rest } = paint;
+        all.push({ line, text: `${quote("fill")} is not applied to an actor` });
+        return rest;
+      };
+      const put = (target, paint, line) => {
+        if (boxes.has(target))
+          nodes.set(target, { ...nodes.get(target) ?? {}, ...onBox(target, paint, line) });
+        else if (edgeIds.has(target))
+          for (const i of edgeIds.get(target) ?? [])
+            edges.set(i, { ...edges.get(i) ?? {}, ...onEdge(paint, line) });
+        else
+          all.push({ line, text: `nothing named ${quote(target)} to style` });
+      };
+      const base = classes.get(DEFAULT);
+      if (base !== undefined) {
+        for (const n of graph.nodes)
+          if (boxes.has(n.id) && n.shape !== "note")
+            nodes.set(n.id, onBox(n.id, base.paint, base.line));
+      }
+      for (const a of assignments) {
+        for (const name of a.classes) {
+          const paint = classes.get(name)?.paint;
+          if (paint === undefined)
+            all.push({ line: a.line, text: `class ${quote(name)} is not defined` });
+          else
+            for (const target of a.targets)
+              put(target, paint, a.line);
+        }
+      }
+      for (const d of directs)
+        for (const target of d.targets)
+          put(target, d.paint, d.line);
+      const place = new Map(graph.edges.map((e, i) => [e, i]));
+      for (const l of links) {
+        const which = l.which.trim() === DEFAULT ? counted.map((_, i) => i) : names(l.which).map(Number);
+        for (const n of which) {
+          const edge = Number.isInteger(n) ? counted[n] : undefined;
+          const at = edge === undefined ? undefined : place.get(edge);
+          if (edge === undefined)
+            all.push({ line: l.line, text: `no link ${Number.isNaN(n) ? quote(l.which.trim()) : n} to style` });
+          else if (at !== undefined)
+            edges.set(at, { ...edges.get(at) ?? {}, ...onEdge(l.paint, l.line) });
+        }
+      }
+      const filled = (entries) => entries.filter(([, p]) => Object.keys(p).length > 0);
+      return {
+        nodes: Object.fromEntries(filled([...nodes])),
+        edges: Object.fromEntries(filled([...edges])),
+        notes: all.filter((n, i) => all.findIndex((o) => o.line === n.line && o.text === n.text) === i).sort((a, b) => a.line - b.line)
+      };
+    }
+  };
+}
+function paintOf(styles, id) {
+  return styles !== undefined && Object.hasOwn(styles.nodes, id) ? styles.nodes[id] : undefined;
+}
+var CLASS_DEF = /^classDef\s+(\S+)\s+(.+)$/s;
+var CLASS = /^class\s+(.+?)\s+([\w-]+(?:\s*,\s*[\w-]+)*)$/s;
+var STYLE = /^style\s+(\S+(?:\s*,\s*[^\s,:]+)*)\s+(.+)$/s;
+var LINK_STYLE = /^linkStyle\s+(default|\d+(?:\s*,\s*\d+)*)\s+(.+)$/s;
+function readStyleStatement(book, statement, line, opts = {}) {
+  const text = statement.trim().replace(/;\s*$/, "");
+  const word = /^(classDef|class|style|linkStyle)(?:\s|$)/.exec(text)?.[1];
+  if (word === undefined || word === "class" && opts.classStatement !== true || word === "linkStyle" && opts.linkStyle !== true)
+    return false;
+  let m;
+  if (word === "classDef" && (m = CLASS_DEF.exec(text)) !== null)
+    book.define(m[1], m[2], line);
+  else if (word === "class" && (m = CLASS.exec(text)) !== null)
+    book.assign(names(m[1]), names(m[2]), line);
+  else if (word === "style" && (m = STYLE.exec(text)) !== null)
+    book.direct(names(m[1]), m[2], line);
+  else if (word === "linkStyle" && (m = LINK_STYLE.exec(text)) !== null)
+    book.link(m[1], m[2], line);
+  else
+    book.note(line, `${quote(text)} is not applied: it names no style`);
+  return true;
+}
+function resolveBoxes(book, ids) {
+  return book.resolve({ direction: "TD", lanes: [], nodes: ids.map((id) => ({ id, title: "", lines: [], shape: "rect", lane: "" })), edges: [] });
+}
+var CSS_NAME = { fill: "fill", stroke: "stroke", strokeWidth: "stroke-width", dash: "stroke-dasharray" };
+function textOnly(paint, what) {
+  const dropped = Object.keys(CSS_NAME).filter((key) => paint[key] !== undefined).map((key) => `${quote(CSS_NAME[key])} is not applied to ${what}`);
+  return { paint: { ...paint.color === undefined ? {} : { color: paint.color }, ...paint.bold === undefined ? {} : { bold: paint.bold } }, dropped };
+}
+function orderedNotes(notes) {
+  return notes.filter((n, i) => notes.findIndex((o) => o.line === n.line && o.text === n.text) === i).sort((a, b) => a.line - b.line);
+}
+
+// src/style/theme-variables.ts
+var THEME_VARIABLES = {
+  primaryColor: "surface",
+  primaryTextColor: "fg",
+  textColor: "fg",
+  primaryBorderColor: "border",
+  lineColor: "line",
+  background: "bg"
+};
+var OWN = { radar: /^(?:cScale\d+|radar\.curveOpacity)$/ };
+var isMap = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+function lineOf(rows, from, to, key) {
+  const written = new RegExp(`(?:^|[\\s{,])["']?${key.replace(/[^\w-]/g, "\\$&")}["']?\\s*:`);
+  for (let i = from;i <= to; i++)
+    if (written.test(rows[i] ?? ""))
+      return i + 1;
+  return from + 1;
+}
+function leaves(map, rows, from, to, prefix = "") {
+  return Object.entries(map).flatMap(([key, value]) => isMap(value) && Object.keys(value).length > 0 ? leaves(value, rows, from, to, `${prefix}${key}.`) : [{ name: `${prefix}${key}`, value, line: lineOf(rows, from, to, key) }]);
+}
+function looseJson(text) {
+  try {
+    return JSON.parse(text.trim().replace(/'/g, '"').replace(/([{,]\s*)([A-Za-z_][\w-]*)\s*:/g, '$1"$2":'));
+  } catch {
+    return;
+  }
+}
+function fromDirectives(src, rows) {
+  const found = [];
+  for (const m of src.matchAll(/%%\{\s*(?:init|initialize)\s*:\s*([\s\S]*?)\}\s*%%/g)) {
+    const from = src.slice(0, m.index).split(`
+`).length - 1;
+    const to = from + m[0].split(`
+`).length - 1;
+    const config = looseJson(m[1] ?? "");
+    const vars = isMap(config) ? config["themeVariables"] : undefined;
+    if (isMap(vars))
+      found.push(...leaves(vars, rows, from, to));
+  }
+  return found;
+}
+function fromFrontMatter(src, rows) {
+  const span = frontMatterRows([...rows]);
+  const config = readFrontMatter(src)["config"];
+  const vars = isMap(config) ? config["themeVariables"] : undefined;
+  return span === undefined || !isMap(vars) ? [] : leaves(vars, rows, span[0], span[1]);
+}
+var pair2 = (name) => COLORS[name].map((c) => readColour(c));
+var hex = (c) => `#${[c.r, c.g, c.b].map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`;
+var mix = (a, b, share) => ({ r: a.r + (b.r - a.r) * share, g: a.g + (b.g - a.g) * share, b: a.b + (b.b - a.b) * share, a: 1 });
+var WITH_SCHEME = ["muted", "faint", "line", "border", "hair"];
+function onFace(surface, written) {
+  const face = readColour(surface);
+  if (face.a < 1)
+    return {};
+  const fg = written["fg"] ?? readableOn(face) ?? COLORS["fg"][0];
+  const text = readColour(fg);
+  const grounds = pair2("surface");
+  const mode = contrast(text, grounds[0]) >= contrast(text, grounds[1]) ? 0 : 1;
+  const out = { fg, bg: COLORS["surface"][mode] };
+  for (const name of WITH_SCHEME)
+    out[name] = COLORS[name][mode];
+  if (contrast(readColour(out["muted"]), face) < READABLE)
+    out["muted"] = fg;
+  const away = contrast(text, { r: 0, g: 0, b: 0, a: 1 }) > contrast(text, { r: 255, g: 255, b: 255, a: 1 }) ? { r: 0, g: 0, b: 0, a: 1 } : { r: 255, g: 255, b: 255, a: 1 };
+  const band = hex([mix(face, text, 0.08), mix(face, away, 0.08)].find((b) => contrast(text, readColour(hex(b))) >= READABLE) ?? face);
+  return { ...out, lane: band, "chip-fill": band, ...written };
+}
+function themeColours(src, frontEnd) {
+  if (!src.includes("themeVariables"))
+    return { colours: {}, notes: [] };
+  const rows = src.split(/\r?\n/);
+  const own = frontEnd === undefined ? undefined : OWN[frontEnd];
+  const written = {};
+  const notes = [];
+  const entries = [...fromFrontMatter(src, rows), ...fromDirectives(src, rows)];
+  const named = new Set(entries.map((e) => e.name));
+  for (const { name, value, line } of entries) {
+    const target = Object.hasOwn(THEME_VARIABLES, name) ? THEME_VARIABLES[name] : undefined;
+    if (target === undefined) {
+      if (own?.test(name) !== true)
+        notes.push({ line, text: `theme variable '${name}' is not applied` });
+      continue;
+    }
+    const colour = typeof value === "string" ? readDeclarations(`color:${value}`).paint.color : undefined;
+    if (colour === undefined)
+      notes.push({ line, text: `theme variable '${name}' is not applied: not a colour` });
+    else if (name !== "textColor" || !named.has("primaryTextColor"))
+      written[target] = colour;
+  }
+  const colours = written["surface"] === undefined ? written : onFace(written["surface"], written);
+  return { colours, notes: notes.filter((n, i) => notes.findIndex((o) => o.line === n.line && o.text === n.text) === i).sort((a, b) => a.line - b.line) };
+}
+function withThemeColours(svg, colours) {
+  const css = Object.entries(colours).map(([name, value]) => `--ursula-${name}:${value}`).join(";");
+  return css === "" ? svg : svg.replace(/^<svg /, `<svg style="${css.replace(/[<>&"]/g, "")}" `);
+}
+function rootColours(svg) {
+  const css = /^<svg style="([^"]*)"/.exec(svg)?.[1] ?? "";
+  return Object.fromEntries([...css.matchAll(/--ursula-([a-z0-9-]+):([^;]+)/g)].map((m) => [m[1], m[2]]));
+}
+
 // src/text/language.ts
 var HANGUL = /[ᄀ-ᇿ㄰-㆏ꥠ-꥿가-힯ힰ-퟿]/u;
 var LATIN = /[A-Za-z]/;
@@ -1594,82 +2064,6 @@ function headBand(x, y, w, data) {
   return { kind: "path", d, role: ["head-band"], ...data === undefined ? {} : { data } };
 }
 
-// src/style/colour.ts
-var NAMED = new Map(("aliceblue:f0f8ff antiquewhite:faebd7 aqua:00ffff aquamarine:7fffd4 azure:f0ffff beige:f5f5dc bisque:ffe4c4 black:000000 blanchedalmond:ffebcd blue:0000ff " + "blueviolet:8a2be2 brown:a52a2a burlywood:deb887 cadetblue:5f9ea0 chartreuse:7fff00 chocolate:d2691e coral:ff7f50 cornflowerblue:6495ed cornsilk:fff8dc " + "crimson:dc143c cyan:00ffff darkblue:00008b darkcyan:008b8b darkgoldenrod:b8860b darkgray:a9a9a9 darkgreen:006400 darkgrey:a9a9a9 darkkhaki:bdb76b " + "darkmagenta:8b008b darkolivegreen:556b2f darkorange:ff8c00 darkorchid:9932cc darkred:8b0000 darksalmon:e9967a darkseagreen:8fbc8f darkslateblue:483d8b " + "darkslategray:2f4f4f darkslategrey:2f4f4f darkturquoise:00ced1 darkviolet:9400d3 deeppink:ff1493 deepskyblue:00bfff dimgray:696969 dimgrey:696969 " + "dodgerblue:1e90ff firebrick:b22222 floralwhite:fffaf0 forestgreen:228b22 fuchsia:ff00ff gainsboro:dcdcdc ghostwhite:f8f8ff gold:ffd700 goldenrod:daa520 " + "gray:808080 green:008000 greenyellow:adff2f grey:808080 honeydew:f0fff0 hotpink:ff69b4 indianred:cd5c5c indigo:4b0082 ivory:fffff0 khaki:f0e68c " + "lavender:e6e6fa lavenderblush:fff0f5 lawngreen:7cfc00 lemonchiffon:fffacd lightblue:add8e6 lightcoral:f08080 lightcyan:e0ffff lightgoldenrodyellow:fafad2 " + "lightgray:d3d3d3 lightgreen:90ee90 lightgrey:d3d3d3 lightpink:ffb6c1 lightsalmon:ffa07a lightseagreen:20b2aa lightskyblue:87cefa lightslategray:778899 " + "lightslategrey:778899 lightsteelblue:b0c4de lightyellow:ffffe0 lime:00ff00 limegreen:32cd32 linen:faf0e6 magenta:ff00ff maroon:800000 " + "mediumaquamarine:66cdaa mediumblue:0000cd mediumorchid:ba55d3 mediumpurple:9370db mediumseagreen:3cb371 mediumslateblue:7b68ee mediumspringgreen:00fa9a " + "mediumturquoise:48d1cc mediumvioletred:c71585 midnightblue:191970 mintcream:f5fffa mistyrose:ffe4e1 moccasin:ffe4b5 navajowhite:ffdead navy:000080 " + "oldlace:fdf5e6 olive:808000 olivedrab:6b8e23 orange:ffa500 orangered:ff4500 orchid:da70d6 palegoldenrod:eee8aa palegreen:98fb98 paleturquoise:afeeee " + "palevioletred:db7093 papayawhip:ffefd5 peachpuff:ffdab9 peru:cd853f pink:ffc0cb plum:dda0dd powderblue:b0e0e6 purple:800080 rebeccapurple:663399 " + "red:ff0000 rosybrown:bc8f8f royalblue:4169e1 saddlebrown:8b4513 salmon:fa8072 sandybrown:f4a460 seagreen:2e8b57 seashell:fff5ee sienna:a0522d " + "silver:c0c0c0 skyblue:87ceeb slateblue:6a5acd slategray:708090 slategrey:708090 snow:fffafa springgreen:00ff7f steelblue:4682b4 tan:d2b48c teal:008080 " + "thistle:d8bfd8 tomato:ff6347 turquoise:40e0d0 violet:ee82ee wheat:f5deb3 white:ffffff whitesmoke:f5f5f5 yellow:ffff00 yellowgreen:9acd32").split(" ").map((pair) => pair.split(":")));
-var HEX = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/;
-var NUMBER = String.raw`[+-]?(?:\d+\.?\d*|\.\d+)`;
-var FUNCTION = new RegExp(String.raw`^(rgb|hsl)a?\(\s*(${NUMBER})(%|deg)?\s*[,\s]\s*(${NUMBER})(%)?\s*[,\s]\s*(${NUMBER})(%)?\s*(?:[,/]\s*(${NUMBER})(%)?\s*)?\)$`);
-var clamp = (v, most) => Math.min(most, Math.max(0, v));
-function hexColour(hex) {
-  const digits = hex.length <= 4 ? [...hex].map((d) => d + d).join("") : hex;
-  const part = (at) => Number.parseInt(digits.slice(at, at + 2), 16);
-  return { r: part(0), g: part(2), b: part(4), a: digits.length === 8 ? part(6) / 255 : 1 };
-}
-function hslColour(h, s, l, a) {
-  const hue = (h % 360 + 360) % 360 / 30;
-  const chroma = s * Math.min(l, 1 - l);
-  const channel = (n) => {
-    const k = (n + hue) % 12;
-    return Math.round(255 * (l - chroma * Math.max(-1, Math.min(k - 3, 9 - k, 1))));
-  };
-  return { r: channel(0), g: channel(8), b: channel(4), a };
-}
-function readColour(value) {
-  const text = value.trim().toLowerCase();
-  if (HEX.test(text))
-    return hexColour(text.slice(1));
-  const named = NAMED.get(text);
-  if (named !== undefined)
-    return hexColour(named);
-  const m = FUNCTION.exec(text);
-  if (m === null)
-    return;
-  const alpha = m[8] === undefined ? 1 : clamp(Number(m[8]) / (m[9] === "%" ? 100 : 1), 1);
-  if (m[1] === "hsl") {
-    if (m[5] !== "%" || m[7] !== "%")
-      return;
-    return hslColour(Number(m[2]), clamp(Number(m[4]) / 100, 1), clamp(Number(m[6]) / 100, 1), alpha);
-  }
-  if (m[3] === "deg")
-    return;
-  const channel = (n, percent) => Math.round(clamp(percent === "%" ? Number(n) * 255 / 100 : Number(n), 255));
-  return { r: channel(m[2], m[3]), g: channel(m[4], m[5]), b: channel(m[6], m[7]), a: alpha };
-}
-function luminance(c) {
-  const linear = (v) => {
-    const s = v / 255;
-    return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-  };
-  return 0.2126 * linear(c.r) + 0.7152 * linear(c.g) + 0.0722 * linear(c.b);
-}
-function contrast(a, b) {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((p, q) => q - p);
-  return (hi + 0.05) / (lo + 0.05);
-}
-function over(top, under) {
-  const mix = (t, u) => Math.round(t * top.a + u * (1 - top.a));
-  return { r: mix(top.r, under.r), g: mix(top.g, under.g), b: mix(top.b, under.b), a: 1 };
-}
-var READABLE = 4.5;
-var pair = (name) => {
-  const [light, dark] = COLORS[name];
-  return [readColour(light), readColour(dark)];
-};
-function readableOn(fill) {
-  const [surfaceLight, surfaceDark] = pair("surface");
-  const [fgLight, fgDark] = pair("fg");
-  const faces = [over(fill, surfaceLight), over(fill, surfaceDark)];
-  if (fill.a < 1 && contrast(fgLight, faces[0]) >= READABLE && contrast(fgDark, faces[1]) >= READABLE)
-    return;
-  const least = (text) => Math.min(contrast(text, faces[0]), contrast(text, faces[1]));
-  const best = (names) => names.reduce((a, b) => least(readColour(b)) > least(readColour(a)) ? b : a);
-  const own = best([COLORS["fg"]?.[0] ?? "#000000", COLORS["fg"]?.[1] ?? "#ffffff"]);
-  return least(readColour(own)) >= READABLE ? own : best(["#000000", "#ffffff"]);
-}
-function readsOnBand(colour) {
-  return pair("lane").every((band) => contrast(over(colour, band), band) >= READABLE);
-}
-
 // src/render/paint.ts
 var FACES = new Set(["ursula-node-box", "ursula-note", "ursula-zone", "ursula-lane"]);
 var STROKES = new Set(["ursula-note-fold", "ursula-actor", "ursula-edge", "ursula-end-stroke", "ursula-end-cross"]);
@@ -1725,243 +2119,6 @@ function painted(svg, paint) {
 }
 function markPaint(paint) {
   return paint?.stroke === undefined || paint.stroke === "none" ? undefined : { stroke: paint.stroke };
-}
-
-// src/style/book.ts
-var DEFAULT = "default";
-var MARKS = new Set(["start-dot", "end-dot", "bar"]);
-var quote = (text) => `'${text}'`;
-var LENGTH = /^(\d+\.?\d*|\.\d+)(?:px)?$/;
-function colourValue(value, allowNone) {
-  const text = value.trim().toLowerCase();
-  if (text === "none" || text === "transparent")
-    return allowNone ? "none" : undefined;
-  return readColour(text) === undefined ? undefined : text.replace(/\s+/g, " ");
-}
-function dashValue(value) {
-  const text = value.trim().toLowerCase();
-  if (text === "none" || text === "0")
-    return "none";
-  const parts = text.split(/[\s,]+/).filter((p) => p !== "");
-  const lengths = parts.map((p) => LENGTH.exec(p)?.[1]);
-  if (parts.length === 0 || parts.length > 8 || lengths.some((l) => l === undefined))
-    return;
-  return lengths.map((l) => String(Number(l))).join(" ");
-}
-function boldValue(value) {
-  const text = value.trim().toLowerCase();
-  if (text === "bold" || text === "bolder")
-    return true;
-  if (text === "normal" || text === "lighter")
-    return false;
-  return /^[1-9]00$/.test(text) ? Number(text) >= 600 : undefined;
-}
-var WIDEST = 24;
-function readDeclarations(body) {
-  const pieces = body.replace(/;\s*$/, "").split(",");
-  const pairs = [];
-  const dropped = [];
-  for (const piece of pieces) {
-    const m = /^\s*([A-Za-z-]+)\s*:(.*)$/s.exec(piece);
-    const last = pairs[pairs.length - 1];
-    if (m !== null)
-      pairs.push([m[1].toLowerCase(), m[2].trim()]);
-    else if (last !== undefined)
-      last[1] = `${last[1].replace(/\\$/, "")},${piece.trim()}`;
-    else if (piece.trim() !== "")
-      dropped.push(`${quote(piece.trim())} is not applied: not a property and a value`);
-  }
-  let paint = {};
-  for (const [name, value] of pairs) {
-    const bad = (kind) => void dropped.push(`${quote(`${name}: ${value}`)} is not applied: not ${kind}`);
-    if (name === "fill" || name === "stroke" || name === "color") {
-      const colour = colourValue(value, name !== "color");
-      if (colour === undefined)
-        bad("a colour");
-      else
-        paint = { ...paint, [name]: colour };
-    } else if (name === "stroke-width") {
-      const width = LENGTH.exec(value.trim().toLowerCase())?.[1];
-      if (width === undefined)
-        bad("a number of pixels");
-      else
-        paint = { ...paint, strokeWidth: Math.min(WIDEST, Number(width)) };
-    } else if (name === "stroke-dasharray") {
-      const dash = dashValue(value);
-      if (dash === undefined)
-        bad("a list of dash lengths");
-      else
-        paint = { ...paint, dash };
-    } else if (name === "font-weight") {
-      const bold = boldValue(value);
-      if (bold === undefined)
-        bad("a font weight");
-      else
-        paint = { ...paint, bold };
-    } else
-      dropped.push(`${quote(name)} is not applied`);
-  }
-  return { paint, dropped };
-}
-var names = (list) => list.split(",").map((n) => n.trim().replace(/^"(.*)"$/, "$1")).filter((n) => n !== "");
-function styleBook() {
-  const classes = new Map;
-  const assignments = [];
-  const directs = [];
-  const links = [];
-  const notes = [];
-  let used = false;
-  const note = (line, text) => {
-    used = true;
-    notes.push({ line, text });
-  };
-  const read = (body, line) => {
-    used = true;
-    const { paint, dropped } = readDeclarations(body);
-    for (const text of dropped)
-      note(line, text);
-    return paint;
-  };
-  return {
-    define(list, body, line) {
-      const paint = read(body, line);
-      for (const name of names(list))
-        classes.set(name, { paint: { ...classes.get(name)?.paint ?? {}, ...paint }, line });
-    },
-    assign(targets, classNames, line) {
-      used = true;
-      assignments.push({ targets, classes: classNames, line });
-    },
-    direct(targets, body, line) {
-      directs.push({ targets, paint: read(body, line), line });
-    },
-    link(which, body, line) {
-      const old = /^interpolate\s+\S+\s*(.*)$/.exec(body);
-      if (old !== null)
-        note(line, `${quote("interpolate")} is not applied`);
-      links.push({ which, paint: read(old === null ? body : old[1], line), line });
-    },
-    note,
-    get used() {
-      return used;
-    },
-    resolve(graph, counted = graph.edges) {
-      if (!used)
-        return;
-      const all = [...notes];
-      const boxes = new Map;
-      for (const n of graph.nodes)
-        if (!MARKS.has(n.shape))
-          boxes.set(n.id, n.shape === "actor" ? "actor" : "box");
-      for (const c of graph.clusters ?? [])
-        boxes.set(c.id, "box");
-      for (const l of graph.lanes)
-        if (l.label !== "")
-          boxes.set(l.id, "box");
-      const edgeIds = new Map;
-      graph.edges.forEach((e, i) => {
-        if (e.id !== undefined)
-          edgeIds.set(e.id, [...edgeIds.get(e.id) ?? [], i]);
-      });
-      const nodes = new Map;
-      const edges = new Map;
-      const onEdge = (paint, line) => {
-        const { fill, ...rest } = paint;
-        if (fill !== undefined && fill !== "none")
-          all.push({ line, text: `${quote("fill")} is not applied to a line` });
-        return rest;
-      };
-      const onBox = (id, paint, line) => {
-        if (boxes.get(id) !== "actor" || paint.fill === undefined)
-          return paint;
-        const { fill: _fill, ...rest } = paint;
-        all.push({ line, text: `${quote("fill")} is not applied to an actor` });
-        return rest;
-      };
-      const put = (target, paint, line) => {
-        if (boxes.has(target))
-          nodes.set(target, { ...nodes.get(target) ?? {}, ...onBox(target, paint, line) });
-        else if (edgeIds.has(target))
-          for (const i of edgeIds.get(target) ?? [])
-            edges.set(i, { ...edges.get(i) ?? {}, ...onEdge(paint, line) });
-        else
-          all.push({ line, text: `nothing named ${quote(target)} to style` });
-      };
-      const base = classes.get(DEFAULT);
-      if (base !== undefined) {
-        for (const n of graph.nodes)
-          if (boxes.has(n.id) && n.shape !== "note")
-            nodes.set(n.id, onBox(n.id, base.paint, base.line));
-      }
-      for (const a of assignments) {
-        for (const name of a.classes) {
-          const paint = classes.get(name)?.paint;
-          if (paint === undefined)
-            all.push({ line: a.line, text: `class ${quote(name)} is not defined` });
-          else
-            for (const target of a.targets)
-              put(target, paint, a.line);
-        }
-      }
-      for (const d of directs)
-        for (const target of d.targets)
-          put(target, d.paint, d.line);
-      const place = new Map(graph.edges.map((e, i) => [e, i]));
-      for (const l of links) {
-        const which = l.which.trim() === DEFAULT ? counted.map((_, i) => i) : names(l.which).map(Number);
-        for (const n of which) {
-          const edge = Number.isInteger(n) ? counted[n] : undefined;
-          const at = edge === undefined ? undefined : place.get(edge);
-          if (edge === undefined)
-            all.push({ line: l.line, text: `no link ${Number.isNaN(n) ? quote(l.which.trim()) : n} to style` });
-          else if (at !== undefined)
-            edges.set(at, { ...edges.get(at) ?? {}, ...onEdge(l.paint, l.line) });
-        }
-      }
-      const filled = (entries) => entries.filter(([, p]) => Object.keys(p).length > 0);
-      return {
-        nodes: Object.fromEntries(filled([...nodes])),
-        edges: Object.fromEntries(filled([...edges])),
-        notes: all.filter((n, i) => all.findIndex((o) => o.line === n.line && o.text === n.text) === i).sort((a, b) => a.line - b.line)
-      };
-    }
-  };
-}
-function paintOf(styles, id) {
-  return styles !== undefined && Object.hasOwn(styles.nodes, id) ? styles.nodes[id] : undefined;
-}
-var CLASS_DEF = /^classDef\s+(\S+)\s+(.+)$/s;
-var CLASS = /^class\s+(.+?)\s+([\w-]+(?:\s*,\s*[\w-]+)*)$/s;
-var STYLE = /^style\s+(\S+(?:\s*,\s*[^\s,:]+)*)\s+(.+)$/s;
-var LINK_STYLE = /^linkStyle\s+(default|\d+(?:\s*,\s*\d+)*)\s+(.+)$/s;
-function readStyleStatement(book, statement, line, opts = {}) {
-  const text = statement.trim().replace(/;\s*$/, "");
-  const word = /^(classDef|class|style|linkStyle)(?:\s|$)/.exec(text)?.[1];
-  if (word === undefined || word === "class" && opts.classStatement !== true || word === "linkStyle" && opts.linkStyle !== true)
-    return false;
-  let m;
-  if (word === "classDef" && (m = CLASS_DEF.exec(text)) !== null)
-    book.define(m[1], m[2], line);
-  else if (word === "class" && (m = CLASS.exec(text)) !== null)
-    book.assign(names(m[1]), names(m[2]), line);
-  else if (word === "style" && (m = STYLE.exec(text)) !== null)
-    book.direct(names(m[1]), m[2], line);
-  else if (word === "linkStyle" && (m = LINK_STYLE.exec(text)) !== null)
-    book.link(m[1], m[2], line);
-  else
-    book.note(line, `${quote(text)} is not applied: it names no style`);
-  return true;
-}
-function resolveBoxes(book, ids) {
-  return book.resolve({ direction: "TD", lanes: [], nodes: ids.map((id) => ({ id, title: "", lines: [], shape: "rect", lane: "" })), edges: [] });
-}
-var CSS_NAME = { fill: "fill", stroke: "stroke", strokeWidth: "stroke-width", dash: "stroke-dasharray" };
-function textOnly(paint, what) {
-  const dropped = Object.keys(CSS_NAME).filter((key) => paint[key] !== undefined).map((key) => `${quote(CSS_NAME[key])} is not applied to ${what}`);
-  return { paint: { ...paint.color === undefined ? {} : { color: paint.color }, ...paint.bold === undefined ? {} : { bold: paint.bold } }, dropped };
-}
-function orderedNotes(notes) {
-  return notes.filter((n, i) => notes.findIndex((o) => o.line === n.line && o.text === n.text) === i).sort((a, b) => a.line - b.line);
 }
 
 // src/layered/clearance.ts
@@ -4047,7 +4204,7 @@ var EPS4 = 0.000001;
 var AWAY = 24;
 var straight = (e) => e.points.length === 2;
 var vertical = (e) => Math.abs(e.points[0].x - e.points[1].x) < EPS4;
-function onFace(p, n, face) {
+function onFace2(p, n, face) {
   if (face === "left" || face === "right") {
     const x = face === "left" ? n.x : n.x + n.w;
     return Math.abs(p.x - x) < EPS4 && p.y > n.y - EPS4 && p.y < n.y + n.h + EPS4;
@@ -4105,7 +4262,7 @@ function separateTwoWay(layout, ruler) {
       y1: Math.max(...mates.map((n) => n.y + n.h)) + pad
     };
     for (const face of faces) {
-      const taken = edges.some((f, j) => j !== i && f.points.length > 0 && [f.points[0], f.points[f.points.length - 1]].some((p) => onFace(p, u, face) || onFace(p, v, face)));
+      const taken = edges.some((f, j) => j !== i && f.points.length > 0 && [f.points[0], f.points[f.points.length - 1]].some((p) => onFace2(p, u, face) || onFace2(p, v, face)));
       if (taken)
         continue;
       const pts = around(u, v, face);
@@ -11507,7 +11664,8 @@ function turnStartMarkers(svg) {
 function bakeSvg(svg, theme, preset) {
   const mode = theme === "dark" ? 1 : 0;
   const colors = colorsOf(preset);
-  return turnStartMarkers(svg).replace(DARK_RULES, "").replace(VARIABLE, (whole, name, fallback) => colors[name]?.[mode] ?? fallback?.trim() ?? whole).replace(FONT_FAMILY, (_, list) => `font-family:${list.replace(/'/g, "")}`);
+  const own = rootColours(svg);
+  return turnStartMarkers(svg).replace(DARK_RULES, "").replace(VARIABLE, (whole, name, fallback) => own[name] ?? colors[name]?.[mode] ?? fallback?.trim() ?? whole).replace(FONT_FAMILY, (_, list) => `font-family:${list.replace(/'/g, "")}`);
 }
 function validScale(scale) {
   return Number.isFinite(scale) && scale > 0 && scale <= MAX_SCALE;
@@ -11519,7 +11677,7 @@ function svgToPng(svg, resvg, opts = {}) {
     throw new RangeError(`scale must be above 0 and at most ${MAX_SCALE}; got ${scale}`);
   const drawn = new resvg.Resvg(bakeSvg(svg, theme, opts.preset), {
     fitTo: { mode: "zoom", value: scale },
-    background: paperOf(opts.preset)[theme === "dark" ? 1 : 0],
+    background: rootColours(svg)["bg"] ?? paperOf(opts.preset)[theme === "dark" ? 1 : 0],
     font: fontOptions(opts.fonts ?? { system: true, ...opts.fontDirs === undefined ? {} : { dirs: opts.fontDirs } })
   });
   return drawn.render().asPng();
@@ -11599,19 +11757,19 @@ function parseDrawArgs(args) {
 }
 
 // src/style/carry.ts
-var pair2 = (e) => `${e.from}\x00${e.to}`;
+var pair3 = (e) => `${e.from}\x00${e.to}`;
 function withStyles(layout, graph) {
   const styles = graph.styles;
   if (styles === undefined)
     return layout;
   const places = new Map;
-  layout.edges.forEach((e, i) => places.set(pair2(e), [...places.get(pair2(e)) ?? [], i]));
+  layout.edges.forEach((e, i) => places.set(pair3(e), [...places.get(pair3(e)) ?? [], i]));
   const seen = new Map;
   const edges = [];
   graph.edges.forEach((e, i) => {
-    const nth = seen.get(pair2(e)) ?? 0;
-    seen.set(pair2(e), nth + 1);
-    const at = places.get(pair2(e))?.[nth];
+    const nth = seen.get(pair3(e)) ?? 0;
+    seen.set(pair3(e), nth + 1);
+    const at = places.get(pair3(e))?.[nth];
     const paint = Object.hasOwn(styles.edges, i) ? styles.edges[i] : undefined;
     if (at !== undefined && paint !== undefined)
       edges.push([at, paint]);
@@ -18394,60 +18552,6 @@ function firstExplicitIndex(nodes, explicit) {
   return idx < 0 ? Number.MAX_SAFE_INTEGER : idx;
 }
 
-// src/front-matter.ts
-function frontMatterRows(rows) {
-  const start = rows.findIndex((r) => r.trim() !== "" && !r.trim().startsWith("%%"));
-  if (start < 0 || rows[start]?.trim() !== "---")
-    return;
-  const end = rows.findIndex((r, i) => i > start && r.trim() === "---");
-  return end < 0 ? undefined : [start, end];
-}
-function scalar(text) {
-  const t = text.trim();
-  const quoted = /^(["'])(.*)\1$/.exec(t);
-  if (quoted)
-    return quoted[2] ?? "";
-  if (t === "true")
-    return true;
-  if (t === "false")
-    return false;
-  if (t === "null" || t === "~" || t === "")
-    return null;
-  if (/^-?\d+(\.\d+)?$/.test(t))
-    return Number(t);
-  return t;
-}
-function readFrontMatter(src) {
-  const rows = src.split(/\r?\n/);
-  const span = frontMatterRows(rows);
-  const root = {};
-  if (!span)
-    return root;
-  const stack = [{ indent: -1, map: root }];
-  for (let i = span[0] + 1;i < span[1]; i++) {
-    const row = rows[i] ?? "";
-    if (row.trim() === "" || row.trim().startsWith("#"))
-      continue;
-    const m = /^(\s*)([^:#\s][^:]*?)\s*:(.*)$/.exec(row);
-    if (!m)
-      continue;
-    const indent = (m[1] ?? "").length;
-    while (stack.length > 1 && (stack[stack.length - 1]?.indent ?? -1) >= indent)
-      stack.pop();
-    const parent = stack[stack.length - 1]?.map ?? root;
-    const key = (m[2] ?? "").trim().replace(/^(["'])(.*)\1$/, "$2");
-    const rest = (m[3] ?? "").replace(/\s+#.*$/, "");
-    if (rest.trim() === "") {
-      const child = {};
-      parent[key] = child;
-      stack.push({ indent, map: child });
-    } else {
-      parent[key] = scalar(rest);
-    }
-  }
-  return root;
-}
-
 // src/render/ascii.ts
 var BOX = "-=|#.=:#.=:#" + "+++#+++#+++#+++#+++++++#+++++++#+++++++#+++++++#+++++++++++++++#" + ".=:#" + "=#".padEnd(29, "#") + "/\\/\\/\\x" + "-|-|=#=#-|-|";
 var SHAPES2 = {
@@ -19534,7 +19638,8 @@ function selectFrontEnd(src) {
     svg: (s, o) => {
       if (o.preset !== undefined)
         presetNamed(o.preset);
-      return withPreset(guard((t, p) => found.svg(blankFrontMatter(t), head(t, p)))(s, o), o.preset);
+      const svg = withPreset(guard((t, p) => found.svg(blankFrontMatter(t), head(t, p)))(s, o), o.preset);
+      return withThemeColours(svg, themeColours(s, found.name).colours);
     },
     textLines: guard((s, w, o) => {
       const lines = found.textLines(blankFrontMatter(s), w, head(s, o));
@@ -39596,7 +39701,8 @@ function checkReport(src, req, terminal = false) {
   const lines = "edges" in laid && "diagnostics" in laid ? graphReport(laid, src) : ("messages" in laid) ? sequenceCheckLines(laid) : ["no checks for this kind of diagram"];
   const notes = "notes" in laid && Array.isArray(laid.notes) ? laid.notes.filter((n) => typeof n === "string").map((n) => `note: ${n}`) : [];
   const carrier = "layout" in laid && typeof laid.layout === "object" && laid.layout !== null ? laid.layout : laid;
-  const styles = "styles" in carrier && carrier.styles !== undefined ? styleDetails(carrier.styles.notes) : [];
+  const own = "styles" in carrier && carrier.styles !== undefined ? carrier.styles.notes ?? [] : [];
+  const styles = styleDetails([...themeColours(src, selectFrontEnd(src).name).notes, ...own]);
   return `${[...lines, ...styles, ...notes].join(`
 `)}
 `;

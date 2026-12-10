@@ -157,3 +157,72 @@ flowchart LR
   draft[Draft]:::faded --> ship[Ship]
   classDef faded fill:#dcefdc,opacity:0.6
 ```
+
+## Theme variables {#theme-variables}
+
+A Mermaid diagram can carry colours for the whole drawing in `themeVariables`, in the `config` of its front matter or
+in an `%%{init: …}%%` line (the line wins where both name a variable). ursula takes the variables that mean the same
+as one of its own colours:
+
+| Mermaid variable | Colour of the drawing | What it colours |
+| --- | --- | --- |
+| `primaryColor` | `--ursula-surface` | the face of a box |
+| `primaryTextColor` | `--ursula-fg` | names and bodies |
+| `textColor` | `--ursula-fg` | the same, where no `primaryTextColor` is written |
+| `primaryBorderColor` | `--ursula-border` | the outline of a box |
+| `lineColor` | `--ursula-line` | a line between boxes and its arrowhead |
+| `background` | `--ursula-bg` | the ground of a diagram of boxes and lines |
+
+```mermaid
+---
+config:
+  themeVariables:
+    primaryColor: '#dcefdc'
+    primaryBorderColor: '#437746'
+    lineColor: '#437746'
+---
+flowchart LR
+  draft[Draft] -->|send| review{Review} --> ship[Ship]
+```
+
+```drawing
+---
+config:
+  themeVariables:
+    primaryColor: '#dcefdc'
+    primaryBorderColor: '#437746'
+    lineColor: '#437746'
+---
+flowchart LR
+  draft[Draft] -->|send| review{Review} --> ship[Ship]
+```
+
+A value is a colour as in a style line: a hex colour, a colour name, `rgb()` or `hsl()`. The colour is set on the
+drawing itself, so a diagram with theme variables looks the same in the light and in the dark scheme for those
+colours, and they win over a [preset](#presets) and over variables set in the page's CSS. They apply to `svg`, `html`
+and `png`; a terminal drawing does not change.
+
+A `primaryColor` fixes the face of every box, so what stands on it or beside it can no longer follow the colour
+scheme. ursula then fixes the rest to match, unless the diagram names it:
+
+- the text takes `primaryTextColor`, or else the light or the dark text colour, whichever reads on the face (4.5:1 or
+  more);
+- the ground, the lines, the outlines and the second-line text take the values of the scheme that text belongs to: the
+  light scheme for a dark text, the dark one for a light text;
+- the head bands and the label chips become a step away from the face on which the text still reads.
+
+Every other variable is read and not applied, and the check names it with its line. That includes the variables of
+one diagram type, such as `git0`, `cScale0`, `pieOuterStrokeWidth` or `xyChart.plotColorPalette`, and `fontFamily`:
+a drawing is measured in its own font. A radar chart reads `cScale0` and the following ones and `radar.curveOpacity`
+by itself.
+
+```ursula-output --format check
+---
+config:
+  themeVariables:
+    lineColor: '#437746'
+    fontFamily: Georgia
+---
+flowchart LR
+  draft[Draft] --> ship[Ship]
+```
