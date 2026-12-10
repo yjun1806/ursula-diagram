@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { checkDetails, checkLines, selectFrontEnd } from '../src/index.ts';
-import { TERMINAL_NOTE, checkReport } from '../src/command/draw.ts';
+import { checkReport } from '../src/command/draw.ts';
 import { edgeLine } from '../src/layered/details.ts';
 import type { DrawRequest } from '../src/command/args.ts';
 import type { Layout } from '../src/index.ts';
@@ -11,6 +11,16 @@ import * as fixtures from './fixtures.ts';
 const root = new URL('..', import.meta.url).pathname;
 const run = (args: string[], input?: string) => spawnSync(process.execPath, [`${root}src/cli.ts`, ...args], { encoding: 'utf8', ...(input === undefined ? {} : { input }) });
 const examples = readdirSync(`${root}examples`).filter((f) => f.endsWith('.mmd'));
+const plain: DrawRequest = { format: 'svg', legend: true, color: false, check: false, fix: false };
+/** One small diagram of each type whose terminal drawing is laid out as nodes and lines. */
+const SOURCES: Record<string, string> = {
+  flowchart: 'flowchart LR\n  A --> B\n  B --> C\n  A --> C\n',
+  state: 'stateDiagram-v2\n  [*] --> Idle\n  Idle --> Busy\n  Busy --> Idle\n  Busy --> [*]\n',
+  class: 'classDiagram\n  Animal <|-- Dog\n  Animal <|-- Cat\n  Dog --> Bone\n',
+  er: 'erDiagram\n  CUSTOMER ||--o{ ORDER : places\n  ORDER ||--|{ ITEM : holds\n',
+  c4: 'C4Context\n  Person(user, "User")\n  System(shop, "Shop")\n  System_Ext(pay, "Payments")\n  Rel(user, shop, "Buys")\n  Rel(shop, pay, "Charges")\n',
+  requirement: 'requirementDiagram\n  requirement login {\n    id: 1\n    text: users sign in\n    risk: low\n    verifymethod: test\n  }\n  element app {\n    type: service\n  }\n  app - satisfies -> login\n',
+};
 
 const crossed = `flowchart LR
   A --> C
@@ -97,23 +107,48 @@ describe('--check', () => {
   it.each(examples)('%s: the drawing on stdout, the check report on stderr, code 0', (name) => {
     const file = `${root}examples/${name}`;
     const report = run([file, '--format', 'check']).stdout;
-    // Beside a terminal drawing, a report that names crossing or bent lines ends with a note that it counts the svg layout.
-    const graph = /^(crossing|bends): /m.test(report);
+    const src = readFileSync(file, 'utf8');
     for (const args of [['--format', 'text', '--width', '100'], ['--format', 'svg'], ['--format', 'text-svg', '--width', '100']]) {
       const both = run([file, ...args, '--check']);
       expect(both.status).toBe(0);
       expect(both.stdout).toBe(run([file, ...args]).stdout);
-      expect(both.stderr).toBe(graph && args[1] !== 'svg' ? `${report}${TERMINAL_NOTE}\n` : report);
+      // Beside a terminal drawing the report counts that drawing, at its width; beside an SVG it is `--format check`.
+      const terminal = args[1] !== 'svg';
+      expect(both.stderr).toBe(terminal ? checkReport(src, { ...plain, format: args[1] as 'text' | 'text-svg', width: 100, check: true }, true) : report);
+      expect(both.stderr).not.toContain('note: this check reads');
     }
   });
 
-  it('says beside a terminal drawing that the check counts the svg layout, and so does --help', () => {
-    const src = 'flowchart LR\n  A-->C\n  B-->D\n  A-->D\n  B-->C\n  C-->E\n  D-->F\n  E-->F\n  A-->F\n  B-->E\n';
-    expect(run(['--format', 'text', '--check'], src).stderr).toMatch(/\nnote: this check reads the svg layout; .*\n$/);
-    expect(run(['--format', 'svg', '--check'], src).stderr).not.toContain('note:');
-    // Nothing crosses or bends: nothing for the note to warn about.
+  it('counts the crossings and bends of the terminal drawing beside it, not those of the svg layout', () => {
+    const src = 'flowchart LR\n  A --> B\n  A --> C\n  B --> D\n  C --> D\n  A --> D\n  D --> A\n  B --> C\n';
+    const text = run(['--format', 'text', '--check'], src);
+    // Every crossing of a terminal drawing is one `┼`.
+    const drawn = [...text.stdout].filter((ch) => ch === '┼').length;
+    expect(drawn).toBeGreaterThan(0);
+    expect(text.stderr.split('\n')[0]).toMatch(new RegExp(`· crossings ${drawn}$`));
+    const svg = run(['--format', 'svg', '--check'], src).stderr;
+    expect(svg).toBe(run(['--format', 'check'], src).stdout);
+    expect(svg.split('\n')[0]).not.toBe(text.stderr.split('\n')[0]);
     expect(run(['--format', 'text', '--check'], 'flowchart LR\n  A --> B\n').stderr).toBe('composition lanes · bends 0 · crossings 0\n');
-    expect(run(['--help']).stdout).toContain('the report counts the svg layout');
+    expect(run(['--help']).stdout).toContain('beside text or text-svg it counts the terminal drawing');
+  });
+
+  it('counts the terminal drawing at the width it is held to', () => {
+    const src = readFileSync(`${root}examples/order-flow.mmd`, 'utf8');
+    for (const width of [80, 140]) {
+      const out = run(['--format', 'text', '--width', String(width), '--check'], src);
+      expect(out.status).toBe(0);
+      expect(out.stderr).toBe(checkReport(src, { ...plain, format: 'text', width, check: true }, true));
+    }
+  });
+
+  it.each(['flowchart', 'state', 'class', 'er', 'c4', 'requirement'])('%s gives the layout of its terminal drawing', (name) => {
+    const src = SOURCES[name] as string;
+    const frontEnd = selectFrontEnd(src);
+    expect(frontEnd.name).toBe(name);
+    const laid = frontEnd.textLayout?.(src, 100, {});
+    expect(laid?.nodes.length).toBeGreaterThan(0);
+    expect(run(['--format', 'text', '--check'], src).stderr).toMatch(/^composition \w+ · bends \d+ · crossings \d+\n/);
   });
 
   it('prints no report when the drawing fails', () => {

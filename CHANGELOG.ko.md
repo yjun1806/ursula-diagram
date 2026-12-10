@@ -6,6 +6,10 @@
 
 ## Unreleased
 
+### Changed
+
+- `--format text`나 `text-svg`에 `--check`를 더하면 그 폭으로 그린 터미널 그림 자체의 교차와 꺾임을 셉니다. SVG 배치를 읽었다는 덧말은 없어졌습니다. `--format check`와 다른 형식에 더한 `--check`는 지금처럼 SVG 배치를 셉니다. MCP `render` 도구의 `check`도 같습니다. [#94](https://github.com/yjun1806/ursula-diagram/pull/94)
+
 ### Fixed
 
 - 터미널 그림이 이모지를 두 칸으로 셉니다. 라벨에 이모지가 든 상자의 오른쪽 테두리가 어긋나지 않습니다. ⚠, ❤처럼 기본이 글자 모양인 이모지는 한 칸으로 세고 뒤에 U+FE0F가 붙으면 두 칸으로 셉니다. 국기, 키캡, 여러 글자를 이어 만든 이모지는 두 칸이며 중간에서 자르지 않습니다. [#89](https://github.com/yjun1806/ursula-diagram/pull/89)

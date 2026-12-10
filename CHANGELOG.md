@@ -7,6 +7,10 @@ planned next is on the [roadmap](https://yjun1806.github.io/ursula-diagram/roadm
 
 ## Unreleased
 
+### Changed
+
+- `--check` beside `--format text` or `text-svg` counts the crossings and bends of the terminal drawing itself, at the width it was drawn in, and no longer ends with a note that it read the SVG layout. `--format check` and `--check` beside the other formats count the SVG layout as before. The MCP `render` tool with `check` does the same. [#94](https://github.com/yjun1806/ursula-diagram/pull/94)
+
 ### Fixed
 
 - A terminal drawing counts an emoji as two cells, so a box whose label has an emoji keeps its right border in line. An emoji that is a plain symbol by default (⚠, ❤) counts one cell and two with U+FE0F after it; a flag, a keycap and an emoji joined from several count two and are never cut apart. [#89](https://github.com/yjun1806/ursula-diagram/pull/89)

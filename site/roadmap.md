@@ -17,7 +17,6 @@ All open roadmap items: [issues labelled `roadmap`](https://github.com/yjun1806/
 - A scheduled job that draws the examples in the Mermaid docs and opens an issue for any that fail. [#28](https://github.com/yjun1806/ursula-diagram/issues/28)
 - A shorter agent loop. [#29](https://github.com/yjun1806/ursula-diagram/issues/29)
   - `--fix` for more of the mistakes agents make.
-  - A `--check` that counts the crossings and bends of the terminal drawing itself, not of the SVG layout.
 - Tidier terminal drawings. [#30](https://github.com/yjun1806/ursula-diagram/issues/30)
   - Boxes sized to their own text.
   - No side-by-side arrowheads in the C4 examples at 80 columns or the actor column of use case diagrams.

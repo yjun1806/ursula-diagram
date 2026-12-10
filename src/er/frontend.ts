@@ -54,6 +54,9 @@ registerFrontEnd({
   textSpans(src, maxWidth, opts) {
     return titledSpans(renderTextLayoutSpans(terminal(src, maxWidth, opts).layout), opts.heading, maxWidth);
   },
+  textLayout(src, maxWidth, opts) {
+    return terminal(src, maxWidth, opts).layout;
+  },
   json(src, mode, opts) {
     const model = parseEr(src, opts.heading);
     return mode === 'text' ? layout(model.graph, cellRuler(), { legend: false, ...(opts.maxWidth === undefined ? {} : { maxWidth: opts.maxWidth }) }) : pixels(src, opts);

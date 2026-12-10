@@ -32,6 +32,10 @@ export const requirementFrontEnd: FrontEnd = {
     const laid = layout(requirementGraph(parseRequirement(src), ruler), ruler, layoutOptionsOf({ maxWidth, quality: opts.quality }));
     return titledSpans(renderTextLayoutSpans(laid), opts.heading, maxWidth);
   },
+  textLayout(src, maxWidth, opts) {
+    const ruler = cellRuler();
+    return layout(requirementGraph(parseRequirement(src), ruler), ruler, layoutOptionsOf({ maxWidth, quality: opts.quality }));
+  },
   json(src, mode, opts) {
     const ruler = mode === 'text' ? cellRuler() : pixelRuler();
     return layout(requirementGraph(parseRequirement(src), ruler), ruler, layoutOptionsOf({ maxWidth: opts.maxWidth, quality: opts.quality }));
